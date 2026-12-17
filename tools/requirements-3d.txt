@@ -1,0 +1,3 @@
+# Nur bei 3D-Projekten: Autovervollständigung für die Blender-Python-API.
+# Hinweis: Die Version sollte zur installierten Blender-Version passen.
+fake-bpy-module

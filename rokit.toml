@@ -1,0 +1,7 @@
+# Werkzeuge fuer die Roblox-Entwicklung, installiert mit Rokit (`rokit install`).
+# Versionen bei der Einrichtung auf den aktuellen Stand bringen (`rokit update`).
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"
+stylua = "JohnnyMorganz/StyLua@2.0.2"
+selene = "Kampfkarren/selene@0.28.0"
+lune = "lune-org/lune@0.8.9"

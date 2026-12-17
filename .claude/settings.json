@@ -1,0 +1,53 @@
+{
+  "model": "opus",
+  "permissions": {
+    "allow": [
+      "Bash(rojo:*)",
+      "Bash(stylua:*)",
+      "Bash(selene:*)",
+      "Bash(lune:*)",
+      "Bash(rokit:*)",
+      "Bash(python:*)",
+      "Bash(py:*)",
+      "Bash(.venv/Scripts/python:*)",
+      "Bash(.venv/Scripts/python.exe:*)",
+      "Bash(.venv/Scripts/ruff:*)",
+      "Bash(blender:*)",
+      "Bash(inkscape:*)",
+      "Bash(fluidsynth:*)",
+      "Bash(ffmpeg:*)",
+      "Bash(ffprobe:*)",
+      "Bash(sox:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(ls:*)",
+      "Bash(mkdir:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(rm -rf:*)",
+      "Bash(rbxcloud:*)",
+      "Bash(rojo upload:*)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ],
+    "defaultMode": "acceptEdits"
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/hooks/format_luau.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

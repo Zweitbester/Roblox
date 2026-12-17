@@ -1,0 +1,40 @@
+# Gebaute Places und Studio-Sperrdateien (Quelle ist src/ + default.project.json)
+build/
+*.rbxl.lock
+*.rbxlx.lock
+/*.rbxl
+/*.rbxlx
+
+# Roblox-Typdefinitionen und Paket-Caches (werden neu erzeugt)
+sourcemap.json
+Packages/
+ServerPackages/
+DevPackages/
+
+# Fremd-Tools (eigene Installation, nicht im Repo)
+tools/fluidsynth/
+*.exe
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# Zwischendateien der Audio-Skripte
+tools/audio/music/_work/
+
+# Lokaler Umgebungsbericht, Sicherungskopien, Archive
+production/qa/umgebung-bericht.txt
+*.bak
+*.zip
+
+# Geheimnisse (Open-Cloud-API-Keys usw. nur als Umgebungsvariable oder CI-Secret)
+.env
+.env.*
+
+# Betriebssystem / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp

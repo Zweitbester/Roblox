@@ -1,0 +1,13 @@
+# Code-Qualitaet der Python-Werkzeuge
+ruff
+
+# Grafik
+Pillow
+
+# Audio
+numpy
+scipy
+soundfile
+pretty_midi
+mido
+pyloudnorm
