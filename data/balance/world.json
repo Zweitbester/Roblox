@@ -2,5 +2,7 @@
   "cellSize": 8,
   "floorThickness": 1,
   "wallHeight": 12,
-  "stepHeight": 3
+  "stepHeight": 3,
+  "mapGridSize": 64,
+  "regionCells": 16
 }

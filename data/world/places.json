@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "source": "D-0008 Punkt 15 (ein Place je Thema plus Hub); placeId traegt der Mensch nach dem Veroeffentlichen ein, 0 = noch nicht veroeffentlicht",
+  "levelsPerTheme": 10,
+  "places": [
+    {
+      "id": "hub",
+      "kind": "hub",
+      "placeId": 0
+    },
+    {
+      "id": "theme01",
+      "kind": "theme",
+      "theme": 1,
+      "placeId": 0
+    },
+    {
+      "id": "theme02",
+      "kind": "theme",
+      "theme": 2,
+      "placeId": 0
+    },
+    {
+      "id": "theme03",
+      "kind": "theme",
+      "theme": 3,
+      "placeId": 0
+    },
+    {
+      "id": "theme04",
+      "kind": "theme",
+      "theme": 4,
+      "placeId": 0
+    },
+    {
+      "id": "theme05",
+      "kind": "theme",
+      "theme": 5,
+      "placeId": 0
+    },
+    {
+      "id": "theme06",
+      "kind": "theme",
+      "theme": 6,
+      "placeId": 0
+    },
+    {
+      "id": "theme07",
+      "kind": "theme",
+      "theme": 7,
+      "placeId": 0
+    },
+    {
+      "id": "theme08",
+      "kind": "theme",
+      "theme": 8,
+      "placeId": 0
+    },
+    {
+      "id": "theme09",
+      "kind": "theme",
+      "theme": 9,
+      "placeId": 0
+    },
+    {
+      "id": "theme10",
+      "kind": "theme",
+      "theme": 10,
+      "placeId": 0
+    }
+  ]
+}

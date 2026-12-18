@@ -215,5 +215,87 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer (a), level-designer (b)
 - Meilenstein: Fundament (vor den betroffenen Baustein-Tickets)
 - Priorität: Kann
-- Status: offen
+- Status: erledigt
 - Ziel: (a) Kartenwerte aus `data/items/books.json` (Qualität, Markierungsgrenze, Lageabweichung, Abklingzeiten Fälschen) in `design/tech/feasibility.md` Abschnitt 2 übernehmen; Profilfeld `anwaerter` als Migration im PlayerData-Baustein vormerken. (b) Zeichen `R` (Dorfrand-Rückkehrpunkt) in `design/levels/legend.md`; Annahme „0,5 h Aufdecken je Ebene“ mit der Ebenengröße abgleichen. Details: `production/handoffs/T-0013.md`
+
+### T-0015 – Design-Lücken für Kartografie und Level-Format (vor AP-14/AP-30)
+- Agent: game-designer (a), systems-programmer (b)
+- Meilenstein: Fundament
+- Priorität: Kann (spätestens vor AP-14 bzw. AP-30)
+- Status: offen
+- Ziel: (a) Karten als Einzelstücke bestätigen; Kartenausschnitt und Markierungsauswahl bei kleinen/mittleren Karten; Obergrenze Sichtungen je Ebene; Fälschen-Fertigkeit (`forged.level`); Sichtradius-Basiswert; Kontor-Kategorie „Bücher“ teilen (10 statt 8 Kategorien). (b) Zeichen `R` und ein Zeichen für Ebenen-Ausgänge im LevelParser (mit level-designer). Details: offene Punkte in `production/handoffs/T-0014.md`
+
+## Phase 1 – Fundament (vorbereitet 2026-12-18)
+
+### T-0016 – AP-10 Gemeinsame Bausteine
+- Agent: systems-programmer
+- Meilenstein: Fundament
+- Priorität: Muss
+- Status: Prüfung offen (Selene blockiert, Studio-Tests durch Mensch)
+- Abhängig von: D-0012 (ProfileStore freigegeben, Download durch Agent erlaubt)
+- Kontext lesen: `design/tech/architecture.md`, `design/tech/feasibility.md` Abschnitt 6, D-0010
+- Ziel: PlayerData über ProfileStore (Session-Sperre, Version, Migration v1→v2 laut architecture.md), Remote-Gateway mit zentraler Prüfung (Typ, Bereich, Rate), Item-Registry (Unikate, `UpdateAsync`), Regionen-Raster, Place-Struktur (Hub + Themen-Places in `default.project.json`)
+- Akzeptanzkriterien:
+  - [ ] Reine Regelmodule mit Studio-Tests (u. a. `ProfileMigrations.spec`, Gateway-Prüfung, Registry-Besitzwechsel)
+  - [ ] stylua, selene, rojo build fehlerfrei
+  - [ ] Lizenz von ProfileStore in `design/licenses.md`, Copyright-Hinweis im Modul unverändert
+- Nicht Teil: Charakter, Kampf, UI
+
+### T-0017 – AP-11 Charakter
+- Agent: systems-programmer (Logik), danach gameplay-programmer und ui-ux-designer (Charaktererstellung)
+- Meilenstein: Fundament
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0016
+- Kontext lesen: `design/systems/races.md`, `stats.md`, `data/balance/races.json`, `stats.json`, `progression.json`
+- Ziel: Rassen (Zubehör am Avatar), Attribute, Stufen und XP, abgeleitete Werte, Charaktererstellung (UI für Touch, Maus/Tastatur, Gamepad); alle Zahlen aus `data/balance/`
+- Akzeptanzkriterien: Formeln mit Studio-Tests gegen die Spec-Tabellen; Prüfungen fehlerfrei
+
+### T-0018 – AP-12 Kampf-Kern
+- Agent: gameplay-programmer
+- Meilenstein: Fundament
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0017
+- Kontext lesen: `design/systems/stats.md` (Kampf, Gegner-Referenz, Bosse), `skills.md` (Steuerung)
+- Ziel: Treffer, Schaden, Streiftreffer, Krit, Schutz; Gegner-KI-Grundgerüst (Zustandsmaschine, Server-Physik); Steuerung für alle Geräte; Server prüft jeden Treffer (Reichweite, Sichtlinie, Abklingzeit)
+- Akzeptanzkriterien: Schadensformeln mit Studio-Tests; Playtest-Schritt für den Menschen im Bericht
+
+### T-0019 – AP-13 Skills
+- Agent: gameplay-programmer, ui-ux-designer
+- Meilenstein: Fundament
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0018
+- Kontext lesen: `design/systems/skills.md`, `class-skills.md`, `data/balance/skills.json`, `classSkills.json`
+- Ziel: drei Zweige, 6 Slots, Ränge, Skillpunkte, Abklingzeiten, Bedienung auf allen Geräten
+- Akzeptanzkriterien: Punkte- und Rangregeln mit Studio-Tests
+
+### T-0020 – AP-14 Level-Pipeline
+- Agent: systems-programmer, level-designer
+- Meilenstein: Fundament
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0016 (Regionen-Raster), T-0015 Teil b
+- Kontext lesen: `design/levels/legend.md`, `design/world/world-plan.md`, `src/shared/LevelParser.luau`
+- Ziel: ASCII-Format erweitern (Höhen, Wasser, Spawns, Horte, Wegsteine, `R`, Ebenen-Ausgänge), Modular-Kit-Importer statt grauer Blöcke
+- Akzeptanzkriterien: Parser-Tests für alle neuen Zeichen; Testwelt baut weiter
+
+### T-0021 – AP-03 Art- und Audio-Stil
+- Agent: technical-artist (Art), sound-designer (Audio)
+- Meilenstein: Fundament (Voraussetzung für Phase 2)
+- Priorität: Soll
+- Status: erledigt
+- Kontext lesen: `design/concept-brief.md`, `design/world/world-plan.md`
+- Ziel: `design/art-style.md` (Low-Poly, Paletten je Thema, Licht) und `design/audio-style.md` (Klangbild je Thema); eigene Gestaltung, keine Vorbilder nachbilden
+
+### T-0022 – CI mit GitHub Actions (D-0014)
+- Agent: release-engineer
+- Meilenstein: Fundament
+- Priorität: Muss
+- Status: in Arbeit
+- Ziel: `.github/workflows/ci.yml` auf `ubuntu-latest`, bei Push und Pull Request auf `main`: Rokit-Werkzeuge aus `rokit.toml` installieren, `stylua --check src tests`, `selene generate-roblox-std` + `selene src tests`, `mkdir -p build && rojo build -o build/place.rbxl`, Place-Datei als Artefakt
+- Akzeptanzkriterien:
+  - [ ] Nur offizielle GitHub-Actions (`actions/*`) oder Installation über die offiziellen Releases; Fremd-Actions nur mit fester Commit-SHA und Begründung
+  - [ ] Keine Secrets nötig, minimale Rechte (`permissions: contents: read`)
+  - [ ] Ergebnis per `gh run list` lesbar

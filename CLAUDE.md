@@ -18,7 +18,7 @@ Du delegierst Fach-Arbeit an die Subagenten in `.claude/agents/`. Du schreibst s
   - `src/client/` → `StarterPlayer.StarterPlayerScripts.Client`
   - `data/` → `ReplicatedStorage.Data` (JSON wird zu ModuleScript, `.txt` zu StringValue)
 - Dateinamen nach Rojo-Konvention: `Name.luau` (ModuleScript), `Name.server.luau` (Script), `Name.client.luau` (LocalScript), Ordner mit `init.luau`
-- Formatieren: `stylua src tests`; Linten: `selene src tests` (Konfiguration `stylua.toml`, `selene.toml`)
+- Formatieren: `stylua src tests`; Linten: `selene src tests` (Konfiguration `stylua.toml`, `selene.toml`). Lokal blockiert die Intelligente App-Steuerung Selene; es läuft deshalb in GitHub Actions (`.github/workflows/ci.yml`) bei jedem Push (D-0014)
 - Tests: Logik-Tests liegen als `tests/<Name>.spec.luau` und laufen in Roblox Studio beim Druck auf „Run“ oder „Play“ (`TestRunner`, Ergebnis im Output). Agenten können sie nicht selbst starten: Sie schreiben die Tests, der Mensch startet sie und meldet das Ergebnis (D-0006). Lune ist von der Windows-Anwendungssteuerung blockiert und wird nicht verwendet.
 - Build-Prüfung: `mkdir -p build && rojo build -o build/place.rbxl` muss fehlerfrei durchlaufen
 - Werkzeuge (Rojo, StyLua, Selene) werden mit Rokit installiert (`rokit.toml`), Einrichtung per `install_tools.cmd`; sie liegen in `%USERPROFILE%\.rokit\bin` (in Git Bash ggf. `export PATH="$HOME/.rokit/bin:$PATH"`)
@@ -64,7 +64,7 @@ marketing/      Experience-Seite, Thumbnails-Shotlist, Devlogs, Social-Entwürfe
 ## Regeln für alle Agenten
 1. Arbeite nur an deinem Ticket und nur in deinem Bereich. Fremde Dateien nur mit Freigabe des Teamleads ändern.
 2. Assets werden per Skript in `tools/` erzeugt. Skript = Quelle, Asset = Ergebnis. Jedes Asset muss reproduzierbar sein.
-3. Vor jeder Übergabe von Code: `stylua`, `selene` und `rojo build` ausführen; betroffene Studio-Tests schreiben bzw. anpassen und im Übergabebericht als Prüfschritt für den Menschen nennen.
+3. Vor jeder Übergabe von Code: `stylua` und `rojo build` lokal ausführen, `selene` lokal falls lauffähig, sonst prüft es die CI nach dem Push (Code gilt erst mit grüner CI als abgenommen); betroffene Studio-Tests schreiben bzw. anpassen und im Übergabebericht als Prüfschritt für den Menschen nennen.
 4. Jede Lieferung endet mit einem Übergabebericht nach `production/TEMPLATES.md` in `production/handoffs/`.
 5. Entscheidungen mit Tragweite werden in `production/DECISIONS.md` eingetragen (neueste oben).
 6. Unklarheiten: Annahme treffen und dokumentieren. Echte Blocker sofort an den Teamlead melden.

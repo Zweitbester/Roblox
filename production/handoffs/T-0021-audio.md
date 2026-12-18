@@ -1,0 +1,36 @@
+# Übergabe T-0021 – AP-03 Art- und Audio-Stil (Teil Audio)
+- Agent: sound-designer
+- Ergebnis: erledigt (Audio-Teil). Art-Teil (`design/art-style.md`) liegt bei technical-artist und ist nicht Teil dieser Übergabe.
+- Geänderte/neue Dateien:
+  - `design/audio-style.md` – neu: Grundsätze, gemeinsame Klangsignaturen, Klangbild der 10 Themen mit Tonart/Tempo/Instrumentierung als Leitlinie für den composer, Zustands- und Boss-Übergänge, SFX-Klassen A bis G mit Längen, Varianten, Peak- und Lautheitszielen, automatische Prüfung, SoundGroups und Effekte für Roblox, Formate und Dateinamen, Grenzen für Handy/Touch, Ereignisliste als Bindungsvorschlag, offene Punkte.
+  - `production/handoffs/T-0021-audio.md` – diese Übergabe.
+- Keine anderen Dateien geändert (keine Rezept-Skripte, keine Assets, keine BACKLOG-Änderung; Statuspflege durch den Teamlead).
+- Akzeptanzkriterien (Ticket-Ziel Audio):
+  - [x] Klangbild je der 10 Themen (Ambience Tag/Nacht, Musik-Leitlinie, Material): `design/audio-style.md` Abschnitt 3
+  - [x] SFX-Kategorien und Lautheitsziele: Abschnitt 5
+  - [x] SoundGroups und Mix in Roblox: Abschnitt 7
+  - [x] Formate und Längen: Abschnitte 5 und 8
+  - [x] Grenzen für Handys: Abschnitt 9
+  - [x] Eigene Gestaltung, keine bekannten Melodien oder Spiele als Vorbild: Abschnitt 1, Punkt 4
+  - [ ] Nicht geprüft: Peak- und Lautheitsmessung an echten Dateien (noch keine Dateien gerendert, daher kein Messnachweis)
+- Getroffene Annahmen:
+  - Stereo vs. Mono: räumlich gespielte SFX als Mono (Roblox spatialisiert Stereo nur eingeschränkt). Im Studio zu prüfen.
+  - `RollOffMinDistance` 8 Studs (1 Feld bei `cellSize` 8 aus `design/world/world-plan.md`), `RollOffMaxDistance` 80 Studs als Planwert.
+  - Lautheitsziele: SFX über Peak und RMS, Musik und Ambience über LUFS nach EBU R128 (ffmpeg `ebur128`).
+  - Peak-Pflicht unter 0 dBFS, Ziel je Klasse -1 bis -6 dBFS.
+  - Klangsignaturen (Portal, Wegstein, Dorf-Warnung, Themen-Tor, Boss-Stinger, Level-Up) gelten über alle Themen gleich. Themen färben nur Ambience, Musik und Material.
+  - Keine generative KI für Audio. Synthese per Python.
+- Offene Punkte / Risiken:
+  - Upload-Grenzen für Roblox-Audio (Größe, Länge, Anzahl, eventuelle Kosten) nicht verifiziert. Mensch prüft im Creator Hub vor dem ersten Upload.
+  - OGG als Upload-Format: bei erstem Upload bestätigen.
+  - Altersfreigabe und Gewalt-Darstellung im Klang: Mensch entscheidet. Bis dahin keine Schreie realer Menschen, keine Gore-Geräusche.
+  - Musik-Tonarten und Instrumente sind Leitlinie; composer bestätigt oder ändert.
+  - Ereignisliste (Abschnitt 10) muss mit gameplay-programmer abgeglichen werden. `design/audio/sound-list.md` ist noch nicht angelegt (eigenes Ticket, nach Abgleich).
+  - Entscheidungen mit Tragweite (SoundGroup-Lautheit, gemeinsame Signaturen) sollten vom Teamlead in `production/DECISIONS.md` eingetragen werden.
+- Vorschlag für Folge-Tickets (Agent + Ziel):
+  - sound-designer: Rezept-Skripte für Klassen A bis E unter `tools/audio/sfx/` (Schritte, UI, Treffer, Signaturen) mit Seed und Messlog; erste Dateien in `assets/audio/sfx/`.
+  - sound-designer: `design/audio/sound-list.md` anlegen, sobald die Ereignisliste mit gameplay-programmer abgestimmt ist.
+  - composer: Themen-Loops (Musik, Ambience-Stil nach Abschnitt 3) mit Lautheit -16 LUFS (Musik) bzw. -26 LUFS (Ambience).
+  - gameplay-programmer: Bindung der Ereignisse aus Abschnitt 10, Ducking bei Boss-Stinger, Skript-Limit gleichzeitiger SFX.
+  - ui-ux-designer: Lautstärke-Regler (Master, Musik, SFX, Ambience) und Visualisierung der Gefahr-Hinweise (keine Information nur über Klang).
+  - Prüfschritt für den Menschen: Studio-Test der Mono/Stereo-Wiedergabe und der Distanzwerte, Hörtest auf einem Handy-Lautsprecher.

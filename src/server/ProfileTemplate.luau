@@ -1,0 +1,55 @@
+--!strict
+-- ProfileTemplate: Grundprofil eines neuen Spielers (aktuelle Version, ProfileMigrations.CURRENT_VERSION).
+-- ProfileStore legt damit neue Profile an und füllt nach der Migration fehlende Felder auf (Reconcile).
+-- Felder und Herkunft: design/tech/architecture.md, Abschnitt „Spielerprofil“.
+-- Regeln für Felder:
+--   - Nur Zahlen, Texte, Wahrheitswerte, buffer und Tabellen (keine Instanzen, kein Vector3 usw.).
+--   - Tabellen entweder als Liste (1..n ohne Lücken) oder mit Text-Schlüsseln, nie gemischt.
+--     Zahlen-Schlüssel wie Ebenen deshalb als Text: fog["17"].
+--   - Ein fehlendes Feld gilt als leer. Neue Felder nach dem ersten Live-Start nur mit neuer Version
+--     und Migration (src/shared/ProfileMigrations.luau).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ProfileMigrations = require(ReplicatedStorage.Shared.ProfileMigrations)
+
+export type ProfileData = {
+	v: number, -- Profil-Version
+	gold: number,
+	stacks: { [string]: number }, -- Stapelware: [itemId] = Anzahl (feasibility.md 1.1)
+	items: { { [string]: any } }, -- Einzelstücke: { templateId, quality, … } (1.1, 2.3)
+	uniques: { [string]: boolean }, -- Verweise auf die Registry: [uid] = true (Cache, Wahrheit in UniqueItems)
+	classes: { [string]: any }, -- Klassen (3.1), Aufbau im Klassen-Ticket
+	skills: { [string]: any }, -- Skills (3.1), Aufbau im Skill-Ticket
+	betreten: { [string]: number }, -- betretene Hauptstädte: [siedlungId] = erstmals (Unix-Sekunden, 5.2)
+	fog: { [string]: buffer }, -- erkundete Felder je Ebene: [ebene] = Bitfeld (2.2)
+	fogFromMaps: { [string]: buffer }, -- aus Karten bekannte Felder je Ebene (2.2)
+	journal: { [string]: number }, -- abgeschlossene tradeIds: [tradeId] = Zeitpunkt (1.3, Postfach)
+	anwaerter: { [string]: number }, -- v2: [klassenId] = erfuelltAm (5.3)
+	cooldowns: { [string]: number }, -- v2: [aktion] = erlaubtAb (2.7)
+	legendary: string?, -- legendäre Klasse (Verweis, Wahrheit im Weltzustand, 5.3); fehlt = keine
+	presenceDay: number?, -- Tagesnummer UTC des letzten Presence-Eintrags (5.6)
+}
+
+local ProfileTemplate = {}
+
+-- Gibt jedes Mal eine neue Tabelle zurück.
+function ProfileTemplate.create(): ProfileData
+	return {
+		v = ProfileMigrations.CURRENT_VERSION,
+		gold = 0,
+		stacks = {},
+		items = {},
+		uniques = {},
+		classes = {},
+		skills = {},
+		betreten = {},
+		fog = {},
+		fogFromMaps = {},
+		journal = {},
+		anwaerter = {},
+		cooldowns = {},
+	}
+end
+
+return ProfileTemplate

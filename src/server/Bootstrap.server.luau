@@ -1,0 +1,23 @@
+--!strict
+-- Bootstrap: startet die gemeinsamen Server-Dienste in fester Reihenfolge (T-0016).
+-- 1. Place-Rolle bestimmen (data/world/places.json, PlaceId), 2. Remotes anlegen, 3. Spielerprofile.
+-- Details: design/tech/architecture.md, Abschnitte „Places“, „Remotes“, „Spielerprofil“.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PlaceRules = require(ReplicatedStorage.Shared.PlaceRules)
+local RemoteDefinitions = require(ReplicatedStorage.Shared.RemoteDefinitions)
+local PlayerData = require(script.Parent.PlayerData)
+local RemoteGateway = require(script.Parent.RemoteGateway)
+
+local LOG_PREFIX = "[Bootstrap]"
+
+local placeTable, placeError = PlaceRules.load(require(ReplicatedStorage.Data.world.places) :: any)
+if placeTable == nil then
+	error(string.format("%s %s", LOG_PREFIX, tostring(placeError)), 0)
+end
+local place = PlaceRules.resolve(placeTable, game.PlaceId)
+print(string.format("%s Place-Rolle: %s (Thema %d)", LOG_PREFIX, place.id, place.theme))
+
+RemoteGateway.start(RemoteDefinitions)
+PlayerData.start()

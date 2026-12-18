@@ -1,0 +1,14 @@
+{
+  "PlayerData.LoadFailed": {
+    "de": "Dein Spielstand konnte gerade nicht geladen werden. Bitte versuche es gleich noch einmal.",
+    "en": "Your progress could not be loaded right now. Please try again in a moment."
+  },
+  "PlayerData.VersionTooNew": {
+    "de": "Dieser Server ist veraltet. Bitte tritt erneut bei, um auf einen aktuellen Server zu kommen.",
+    "en": "This server is out of date. Please rejoin to get a current server."
+  },
+  "PlayerData.SessionEnded": {
+    "de": "Dein Spielstand wurde auf einem anderen Server geöffnet.",
+    "en": "Your progress was opened on another server."
+  }
+}

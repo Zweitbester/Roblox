@@ -20,3 +20,9 @@ indent_size = 2
 
 [*.md]
 trim_trailing_whitespace = false
+
+# Fremdcode unverändert lassen (D-0012, design/licenses.md)
+[src/server/Packages/**]
+trim_trailing_whitespace = false
+insert_final_newline = unset
+indent_style = unset

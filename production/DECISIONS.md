@@ -12,6 +12,33 @@
 - Folgen:
 ```
 
+### D-0014 – Selene läuft in GitHub Actions
+- Datum: 2026-12-18
+- Entschieden von: Mensch (Weg B)
+- Kontext: Die Intelligente App-Steuerung blockiert `selene.exe` (Code-Integrity-Ereignis 3077, Policy {0283ac0f-fff1-49ae-ada1-8a933130cad6}); sie kennt keine Ausnahmen. Ausschalten wäre dauerhaft.
+- Entscheidung: Selene bleibt Pflicht. Es läuft in einer GitHub-Action (StyLua-Check, Selene, `rojo build`) bei jedem Push und Pull Request. Ein Code-Ticket gilt erst mit grüner CI als abgenommen. Lokal laufen weiter StyLua und `rojo build`.
+- Folgen: `CLAUDE.md` Regel 3, T-0022
+
+### D-0013 – Gemeinsame Bausteine: ein Build für alle Places, zentrales Remote-Gateway, Registry mit Idempotenz (T-0016)
+- Datum: 2026-12-18
+- Entschieden von: systems-programmer (Vorschlag an den Teamlead)
+- Kontext: T-0016 (AP-10). Place-Aufteilung Hub + 10 Themen (D-0008 Punkt 15); Rojo baut je Projektdatei genau eine Place-Datei.
+- Entscheidung:
+  1. Alle 11 Places bekommen denselben Build aus `default.project.json`. Die Rolle eines Servers (hub, theme01–theme10, sonst dev) folgt aus `game.PlaceId` über `data/world/places.json` (`PlaceRules`). Eigene Projektdateien je Place erst, wenn ein Place eigenen Studio-Inhalt braucht.
+  2. `Workspace.StreamingEnabled = true` im Projekt (feasibility Abschnitt 0).
+  3. Alle Remotes stehen in `src/shared/RemoteDefinitions.luau`; `RemoteGateway` prüft Rate, Anzahl, Typ und Bereich zentral, bevor ein Handler läuft. Tabellen und Instanzen als Client-Argumente sind nicht vorgesehen. Bei Verstößen nur Log (gedrosselt), kein automatischer Kick.
+  4. Registry besonderer Items: Besitzwechsel an einen Spieler nur mit Erwerbsweg (`via`); ein wiederholter, schon angekommener Wechsel (gleiche Besitzer, gleicher `reason`) gilt als Erfolg ohne Schreiben.
+  5. Profilmigration läuft auf einer Kopie; abgelehnte Profile (zu neu, ungültig) bleiben unverändert, die Sitzung wird freigegeben, der Spieler gekickt. Nach der Migration füllt ProfileStore `Reconcile` fehlende Felder aus dem Template.
+  6. ProfileStore liegt unverändert unter `src/server/Packages/`, ausgenommen von StyLua, Selene und Editor-Bereinigung; `.gitignore` ignoriert `Packages/` nur noch im Wurzelordner.
+- Verworfene Alternativen: 11 Projektdateien mit Mehr-Place-Build (heute ohne Nutzen, 11-fache Pflege); Remote-Prüfung je Feature (uneinheitlich, leicht vergessen); Kick bei Remote-Verstößen (Fehlalarme bei Lag, Entscheidung für den Teamlead).
+- Folgen: `design/tech/architecture.md` (Abschnitte Spielerprofil, Remotes, Item-Registry, Regionen-Raster, Places, Fremdcode); der Mensch trägt nach dem Veröffentlichen die PlaceIds in `data/world/places.json` ein.
+
+### D-0012 – ProfileStore für Spielerprofile freigegeben
+- Datum: 2026-12-18
+- Entschieden von: Mensch
+- Entscheidung: ProfileStore (github.com/MadStudioRoblox/ProfileStore, Apache-2.0) wird für PlayerData verwendet. Der systems-programmer darf `ProfileStore.luau` aus dem offiziellen Repo herunterladen; vor dem Einbau liest er die Datei vollständig (keine versteckten Aufrufe, kein `require` per Asset-ID, kein HTTP). Copyright- und Lizenzhinweis bleiben unverändert; Lizenz und Commit-Stand werden in `design/licenses.md` eingetragen. Ablage unter `src/server/Packages/`.
+- Folgen: T-0016
+
 ### D-0011 – Eroberte Dörfer werden nur durch Spieler befreit (T-0011)
 - Datum: 2026-12-18
 - Entschieden von: Mensch

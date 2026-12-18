@@ -38,4 +38,34 @@ function Expect.contains(text: string?, part: string, label: string?): ()
 	end
 end
 
+-- Sucht den ersten Unterschied zwischen zwei Werten (Tabellen rekursiv). Rückgabe: Pfad + Werte oder nil.
+local function firstDifference(actual: any, expected: any, path: string): string?
+	if type(actual) == "table" and type(expected) == "table" then
+		for key, value in expected do
+			local diff = firstDifference(actual[key], value, path .. "." .. tostring(key))
+			if diff then
+				return diff
+			end
+		end
+		for key, value in actual do
+			if expected[key] == nil then
+				return string.format("%s.%s: unerwartet %s", path, tostring(key), tostring(value))
+			end
+		end
+		return nil
+	end
+	if actual ~= expected then
+		return string.format("%s: erwartet %s, ist %s", path, tostring(expected), tostring(actual))
+	end
+	return nil
+end
+
+-- Prüft, dass actual und expected inhaltlich gleich sind (Tabellen rekursiv, sonst ==).
+function Expect.deepEqual(actual: any, expected: any, label: string?): ()
+	local diff = firstDifference(actual, expected, "Wert")
+	if diff then
+		fail(label, diff)
+	end
+end
+
 return Expect

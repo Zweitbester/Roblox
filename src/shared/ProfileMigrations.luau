@@ -1,0 +1,115 @@
+--!strict
+-- ProfileMigrations: hebt gespeicherte Spielerprofile auf die aktuelle Version.
+-- Rein: keine Roblox-Dienste; Tests in tests/ProfileMigrations.spec.luau (Studio-TestRunner).
+-- Regeln: design/tech/architecture.md, Abschnitt „Spielerprofil“.
+--   - Jede Migration ist eine reine Funktion v -> v + 1 und löscht nie ein Feld.
+--   - Das Eingabeprofil wird nie verändert (Arbeit auf einer Kopie).
+--   - Profile mit unbekannter, zu neuer oder ungültiger Version werden abgelehnt (nie Daten verlieren).
+
+export type ProfileData = { [string]: any }
+
+export type MigrationErrorCode = "invalid" | "tooNew" | "brokenChain"
+
+export type MigrationError = {
+	code: MigrationErrorCode,
+	message: string,
+}
+
+type Migration = (ProfileData) -> ProfileData
+
+local CURRENT_VERSION = 2
+
+-- migrations[v] hebt ein Profil von Version v auf v + 1.
+local migrations: { [number]: Migration } = {
+	-- v1 -> v2: Anwärter-Kandidaturen legendärer Klassen und persistente Abklingzeiten (T-0013 b, T-0014 a).
+	[1] = function(data: ProfileData): ProfileData
+		if data.anwaerter == nil then
+			data.anwaerter = {}
+		end
+		if data.cooldowns == nil then
+			data.cooldowns = {}
+		end
+		data.v = 2
+		return data
+	end,
+}
+
+local ProfileMigrations = {}
+
+ProfileMigrations.CURRENT_VERSION = CURRENT_VERSION
+
+local function deepCopy(value: any): any
+	if typeof(value) == "buffer" then
+		local copy = buffer.create(buffer.len(value))
+		buffer.copy(copy, 0, value)
+		return copy
+	end
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, item in value do
+		copy[key] = deepCopy(item)
+	end
+	return copy
+end
+
+local function isWholeNumber(value: any): boolean
+	-- NaN und ±inf ergeben bei % 1 kein 0 und fallen damit heraus.
+	return type(value) == "number" and value % 1 == 0
+end
+
+local function fail(code: MigrationErrorCode, message: string): (nil, MigrationError)
+	return nil, { code = code, message = message }
+end
+
+-- True, wenn es für Version v eine Migration auf v + 1 gibt.
+function ProfileMigrations.hasMigration(version: number): boolean
+	return migrations[version] ~= nil
+end
+
+-- Hebt data auf CURRENT_VERSION. Erfolg: (neues Profil, nil); Fehler: (nil, MigrationError).
+-- Ein Profil, das schon aktuell ist, kommt als Kopie unverändert zurück.
+function ProfileMigrations.migrate(data: any): (ProfileData?, MigrationError?)
+	if type(data) ~= "table" then
+		return fail("invalid", "Profil ist keine Tabelle")
+	end
+
+	local version = data.v
+	if not isWholeNumber(version) or version < 1 then
+		return fail(
+			"invalid",
+			string.format("Profil hat keine gültige Version (v = %s)", tostring(version))
+		)
+	end
+	if version > CURRENT_VERSION then
+		return fail(
+			"tooNew",
+			string.format(
+				"Profil-Version %d ist neuer als dieser Server (%d)",
+				version,
+				CURRENT_VERSION
+			)
+		)
+	end
+
+	local result: ProfileData = deepCopy(data)
+	while result.v < CURRENT_VERSION do
+		local before: number = result.v
+		local step = migrations[before]
+		if step == nil then
+			return fail("brokenChain", string.format("Migration von v = %d fehlt", before))
+		end
+		result = step(result)
+		if result.v ~= before + 1 then
+			return fail(
+				"brokenChain",
+				string.format("Migration von v = %d setzt v nicht auf %d", before, before + 1)
+			)
+		end
+	end
+
+	return result, nil
+end
+
+return ProfileMigrations

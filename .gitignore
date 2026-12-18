@@ -6,10 +6,11 @@ build/
 /*.rbxlx
 
 # Roblox-Typdefinitionen und Paket-Caches (werden neu erzeugt)
+# Nur im Wurzelordner (Wally); src/server/Packages/ ist eingecheckter Fremdcode (D-0012)
 sourcemap.json
-Packages/
-ServerPackages/
-DevPackages/
+/Packages/
+/ServerPackages/
+/DevPackages/
 
 # Selene-Standardbibliothek, erzeugt durch "selene generate-roblox-std" (tools/setup/install_tools.ps1)
 /roblox.yml

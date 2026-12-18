@@ -1,6 +1,6 @@
 # Machbarkeitsstudie: dynamischer Markt, Kartografie, Klassen-Seltenheit, Monster-Roaming
 
-> Tickets T-0007 (Erstfassung), T-0010 (Angleichung an D-0008/D-0009, Grenzwerte geprüft) und T-0013 b (Anwärterliste mit Verfall, 5.3) · Verantwortlich: systems-programmer · Stand 2026-12-18
+> Tickets T-0007 (Erstfassung), T-0010 (Angleichung an D-0008/D-0009, Grenzwerte geprüft), T-0013 b (Anwärterliste mit Verfall, 5.3) und T-0014 a (Kartenwerte, 2.7; Profilmigration, Abschnitt 6) · Verantwortlich: systems-programmer · Stand 2026-12-18
 > Grundlage: R-0001 (`production/requests/R-0001-fantasywelt.md`), D-0007, D-0008, D-0009, `design/tech/architecture.md`, `design/tech/roblox-limits-docs.md` (Doku-Auszug vom 2026-12-18), `CLAUDE.md`.
 > Spieldesign-Zahlen (Preise, Lernanteile, Wachstumsraten, Respawn-Zeiten) stehen in `design/systems/*.md`. Hier stehen nur Technik, Grenzen, Aufwand und Risiken.
 
@@ -45,7 +45,7 @@ Doku-Seiten (Zuordnung: L1–L5, L26, L30–L32 [DS]; L6, L7, L27 [DSV]; L10–L
 | L6 | Cache von `GetAsync` | 4 s; `UseCache = false` umgeht ihn; Lesen aus dem Cache zählt nicht gegen die Limits | geprüft 2026-12-18 (Zusatz neu) |
 | L7 | Versionen | Backup-Version beim ersten Schreiben je Schlüssel und UTC-Stunde; alte Versionen verfallen 30 Tage nach dem Überschreiben, die neueste nie | geprüft 2026-12-18 (präzisiert) |
 | L8 | Gesamtspeicher je Experience | **500 MB + 1 MB je Lifetime-User** (komprimiert, nur neueste Version) | **korrigiert** (vorher Annahme 100 MB + 1 MB). Speicherrisiko in 1.5 und 2.5 sinkt. |
-| L9 | Atomarität | `UpdateAsync` ist atomar je Schlüssel. Der Callback kann mehrfach laufen und darf nicht yielden. Keine Transaktion über mehrere Schlüssel. | Annahme, prüfen: im Doku-Auszug nicht enthalten. **Tragende Annahme** für Registry, Tor, Legendäre, Kontor. Vor dem Baustein-Ticket gezielt gegen die `UpdateAsync`-Seite prüfen. |
+| L9 | Atomarität | `UpdateAsync` ist atomar je Schlüssel. Der Callback kann mehrfach laufen und darf nicht yielden. Keine Transaktion über mehrere Schlüssel. | **geprüft 2026-12-18** (T-0016) gegen die Referenz `GlobalDataStore:UpdateAsync` (creator-docs): Schreibt ein anderer Server dazwischen, läuft der Callback erneut, bis gespeichert ist oder er `nil` liefert; `nil` bricht ab; der Callback darf nicht yielden; zurückgegebene UserIds und Metadaten ersetzen die alten. „Keine Transaktion über mehrere Schlüssel“: es gibt keine solche API (Folgerung, keine Doku-Aussage). |
 | L10 | MemoryStore-Speicher (experienceweit) | **64 KB + 1,2 KB × gleichzeitige Nutzer**; sinkt erst 8 Tage nach Verlassen der Nutzer | **korrigiert** (vorher 1 KB). Geringfügig besser; 10 Spieler = 76 KB. |
 | L11 | MemoryStore-Anfragen (experienceweit) | **1000 + 120 × gleichzeitige Nutzer** Request-Einheiten (RU) pro Minute; Struktur (SortedMap/Queue): max. 1.000.000 Einträge, 100 MB, 100.000 RU/min; Partition ca. 30.000 RU/min (Schätzung der Doku); HashMap-Schlüssel ca. 5.000 Schreib-RU und 15.000 Lese-RU je Minute (Schätzung der Doku) | **korrigiert** (vorher 100 je Nutzer). Wie viele RU ein Aufruf kostet, steht nicht im Auszug: Annahme 1 RU je angefangenes KB. Rechnung 1.2 neu. |
 | L12 | MemoryStore-Einträge | Wert max. 32 KB; Ablaufzeit Standard und Maximum 45 Tage (3.888.000 s); Schlüssellänge max. 128 Zeichen | Wert und Ablaufzeit geprüft 2026-12-18; Schlüssellänge Annahme, prüfen (bei uns unkritisch) |
@@ -214,18 +214,23 @@ Jede Ebene bekommt ein **Kartenraster**, zum Beispiel 64 × 64 Felder. Die Feldg
 ### 2.3 Karte als Item
 Inhalt und Exemplar werden getrennt. Der Inhalt ist unveränderlich und wird einmal geschrieben. Davon kann es viele Exemplare geben (Kopien zum Verkaufen).
 
-**Karteninhalt** (DataStore `Maps`, Schlüssel `content/<GUID>`, einmal geschrieben, danach nur gelesen):
+**Karteninhalt** (DataStore `Maps`, Schlüssel `content/<GUID>`, einmal geschrieben, danach nur gelesen). Kartenwerte (Qualität, Formate, Markierungsgrenze, Lageabweichung, Abklingzeiten) stehen **nur** in `data/items/books.json` (`maps.*`); Auswirkungen auf dieses Modell: 2.7.
 ```
-{ v = 1, contentId, ebene = 17, area = { x0, y0, x1, y1 },      -- Ausschnitt im Kartenraster
+{ v = 1, contentId, ebene = 17,
+  format = "small" | "medium" | "large",                          -- Schlüssel von books.json maps.formats
+  area = { x0, y0, x1, y1 },                                      -- Ausschnitt im Kartenraster, Kantenlänge = sideShare × Rasterseite
   coverage = <buffer: Bitfeld des Ausschnitts>,
-  markers = { { t = "nest" | "hoard" | "resource" | "path" | "danger", x, y, ref? }, ... },  -- max. 32
+  markers = { { t = "nest" | "hoard" | "resource" | "path" | "danger", x, y, ref?, seenAt }, ... },
+                                                                  -- Anzahl <= MapRules.markerLimit(format, quality); x, y = Lage MIT Abweichung
+  errorCells = <Ganzzahl>,                                        -- Lageabweichung dieser Qualität (maps.positionErrorCellsByQuality), öffentlich
   claimedAuthor = <userId>, claimedAuthorName = "<Name zum Zeitpunkt>",
-  createdAt, quality = 1..5,
-  -- nur Server, nie an Clients:
+  createdAt, quality = 1..5,                                      -- Skala = maps.qualityToMapQuality
+  copyOf = <contentId>?,                                          -- nur Vollversion (Kopie, 2.7)
+  -- nur Server, nie an Clients (auch `ref` wird vor dem Senden entfernt):
   truth = { realAuthor = <userId>, forged = false | { level, fakeMarkers = {Index}, fakeCells = n } } }
 ```
-- **Größe:** voller Ausschnitt 512 Byte Bitfeld (als `buffer`) + 32 Markierungen × ca. 40 Byte ≈ **2–2,5 KB**. Das liegt weit unter L1.
-- **Exemplar** im Inventar: `{ kind = "map", contentId, copyNo }`. Das sind wenige Byte. Originale können „besondere Items“ der Registry aus System 1 sein, Kopien sind Einzelstücke.
+- **Größe:** Das Bitfeld hängt am Format: Rasterfläche × `areaShare` / 8 Byte (bei 64 × 64: groß 512, mittel 128, klein 32 Byte, als `buffer`). Dazu Markierungen × ca. 40 Byte und ca. 0,3 KB Kopf und `truth`. Das ergibt **ca. 0,4 KB (kleine, mangelhafte Karte) bis ca. 2,1 KB (große, epische Karte)**, also weit unter L1. Die frühere Angabe „2–2,5 KB“ ist jetzt der Höchstfall.
+- **Exemplar** im Inventar: `{ kind = "map", templateId = "map.<Ebene>.<Format>", quality, contentId, copyNo }`, ca. 90 Byte, **Einzelstück** (kein Zähler, siehe 2.7 zu „Stapelware“). Der Stadtplan des Händlers hat keinen gespeicherten Inhalt (2.7). Originale können „besondere Items“ der Registry aus System 1 sein, Kopien sind Einzelstücke.
 - **Erstellen:** Der Server kopiert den Ausschnitt aus dem eigenen Fog des Spielers. Er übernimmt nur echte Markierungen, die der Spieler wirklich gesehen hat (der Server merkt sich Sichtungen von Horten und Brutstätten). Er verbraucht Material wie Papier und Tinte (Crafting, T-0005). Die Qualität bestimmt Genauigkeit und Anzahl der Markierungen.
 - **Verkaufen:** über Händler (System 1) oder Spielerhandel. Beim Lesen einer gekauften Karte werden die Felder ins Bitfeld „aus Karten bekannt“ übernommen.
 
@@ -234,11 +239,12 @@ Inhalt und Exemplar werden getrennt. Der Inhalt ist unveränderlich und wird ein
   - falsche oder entfernte Markierungen, zum Beispiel ein erfundener Schatzhort
   - Felder als erkundet zeigen, die er nie gesehen hat
   - einen fremden, bekannten Kartografen als Autor angeben
-- Der Server legt dann einen neuen Inhalt mit `truth.forged` an. Fälschen braucht Fertigkeit und Material und hat eine Abklingzeit.
+- Der Server legt dann einen neuen Inhalt mit `truth.forged` an. Fälschen braucht Fertigkeit und Material (`maps.forgery.inputFactor`) und hat eine Abklingzeit (`maps.forgery.cooldownSeconds`, persistent im Profil, 2.7). Für die Fälschung gelten dieselben Grenzen wie für jede Karte (`MapRules.validate`, 2.7).
 - **Erkennbar, weil der Server die Wahrheit kennt:**
   - Die Aktion „Echtheit prüfen“ (Fertigkeit, Lupe, Kartografen-NPC) würfelt serverseitig: eigene Fertigkeit gegen `forged.level`. Bei Erfolg zeigt sie dem Prüfenden die falschen Markierungen oder den falschen Autor.
   - Spielerseitig erkennbar: Felder, die der Spieler selbst erkundet hat, widersprechen der Karte. Der Client zeigt solche Widersprüche nur mit Daten an, die der Spieler ohnehin kennt.
-- **Veraltet ist nicht gefälscht:** Monster ziehen weiter (System 4). Markierungen tragen deshalb einen Zeitstempel. Die Prüfung unterscheidet „veraltet“ von „gefälscht“.
+- **Veraltet ist nicht gefälscht:** Monster ziehen weiter (System 4). Markierungen tragen deshalb einen Zeitstempel (`seenAt`). Die Prüfung unterscheidet „veraltet“ von „gefälscht“.
+- **Ungenau ist nicht gefälscht:** Eine Markierung weicht höchstens um `errorCells` Felder von der echten Lage ab (2.7). Die Echtheitsprüfung und die Widerspruchsanzeige vergleichen deshalb mit dieser Toleranz; eine Abweichung innerhalb der Toleranz ist nie ein Hinweis auf Fälschung.
 - **Anti-Exploit:** `truth` verlässt nie den Server. Der Client bekommt nur Anzeigedaten (L29). Wer den Client-Speicher ausliest, findet deshalb keine Echtheits-Information.
 
 ### 2.5 Risiken
@@ -252,6 +258,30 @@ Inhalt und Exemplar werden getrennt. Der Inhalt ist unveränderlich und wird ein
 ### 2.6 MVP und Vollversion
 - **MVP:** Fog je Spieler (Server erkundet, Profil speichert), Kartenansicht, Karte aus eigenem Fog erstellen, Karte lesen (Felder übernehmen), Verkauf über Händler, Fälschen nur von Markierungen und Autor, Prüfen per NPC.
 - **Vollversion:** Fertigkeit und Qualität der Kartografie, Fälschen abgedeckter Felder, Widerspruchsanzeige, Kopieren an der Kartentafel, berühmte Kartografen (Ruf), Markierungen mit Verfallszeit.
+
+### 2.7 Kartenwerte aus `data/items/books.json` (T-0014 a, Quelle: `design/systems/scribe.md`)
+
+Die Werte werden hier **nicht** wiederholt. Die Spalte „Schlüssel“ nennt die einzige Stelle (`maps.*` in `books.json`), alles andere liest daraus. Der Aufwand von System 2 ändert sich nicht (MVP M, Vollversion L); die Punkte unten sind Teil der Bausteine `RegionGrid` und `MapRules` (rein, `src/shared/`).
+
+| Wert | Schlüssel | Datenmodell | Größe des Karten-Items | Fälschungsprüfung |
+|---|---|---|---|---|
+| Qualität 1–5 | `qualityToMapQuality` | Feld `quality` im Inhalt (2.3, schon vorgesehen). Das Handwerksergebnis „mangelhaft“ erzeugt trotzdem eine Karte (Qualität 1), anders als bei Büchern. | keine | keine eigene. Eine Fälschung hat ebenfalls eine Qualität. |
+| Markierungsgrenze je Qualität | `formats.*.markerCap`, `markerCapShareByQuality`, `markersMaxAbsolute` | Die Grenze wird **nicht gespeichert**, sondern berechnet: `MapRules.markerLimit(format, quality)` (rein, aufgerundet, nie über `markersMaxAbsolute`). Neues Feld `format` im Inhalt. | Inhalt wächst mit der Grenze (ca. 40 Byte je Markierung), Höchstfall siehe 2.3 | `MapRules.validate(content)` prüft sie beim Erstellen, **beim Fälschen** (echte plus gefälschte Markierungen zusammen) und beim Laden. Sonst könnte ein Fälscher in eine schlechte Karte die volle Zahl packen. Annahme, game-designer bitte bestätigen. |
+| Lageabweichung | `positionErrorCellsByQuality` | Feld `errorCells` im Inhalt (öffentlich). Der Server verschiebt jede Markierung beim Erstellen um höchstens so viele Felder (Zufall geseedet mit `contentId`, begrenzt aufs Raster, testbar) und speichert **nur die verschobene Lage**. `ref` (Verweis auf Nest oder Hort) bleibt auf dem Server, denn sonst könnte ein Client die echte Lage nachschlagen. | +1 Byte | Toleranz für Widerspruchsanzeige und Echtheitsprüfung (2.4). Weil die Abweichung in **Feldern** gilt, hängt der Fehler in Studs am Raster (Feldgröße in `data/balance/`); eine Umstellung auf 32 × 32 verdoppelt ihn. |
+| Abklingzeit Erstellen | `createCooldownSeconds` | kein Datenfeld. Pro Spieler im Server-Speicher (Rate-Limit im `RemoteGateway`), weil Servertausch hier nur Zutaten spart. | – | – |
+| Fälschen: Zutaten × Faktor, aufgerundet | `forgery.inputFactor`, `roundUp` | kein eigenes Rezept gespeichert: `ScribeRules.forgeInputs(format)` leitet es aus dem Rezept des Formats ab (Rohling und Schliffsteine). | – | Die Fälschung ist technisch ein normaler Inhalt mit `truth.forged` (2.3). |
+| Fälschen: Abklingzeit | `forgery.cooldownSeconds` | **Profilfeld** `cooldowns = { [aktion] = erlaubtAb }` (Unix-Sekunden, fehlt = leer). Nur im Server-Speicher würde ein Servertausch die Sperre aufheben. Migration: siehe `architecture.md` („Spielerprofil“). | – | Begrenzt auch Schreibvorgänge auf `Maps`. |
+| Händler prüft nicht, Lesen kostet nichts | `forgery.merchantChecksAuthenticity`, `readingForgeryCostsItems`, Text in `scribe.md` | Händlerankauf und Lesen greifen **nie** auf `truth` zu. Der Fog-Zuwachs aus einer Fälschung wird nicht zurückgenommen, also braucht das Bitfeld „aus Karten bekannt“ keine Herkunft je Bit. | – | Entlarvung ist nur Anzeige (2.4); keine Rückabwicklung. |
+| Kopie (nur Vollversion) | `copy.*` (Zutaten × Faktor, Qualität höchstens die des Originals) | Gleiche Qualität: gleicher Inhalt, `copyNo` + 1. Schlechtere Qualität: **neuer Inhalt** mit `copyOf`, weil der Inhalt unveränderlich ist und weniger Markierungen hat. | – | Die Kopie **erbt `truth`** (auch `forged`). Sonst würde Kopieren eine Fälschung „waschen“. Pflichttest. |
+| Stadtplan des Händlers | `merchant.cityMap` | Kein DataStore-Eintrag: statischer Inhalt `contentId = "static:citymap.<Ebene>"`, vom Server aus den Leveldaten erzeugt (unbegrenzt verkauft, sonst entstünde bei jedem Verkauf ein Schreibvorgang). | – | nicht fälschbar, `truth.forged = false` |
+
+**Weitere Folgen:**
+- **„Stapelware“ trifft auf `contentId`:** `books.json` (`writing.tradeNote`) und `scribe.md` nennen Bücher und Karten Stapelware, Karten tragen aber eine eigene `contentId`. Ein Zähler je Vorlage geht dort nicht. Entscheidung (Annahme): Bücher und Rohlinge bleiben Zähler `{ [templateId#q] = anzahl }`; **Karten sind Einzelstücke im Profil** (2.3). „Stapelware“ gilt für die Preisgruppe, nicht für die Speicherung.
+- **Kontor (1.7):** Das Kontor-Angebot einer Karte trägt zusätzlich `contentId` (ca. +45 Byte, also ca. 150 Byte je Angebot, ein Bucket mit 100 Angeboten bleibt unter ca. 15 KB). `hist` und Referenzpreis laufen je Vorlage **und Qualität** (Schlüssel `<templateId>#q<n>`). Weil allein Karten 100 Ebenen × 3 Formate × 5 Qualitäten ergeben können, braucht `hist` eine Obergrenze (Vorschlag: 100 Schlüssel je Bucket, der am längsten nicht gehandelte fällt heraus; Wert nach `data/balance/market.json`), sonst wächst der Bucket unbegrenzt. Vorschlag: Die Kategorie „Bücher“ wird in drei Buckets nach Art geteilt (Klassenbuch, Skillbuch, Karte). Das macht aus der Annahme „8 Kategorien“ 10 (350 Schlüssel je Experience, unkritisch, L8). Ohne Verkäufe gilt der Grundwert: Er ist eine reine Funktion `ScribeRules.baseValue(template, quality)` nach den Formeln in `books.json` (`pricing.*`), geprüft gegen die Referenzwerte aus `scribe.md` und `tools/balance/scribe_prices.py`.
+- **Waisen im `Maps`-Speicher:** Händlerankauf und Lesen vernichten Exemplare (angekaufte Ware verfällt, `scribe.md`), den Inhalt aber nicht. Im MVP gibt es keine Kopien, Exemplar und Inhalt sind also 1:1: Der Server löscht den Inhalt, wenn er das Exemplar verbraucht oder dem Händler verkauft (`RemoveAsync`, gedrosselt, L30). Ein Absturz dazwischen lässt eine Waise zurück, das ist tragbar. In der Vollversion (Kopien teilen Inhalte) braucht der Inhalt einen Zähler `copies`, den `UpdateAsync` beim Erstellen, Verbrauchen und Verkaufen führt.
+- **Markierungen aus Sichtungen:** Die Markierungsgrenze liegt unter der Zahl möglicher Sichtungen. `CraftStart` (`scribe.md`) sendet nur Ebene und Format, und der Client sendet nie Markierungen. Zwei Lücken: (1) **Ausschnitt** bei Klein und Mittel (Position fehlt); Vorschlag: der Client sendet `x0, y0` (Ganzzahlen, Server prüft Raster, Kantenlänge des Formats, Mindestabdeckung). (2) **Auswahl** der Markierungen über der Grenze; Vorschlag: der Server wählt nach Art und Aktualität, der Client darf nur Arten ausschließen. Die Sichtungen im Profil brauchen eine Obergrenze je Ebene (Wert game-designer), sonst wächst das Profil unbegrenzt.
+- **Raster:** Die Seitenlängen aus `sideShare` müssen ganze Felder ergeben; die Rasterseite muss durch 4 teilbar sein (64 und 32 erfüllen das). `RegionGrid` prüft das beim Laden der Balancing-Daten.
+- **Studio-Tests (im Ticket von System 2, Fake-Zeit, Fake-Store):** (1) `markerLimit` für alle Formate und Qualitäten gegen die Daten, nie über 32; (2) `validate` weist Fälschung mit zu vielen Markierungen ab; (3) Lageabweichung höchstens `errorCells`, bleibt im Raster, gleiche Karte bei gleichem Seed; (4) `forgeInputs` aufgerundet; (5) Fälschen-Abklingzeit wirkt nach Neuanmeldung; (6) `baseValue` gegen Referenzwerte; (7) Kopie erbt `truth` (Vollversion); (8) `ref` und `truth` fehlen in der Clientsicht des Inhalts.
 
 ---
 
@@ -457,7 +487,7 @@ Der Torzustand ist eine Funktion der Zeit, kein Takt: `GateRules.state(gate, now
 **Revisionsfeld:** `rev` (Zähler) im Kopf steigt bei jedem Schreibvorgang; das ist der Anschluss für den Revisions-Schlüssel aus 5.1.
 **Meldungen:** „<Name> ist die erste Legende: <Klasse>!“ per MessagingService (Hinweis) und beim nächsten Poll aus `historie`.
 **Anwärter-Obergrenze:** 100 je Klasse (bestätigt in T-0011, `classes.md` Regel 8). Über 100: weitere Erfüller landen nicht in der Liste, behalten aber Titel und Eintrag in der Halle der Legenden.
-**Profil-Änderung (für den Baustein PlayerData):** neues Feld `anwaerter = { [klassenId] = erfuelltAm }` (Zahl, Unix-Sekunden). Das erfordert eine Migration der Profil-Version (Feld fehlt in alten Profilen = leer). Das Feld wird entfernt, sobald der Spieler Träger wird oder die Klasse erhält.
+**Profil-Änderung (für den Baustein PlayerData):** neues Feld `anwaerter = { [klassenId] = erfuelltAm }` (Zahl, Unix-Sekunden). Das erfordert eine Migration der Profil-Version (Feld fehlt in alten Profilen = leer). Das Feld wird entfernt, sobald der Spieler Träger wird oder die Klasse erhält. Vorgemerkt in Abschnitt 6 und `architecture.md` („Spielerprofil“).
 
 ### 5.4 Dörfer: Eroberung und Befreiung (`world-plan.md`, D-0008 Punkt 12)
 
@@ -518,7 +548,7 @@ Gemeinsame Bausteine, die einmal gebaut und von allen Systemen genutzt werden. M
 
 | Baustein | Ort | Aufgabe | Genutzt von |
 |---|---|---|---|
-| **PlayerData** | `src/server/` | Spielerprofil mit Session-Sperre, Wiederholung, Versionsnummer, Migration, Autosave, `PlayerRemoving` + `BindToClose`, Übergabe bei Teleport; Felder `betreten[]`, `legendary`, Tag des letzten Presence-Eintrags | 1, 2, 3, 4, 5 |
+| **PlayerData** | `src/server/` | Spielerprofil mit Session-Sperre, Wiederholung, Versionsnummer, Migration, Autosave, `PlayerRemoving` + `BindToClose`, Übergabe bei Teleport; Felder `betreten[]`, `legendary`, Tag des letzten Presence-Eintrags. **Vorgemerkte Migration (T-0014 a):** neue Felder `anwaerter = { [klassenId] = erfuelltAm }` (5.3) und `cooldowns = { [aktion] = erlaubtAb }` (2.7); fehlt ein Feld, gilt es als leer; Versionsnummer des Profils steigt um 1. Einzelheiten und Test: `architecture.md`, Abschnitt „Spielerprofil“ | 1, 2, 3, 4, 5 |
 | **ItemRegistry** (Definitionen) | `src/shared/` (rein) + `data/items/` | Item-Vorlagen, Klassen stapelbar/Einzelstück/besonders | 1, 2, 3 |
 | **UniqueItems** | `src/server/` | Registry besonderer Items, Besitzwechsel mit Vergleichen und Tauschen, Abgleich beim Laden | 1, 2, 4 (Elite-Beute) |
 | **Ledger / Mailbox** | `src/server/` | Gold- und Item-Buchungen an abwesende Spieler (Postfach), Handels-Journal | 1, 5 |
@@ -563,6 +593,7 @@ An den game-designer (Annahmen dieser Studie, bitte bestätigen):
 3. Anwärterliste je legendärer Klasse auf 100 Einträge: bestätigt in T-0011. Verfall nach 60 Tagen und Wiedereintritt mit ursprünglichem Zeitpunkt: eingearbeitet (5.3). Offen für game-designer: Spieler, der Träger wird, wird aus den Anwärterlisten anderer Klassen entfernt (Annahme, `classes.md` Regel 6 nennt nur „nicht Anwärter werden“).
 4. Hort-Anführer eroberter Dörfer: dieselben Regeln wie Themen-Tor (Nachzügler-Fenster, laufende Kämpfe) (5.4).
 5. Rückgabe bei Inaktivität (a) betrifft nur Unikate der Registry, nicht normale Einzelstücke (5.6).
-6. Anzahl der Kontor-Kategorien (Annahme 8) und Mindest-Wartezeit zwischen zwei Dorf-Eroberungen (4.7, 1.7).
+6. Anzahl der Kontor-Kategorien (Annahme 8; Vorschlag 10 mit drei Buch-/Karten-Buckets, 2.7) und Mindest-Wartezeit zwischen zwei Dorf-Eroberungen (4.7, 1.7).
+7. Karten (T-0014 a, 2.7): (a) Die Markierungsgrenze gilt auch für Fälschungen (echte plus gefälschte Markierungen). (b) Karten sind Einzelstücke im Profil, nicht Stapelware (`scribe.md` und `books.json` `writing.tradeNote` sprechen von Stapelware). (c) `CraftStart` braucht für kleine und mittlere Karten den Ausschnitt (`x0, y0`) und eine Regel, welche Markierungen über der Grenze mitkommen. (d) Obergrenze der gespeicherten Sichtungen je Ebene. (e) Wovon hängt die Fertigkeitsstufe `forged.level` beim Fälschen ab (Schreiber-Berufsstufe oder eigene Fertigkeit)? (f) Fälschen-Abklingzeit gilt je Spieler über alle Server (Profilfeld `cooldowns`).
 
-An den systems-programmer (vor Baustein-Ticket): Annahmen L4, L9, L14–L19 gezielt gegen die Doku-Seiten prüfen (`UpdateAsync`, MessagingService, Reichweite über Places); sie tragen Registry, Tor und Weltzustand.
+An den systems-programmer: Annahmen L4, L14–L19 gezielt gegen die Doku-Seiten prüfen (MessagingService, Reichweite über Places); sie tragen Tor und Weltzustand. L9 ist geprüft (T-0016).

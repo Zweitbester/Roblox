@@ -1,1 +1,4 @@
 std = "roblox"
+
+# Fremdcode wird nicht gelintet (D-0012, design/licenses.md)
+exclude = ["src/server/Packages/**"]

@@ -35,3 +35,10 @@ py -3.11 -m venv .venv
 
 ## 6. Git LFS
 `git lfs install` einmal ausführen, dann `git lfs pull`.
+
+## 7. CI (GitHub Actions)
+Bei jedem Push und Pull Request auf `main` läuft `.github/workflows/ci.yml` auf `ubuntu-latest` (D-0014): Werkzeuge aus `rokit.toml` installieren, `stylua --check src tests`, `selene generate-roblox-std` + `selene src tests`, `rojo build -o build/place.rbxl`, Place-Datei als Artefakt (14 Tage). Selene läuft nur hier, nicht lokal. Ein Code-Ticket gilt erst mit grüner CI als abgenommen. Die CI braucht keine Secrets.
+- Lauf prüfen: `gh run list --limit 5`, Details `gh run view <id>`, Fehler `gh run view <id> --log-failed`.
+- Place-Datei holen: `gh run download <id> -n place-<commit-sha>` oder auf der Seite des Laufs unter „Artifacts“.
+- Rokit-Version ändern: `ROKIT_VERSION` und `ROKIT_SHA256` in `ci.yml` gemeinsam anpassen (Prüfsumme steht beim Release unter „Assets“ als `sha256`).
+- Lokal vor dem Push: `stylua --check src tests` und `rojo build -o build/place.rbxl`.
