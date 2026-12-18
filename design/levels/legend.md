@@ -17,6 +17,8 @@ Gilt für alle Dateien in `data/levels/`. Eine Zeile = eine Rasterreihe, ein Zei
 | `<` | Ebenen-Ausgang zur **niedrigeren** Ebene (n-1) | beliebig, eine zusammenhängende Gruppe |
 | `>` | Ebenen-Ausgang zur **höheren** Ebene (n+1) | beliebig, eine zusammenhängende Gruppe |
 
+Jedes Feld trägt genau ein Zeichen: Ein `M` mitten im Hort ersetzt dort ein `H` und zählt nicht als Hort-Feld (Hort-Felder = Felder mit `H`; der Bereich muss auch ohne das `M` zusammenhängen, z. B. als Ring).
+
 **Zusammenhängend** heißt: Die Felder berühren sich an den Kanten (oben, unten, links, rechts); Ecken zählen nicht. Ein Ausgang ist also ein Tor oder eine Treppe aus mehreren Feldern, nie zwei getrennte Stellen. Ein Hort ist ein einziger Bereich.
 
 **Zwei Ausgangszeichen statt einem:** Das Ticket sprach von „einem Zeichen“ für Ebenen-Ausgänge. Ein Zeichen allein sagt nicht, ob der Ausgang nach n-1 oder n+1 führt; ohne Zusatzdatei wäre die Richtung unbekannt. Darum zwei Zeichen (`<` und `>`), Annahme des systems-programmers (D-0015).

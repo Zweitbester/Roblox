@@ -268,10 +268,10 @@ tests["Testwelt baut weiter wie vorher (nur Platzhalter, gleiche Namen)"] = func
 	Expect.equal(stats.parts, expected, "Stats.parts")
 	Expect.equal(stats.fromKit, 0, "Stats.fromKit")
 
-	local spawnPart = child(folder, "Spawn_4_2")
-	assert(spawnPart:IsA("SpawnLocation"), "Spawn_4_2 ist keine SpawnLocation")
-	-- Spalte 4 von 24 und Reihe 2 von 12: Mitte des Rasters liegt im Ursprung
-	expectNear(spawnPart.Position, Vector3.new((4 - 12.5) * 8, -0.5, (2 - 6.5) * 8), "Spawn Lage")
+	local spawnPart = child(folder, "Spawn_4_3")
+	assert(spawnPart:IsA("SpawnLocation"), "Spawn_4_3 ist keine SpawnLocation")
+	-- Spalte 4 und Reihe 3 von 24 x 12: Mitte des Rasters liegt im Ursprung
+	expectNear(spawnPart.Position, Vector3.new((4 - 12.5) * 8, -0.5, (3 - 6.5) * 8), "Spawn Lage")
 	child(folder, "Wall_1_1")
 	child(folder, "Block_23_6")
 	folder:Destroy()
@@ -289,7 +289,8 @@ tests["Probewelt baut alle Zeichen"] = function()
 		end
 	end
 	Expect.equal(counts.MonsterSpawn, 3, "Monster-Spawns")
-	Expect.equal(counts.Hort, 9, "Hort-Felder")
+	-- 3 x 3 Hort, in der Mitte steht ein M (ersetzt ein H-Feld): 8 Felder mit Hort-Tag
+	Expect.equal(counts.Hort, 8, "Hort-Felder")
 	Expect.equal(counts.ExitDown, 2, "Ausgänge unten")
 	Expect.equal(counts.ExitUp, 2, "Ausgänge oben")
 	Expect.equal(counts.ReturnPoint, 1, "Rückkehrpunkt")
