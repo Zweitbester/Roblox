@@ -229,7 +229,7 @@ function CharacterService.start(): ()
 		return CharacterService.allocate(player, request)
 	end)
 
-	RemoteGateway.on("GetCharacter", function(player: Player, ...: any): ...any
+	RemoteGateway.on("GetCharacter", function(player: Player): ...any
 		return CharacterService.getView(player)
 	end)
 
