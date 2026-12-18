@@ -61,9 +61,23 @@ jobs:
 
       - name: Selene (Lint)
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        # Logs sind ohne Anmeldung nicht lesbar: jeder Befund wird als Annotation
+        # ausgegeben (tools/ci/selene_annotations.py). Der Schritt scheitert bei Befunden.
         run: |
-          selene generate-roblox-std
-          selene src tests
+          set +e
+          selene generate-roblox-std > "$RUNNER_TEMP/selene_std.txt" 2>&1
+          std_code=$?
+          if [ "$std_code" -ne 0 ]; then
+            cat "$RUNNER_TEMP/selene_std.txt"
+            msg=$(head -c 1500 "$RUNNER_TEMP/selene_std.txt" | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
+            echo "::error title=selene generate-roblox-std::Exitcode ${std_code}: ${msg}"
+            exit 1
+          fi
+          selene --display-style=json2 src tests \
+            > "$RUNNER_TEMP/selene_out.txt" 2> "$RUNNER_TEMP/selene_err.txt"
+          selene_code=$?
+          python3 tools/ci/selene_annotations.py \
+            "$RUNNER_TEMP/selene_out.txt" "$selene_code" "$RUNNER_TEMP/selene_err.txt"
 
       - name: Place-Datei bauen
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
