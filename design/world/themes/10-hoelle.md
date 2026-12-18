@@ -4,6 +4,8 @@
 **Leitfamilien:** Teufelswesen, Aschetiere, verdammte Untote, Feuerelementare, Seelenwesen, Kettenwärter.
 **Crafting-Ressourcen:** Höllenstein, Aschepulver, Schwefel, Dämonenkern, Seelensplitter, Obsidian, Glutstahl, Pech, Verdammniserz.
 
+**Rohstofflinien (Stufe 10, T-0013):** Erz Verdammniserz, Holz Aschenholz, Kräuter Schwefelblüte, Häute Teufelshaut, Kristalle Obsidian (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
+
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |
 |---|---|---|---|---|---|
 | 91 | Letzter Funke | L: ummauerte Zuflucht; W: Glutrot-Dämmerung; Z: Hub, Endgame-Händler, Verteidigungsevents | Funkenteufel, Aschenhund, Schwefelgeier (nur Rand) | Hauptstadt Letzter Funke (Portal) | Obsidian, Schwefel |

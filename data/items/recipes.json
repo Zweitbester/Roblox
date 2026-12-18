@@ -50,5 +50,5 @@
     "note": "Rezepte der Stufen 1 bis 4 jedes Berufs sind von Anfang an bekannt; weitere beim Berufslehrer (Goldsenke recipesTeachers) oder als Schriftrolle",
     "startKnownRecipeLevelMax": 4
   },
-  "exceptions": { "books": "Schreiber: Klassen- und Skillbuecher, Karten; Zutaten und Preise in Folge-Ticket (offene Frage)" }
+  "exceptions": { "books": "Schreiber: Klassen- und Skillbuecher, Karten, Rohlinge: data/items/books.json (Spec design/systems/scribe.md)" }
 }

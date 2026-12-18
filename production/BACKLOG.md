@@ -208,5 +208,12 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: level-designer (Welt), systems-programmer (Technik), game-designer (Schreiber)
 - Meilenstein: Konzept
 - Priorität: Kann
-- Status: offen
+- Status: erledigt
 - Ziel: (a) `bestiary.md`: Hort-Anführer ohne Unikate (wie `stats.md`), Rohstoff-Namen je Thema, Versetzung von Spielern beim Fall eines Dorfs; (b) `feasibility.md` 5.3: Anwärterliste mit Verfall nach 60 Tagen und Wiedereintrag; (c) Zutaten und Preise für Schreiber-Bücher und Karten. Details: `production/handoffs/T-0011.md`
+
+### T-0014 – Kleinkram aus T-0013
+- Agent: systems-programmer (a), level-designer (b)
+- Meilenstein: Fundament (vor den betroffenen Baustein-Tickets)
+- Priorität: Kann
+- Status: offen
+- Ziel: (a) Kartenwerte aus `data/items/books.json` (Qualität, Markierungsgrenze, Lageabweichung, Abklingzeiten Fälschen) in `design/tech/feasibility.md` Abschnitt 2 übernehmen; Profilfeld `anwaerter` als Migration im PlayerData-Baustein vormerken. (b) Zeichen `R` (Dorfrand-Rückkehrpunkt) in `design/levels/legend.md`; Annahme „0,5 h Aufdecken je Ebene“ mit der Ebenengröße abgleichen. Details: `production/handoffs/T-0013.md`

@@ -1,24 +1,141 @@
 {
   "version": 1,
-  "source": "design/systems/items.md, market.md",
-  "tiers": { "min": 1, "max": 10, "valueSource": "market.json values.rawMaterial" },
-  "lines": {
-    "ore": { "intermediate": "bar", "gatherTool": "pickaxe" },
-    "wood": { "intermediate": "plank", "gatherTool": "axe" },
-    "herb": { "intermediate": "fiber", "gatherTool": "sickle" },
-    "hide": { "intermediate": "leather", "gatherTool": "skinningKnife" },
-    "crystal": { "intermediate": "gem", "gatherTool": "crystalPick" }
+  "source": "design/systems/items.md, market.md, design/world/world-plan.md (Rohstoffnamen, T-0013)",
+  "tiers": {
+    "min": 1,
+    "max": 10,
+    "valueSource": "market.json values.rawMaterial"
   },
-  "processing": { "ratio": 1, "intermediateValueMultiplier": 1.25, "doneBy": ["materialHaendler", "berufsstation"], "note": "1 Rohstoff -> 1 Zwischenprodukt derselben Stufe" },
+  "lines": {
+    "ore": {
+      "name": "Erz",
+      "intermediate": "bar",
+      "intermediateName": "Barren",
+      "gatherTool": "pickaxe",
+      "tiers": [
+        { "tier": 1, "name": "Raseneisen" },
+        { "tier": 2, "name": "Flusserz" },
+        { "tier": 3, "name": "Tempelgold" },
+        { "tier": 4, "name": "Sumpferz" },
+        { "tier": 5, "name": "Eisenerz" },
+        { "tier": 6, "name": "Frosterz" },
+        { "tier": 7, "name": "Messingerz" },
+        { "tier": 8, "name": "Tiefenerz" },
+        { "tier": 9, "name": "Sonnenerz" },
+        { "tier": 10, "name": "Verdammniserz" }
+      ]
+    },
+    "wood": {
+      "name": "Holz",
+      "intermediate": "plank",
+      "intermediateName": "Brett",
+      "gatherTool": "axe",
+      "tiers": [
+        { "tier": 1, "name": "Birkenholz" },
+        { "tier": 2, "name": "Schilf" },
+        { "tier": 3, "name": "Bambus" },
+        { "tier": 4, "name": "Moorholz" },
+        { "tier": 5, "name": "Bergkiefer" },
+        { "tier": 6, "name": "Frostkiefer" },
+        { "tier": 7, "name": "Akazienholz" },
+        { "tier": 8, "name": "Pilzstamm" },
+        { "tier": 9, "name": "Windholz" },
+        { "tier": 10, "name": "Aschenholz" }
+      ]
+    },
+    "herb": {
+      "name": "Kräuter",
+      "intermediate": "fiber",
+      "intermediateName": "Faser",
+      "gatherTool": "sickle",
+      "tiers": [
+        { "tier": 1, "name": "Heilkraut" },
+        { "tier": 2, "name": "Teichlotos" },
+        { "tier": 3, "name": "Blütenessenz" },
+        { "tier": 4, "name": "Hexenkraut" },
+        { "tier": 5, "name": "Gebirgskraut" },
+        { "tier": 6, "name": "Wintermoos" },
+        { "tier": 7, "name": "Wüstenkraut" },
+        { "tier": 8, "name": "Höhlenpilz" },
+        { "tier": 9, "name": "Himmelskraut" },
+        { "tier": 10, "name": "Schwefelblüte" }
+      ]
+    },
+    "hide": {
+      "name": "Häute",
+      "intermediate": "leather",
+      "intermediateName": "Leder",
+      "gatherTool": "skinningKnife",
+      "tiers": [
+        { "tier": 1, "name": "Keilerhaut" },
+        { "tier": 2, "name": "Fischschuppe" },
+        { "tier": 3, "name": "Raubtierhaut" },
+        { "tier": 4, "name": "Krötenhaut" },
+        { "tier": 5, "name": "Bärenfell" },
+        { "tier": 6, "name": "Frostwolle" },
+        { "tier": 7, "name": "Schakalhaut" },
+        { "tier": 8, "name": "Flughaut" },
+        { "tier": 9, "name": "Windfeder" },
+        { "tier": 10, "name": "Teufelshaut" }
+      ]
+    },
+    "crystal": {
+      "name": "Kristalle",
+      "intermediate": "gem",
+      "intermediateName": "Schliffstein",
+      "gatherTool": "crystalPick",
+      "tiers": [
+        { "tier": 1, "name": "Bernstein" },
+        { "tier": 2, "name": "Salzkristall" },
+        { "tier": 3, "name": "Jadesplitter" },
+        { "tier": 4, "name": "Sumpfgas-Kristall" },
+        { "tier": 5, "name": "Bergkristall" },
+        { "tier": 6, "name": "Eiskristall" },
+        { "tier": 7, "name": "Sonnenstein" },
+        { "tier": 8, "name": "Leuchtkristall" },
+        { "tier": 9, "name": "Ätherstein" },
+        { "tier": 10, "name": "Obsidian" }
+      ]
+    }
+  },
+  "processing": {
+    "ratio": 1,
+    "intermediateValueMultiplier": 1.25,
+    "doneBy": [
+      "materialHaendler",
+      "berufsstation"
+    ],
+    "note": "1 Rohstoff -> 1 Zwischenprodukt derselben Stufe"
+  },
   "gathering": {
     "toolTierMustBeAtLeastMaterialTier": true,
-    "yieldPerNode": { "min": 2, "max": 4 },
+    "yieldPerNode": {
+      "min": 2,
+      "max": 4
+    },
     "nodeRespawnSeconds": 180,
     "secondsPerNode": 2.0,
     "assumedNodesPerHour": 15,
     "toolDurabilityLossEveryNGathers": 4,
-    "toolRecipe": { "inputs": { "bar": 3, "plank": 1 }, "profession": "schmied", "valueFactor": 0.8, "recipeLevelOffsetInTier": 1 }
+    "toolRecipe": {
+      "inputs": {
+        "bar": 3,
+        "plank": 1
+      },
+      "profession": "schmied",
+      "valueFactor": 0.8,
+      "recipeLevelOffsetInTier": 1
+    }
   },
-  "incomeCheck": { "sellRate": 0.25, "assumedSaturation": 0.85, "shareOfBaseIncomeMin": 0.5, "shareOfBaseIncomeMax": 1.0 },
-  "weight": { "rawMaterial": 0.4, "intermediate": 0.5 }
+  "incomeCheck": {
+    "sellRate": 0.25,
+    "assumedSaturation": 0.85,
+    "shareOfBaseIncomeMin": 0.5,
+    "shareOfBaseIncomeMax": 1.0
+  },
+  "weight": {
+    "rawMaterial": 0.4,
+    "intermediate": 0.5
+  },
+  "nameNote": "Namen sind Anzeigetexte; Lokalisierungsschluessel item.material.<line>.<tier> bzw. item.intermediate.<id>. Zwischenprodukt-IDs: bar=Barren, plank=Brett, fiber=Faser, leather=Leder, gem=Schliffstein"
 }

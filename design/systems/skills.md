@@ -69,7 +69,7 @@ Skillfaktor bei Rang r: `Faktor(r) = Grundfaktor + (r − 1) × Zuwachs` (Werte 
 Prüfung Mana: Magier Stufe 50 (627 Mana, `stats.md`) – Funkenlanze kostet 6 × 6 = 36 Mana → 17 Würfe aus vollem Mana; Regeneration ≈ 10/s (außerhalb des Kampfes) → im Kampf (halbiert) alle 7 s eine Funkenlanze aus Regeneration. Ausdauer: Krieger Stufe 50 (161) → Sturmlauf + Wirbelhieb + Erdspalter + Wuchtschlag (100) aus vollem Vorrat, danach füllt die Regeneration (15/s) in rund 4 s wieder auf. Ziel: Ressource zwingt zu Entscheidungen, aber nie zu langem Warten.
 
 ## Fremd-Skills (Weitergabe)
-- Ein Klassen-Skill (`class-skills.md`) einer Klasse, die man nicht besitzt, kann per **Skillbuch** (Schreiber, verfasst von jemandem mit dem Skill auf Höchstrang) oder **Training** gelernt werden. Höchstens 2 Fremd-Skills gleichzeitig.
+- Ein Klassen-Skill (`class-skills.md`) einer Klasse, die man nicht besitzt, kann per **Skillbuch** (Schreiber, verfasst von jemandem, der die Besitzerklasse des Skills auf Rang 10 hat; Zutaten und Preise: `scribe.md`) oder **Training** gelernt werden. Höchstens 2 Fremd-Skills gleichzeitig.
 - Start-Aneignung = Buchqualität (20/35/50/65/80 %) × Seltenheitsfaktor der Herkunftsklasse (1,0 / 0,85 / 0,7; episch nur Training mit 5 % je Sitzung), wie in `classes.md`.
 - Rest durch Anwenden: Bedarf 200 Anwendungspunkte (1 je Einsatz mit Treffer/Wirkung im Kampf).
 - Wirkung während der Aneignung: `50 % + 50 % × Aneignung`. Skills legendärer Klassen sind nicht übertragbar.

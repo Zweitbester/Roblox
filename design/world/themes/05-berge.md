@@ -4,6 +4,8 @@
 **Leitfamilien:** Bergtiere, Steinwesen (Golems), Greifvögel und Harpyien, Stollenräuber, Drachenartige, Gewitterwesen.
 **Crafting-Ressourcen:** Eisenerz, Kupfer, Bergkristall, Adlerfeder, Gebirgskräuter, Schwarzstein, Blitzstein, Drachenschuppe (klein), Silberader.
 
+**Rohstofflinien (Stufe 5, T-0013):** Erz Eisenerz, Holz Bergkiefer, Kräuter Gebirgskraut, Häute Bärenfell, Kristalle Bergkristall (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
+
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |
 |---|---|---|---|---|---|
 | 41 | Hochgrat | L: Passfestung mit Zinnen; W: klare Kälte, Wind; Z: Hub, Schmiede, Erzmarkt | Felsbock, Klippenadler, Geröllkoloss (nur Rand) | Hauptstadt Hochgrat (Portal) | Eisenerz, Kupfer |

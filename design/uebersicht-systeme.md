@@ -88,7 +88,7 @@ Bonus zusammen +5 (Mensch +6), je 2 Merkmale. Kein Merkmal ändert Sprunghöhe, 
 ## 3. Wirtschaft
 
 ### Crafting
-- **6 Berufe:** Schmied, Lederer, Bogner (Minispiel *Taktschmieden*: 5 Schläge im Takt) · Alchemist (*Temperatur halten*) · Juwelier, Schreiber (*Runenfolge*; der Schreiber stellt Bücher und Karten her).
+- **6 Berufe:** Schmied, Lederer, Bogner (Minispiel *Taktschmieden*: 5 Schläge im Takt) · Alchemist (*Temperatur halten*) · Juwelier, Schreiber (*Runenfolge*; der Schreiber stellt Bücher und Karten her; Zutaten und Preise: `design/systems/scribe.md`).
 - Berufsstufe 1–50; nur **2 Hauptberufe** bis 50, andere bis 25 → Spieler brauchen einander.
 - **Qualität** `E = 0,8 × Minispiel + Berufsbonus + Katalysator` → Mangelhaft · Gewöhnlich · Ungewöhnlich · Selten · Episch · Legendär (E ≥ 98, Minispiel ≥ 95, Meister, Katalysator ≥ II). Wertfaktor 0,85–1,50.
 - **Ruhiger Modus** ohne Minispiel (Barrierefreiheit), erreicht max. Gewöhnlich. Die Qualität berechnet der Server aus den Eingaben.

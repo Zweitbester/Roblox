@@ -52,6 +52,7 @@ Dateien: `themes/01-waelder.md` bis `themes/10-hoelle.md`. Monsterverzeichnis: `
 - **Eroberung:** Erobern Monster ein Dorf, wird es zum **Boss-Hort** mit einem benannten Anführer der erobernden Familie (Namen je Dorf in `bestiary.md`, Abschnitt „Eroberung“). Dienste des Dorfes sind gesperrt, die Familie breitet sich auf Nachbarebenen aus.
 - **Fraktionsentwicklung:** Die erobernde Fraktion wächst mit jeder Eroberung und kann weitere **Dörfer desselben Themas** erobern (nie die Hauptstadt). Welche Familien erobern können, steht je Thema in `themes/*.md` und `bestiary.md`.
 - **Rückeroberung:** Spieler besiegen den Hort-Anführer (Gruppe empfohlen); das Dorf wird befreit und die Fraktion fällt zurück. Zustand (frei, bedroht, erobert, befreit) ist Weltzustand auf allen Servern. Zahlen: game-designer.
+- **Spieler im Dorf beim Fall (T-0013):** Wird ein Dorf `erobert`, erhalten alle Spieler im Dorf 10 s vorher eine Warnung (Sirene, Meldung) und werden beim Wechsel zum Zustand `erobert` zum **Dorfrand-Rückkehrpunkt** derselben Ebene versetzt (Markierung `R` am Eingang zur niedrigeren Ebene, außerhalb des Hort-Bereichs; kein Verlust, Kampf wird beendet). Dörfer haben keinen Wegstein, daher kein Ziel dort. Ist der Dorfrand durch den Hort besetzt, geht die Versetzung zum Ebenen-Ausgang nach n-1, bei Ebene x2 zur Hauptstadt des Themas. Wer sich im Zustand `erobert` einloggt und im Dorf gespeichert ist, wird ebenfalls zum Dorfrand versetzt. Wird ein Dorf `befreit`, bleiben Spieler stehen; Dienste öffnen sofort. Die Regel passt zu `design/systems/conquest.md` (Dorfrand).
 - **Gilden-Aufträge zu Dörfern:** *Vorboten abwehren* (Patrouillen am bedrohten Dorf vertreiben), *Aufklärung* (Späher-Route zum Dorf, Lage melden), *Nachschub* (Waren in ein bedrohtes Dorf bringen), *Dorf zurückerobern* (Hort-Anführer besiegen, Gruppenauftrag), *Wiederaufbau* (nach Befreiung Material liefern). Belohnungen und Rang: game-designer.
 - **Handelskontor:** in jeder Hauptstadt und in jedem Dorf (`market.md`). Bei Eroberung des Dorfs ist sein Kontor gesperrt (Ware bleibt erhalten), ebenso Gilden-Aushang und Händler.
 
@@ -82,6 +83,22 @@ Dateien: `themes/01-waelder.md` bis `themes/10-hoelle.md`. Monsterverzeichnis: `
 | Tiefenlicht | Höhlen | Kristallkaverne | Edelsteinschleifer |
 | Wolkenzinne | Himmel | Schwebende Insel | Windschiffe (Schnellreise) |
 | Letzter Funke | Hölle | Belagerte Zuflucht | Endgame-Händler, Verteidigungsevents |
+
+## Rohstofflinien je Thema (T-0013)
+Linien und Stufen nach `data/items/materials.json` und `design/systems/items.md` (Stufe = Themennummer, Zwischenprodukte Barren/Brett/Faser/Leder/Schliffstein). Namen aus den Crafting-Listen der Themen-Dateien; in `materials.json` eingetragen (T-0013 Teil c):
+
+| Thema | Erz | Holz | Kräuter | Häute | Kristalle |
+|---|---|---|---|---|---|
+| 1 | Raseneisen | Birkenholz | Heilkraut | Keilerhaut | Bernstein |
+| 2 | Flusserz | Schilf | Teichlotos | Fischschuppe | Salzkristall |
+| 3 | Tempelgold | Bambus | Blütenessenz | Raubtierhaut | Jadesplitter |
+| 4 | Sumpferz | Moorholz | Hexenkraut | Krötenhaut | Sumpfgas-Kristall |
+| 5 | Eisenerz | Bergkiefer | Gebirgskraut | Bärenfell | Bergkristall |
+| 6 | Frosterz | Frostkiefer | Wintermoos | Frostwolle | Eiskristall |
+| 7 | Messingerz | Akazienholz | Wüstenkraut | Schakalhaut | Sonnenstein |
+| 8 | Tiefenerz | Pilzstamm | Höhlenpilz | Flughaut | Leuchtkristall |
+| 9 | Sonnenerz | Windholz | Himmelskraut | Windfeder | Ätherstein |
+| 10 | Verdammniserz | Aschenholz | Schwefelblüte | Teufelshaut | Obsidian |
 
 ## Gesamtzahlen
 - 100 Ebenen: 10 Hauptstädte (x1, je ein Portal), 10 Boss-Ebenen (x0), 80 Erkundungs-/Hort-Ebenen, davon 25 mit Dorf.

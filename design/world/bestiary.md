@@ -166,7 +166,7 @@ Spalte **Brut/Entw.** für das Roaming-System (T-0007): **B** brütet am Hort/Br
 - Erobert eine Familie ein Dorf, entsteht ein **Boss-Hort** mit einem **benannten Anführer** dieser Familie (+5 Stufen über der Dorfebene, siehe Entwicklungsregel). Die Dienste des Dorfes (Gilden-Aushang, Händler, Rast) sind gesperrt, Brut und Patrouillen der Familie nehmen auf der Ebene und den Nachbarebenen zu.
 - **Fraktionsentwicklung:** Jede Eroberung stärkt die Familie dieses Themas (neue Stufe der Fraktion: Eroberer -> Kriegsbande -> Reich). Eine entwickelte Fraktion kann weitere Dörfer des Themas erobern, nie die Hauptstadt (nur Angriffsevents). Schwellen und Dauer: game-designer.
 - **Rückeroberung:** Anführer besiegen; das Dorf kehrt zurück, die Fraktion fällt auf ihre Anfangsstufe zurück. Nach dem Sieg bleibt der Anführer eine Weile weg (Respawn-Zeit: game-designer). Gruppe empfohlen; Werte skalieren mit der Gruppengröße.
-- Anführer lassen einzigartige Gegenstände und **Monsterkerne** fallen (Zahlen und Verwendung: `design/systems/stats.md`, `design/systems/crafting.md`).
+- Hort-Anführer lassen **keine Unikate** fallen, nur **Kernsplitter** (3 je Teilnehmer) und mit 25 % Chance einen **Monsterkern** (`design/systems/stats.md`, `conquest.md`, `crafting.md`). Unikate gibt es nur von den Themen-Bossen (Ebene x0).
 - Gilde: Aufträge „Dorf zurückerobern“, „Vorboten abwehren“, „Aufklärung“ je Hauptstadt (siehe `world-plan.md`).
 
 ### 1 Wälder

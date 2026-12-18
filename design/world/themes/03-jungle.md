@@ -4,6 +4,8 @@
 **Leitfamilien:** Insektenschwärme, Dschungelraubtiere, Pflanzenwürger, Stammeskrieger (Tahri-Volk), Tempelkonstrukte.
 **Crafting-Ressourcen:** Lianenfaser, Giftdrüse, Blütenessenz, Bambus, Rohkautschuk, Jadesplitter, Kakaobohne, Raubtierkralle, Tempelgold.
 
+**Rohstofflinien (Stufe 3, T-0013):** Erz Tempelgold, Holz Bambus, Kräuter Blütenessenz, Häute Raubtierhaut, Kristalle Jadesplitter (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
+
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |
 |---|---|---|---|---|---|
 | 21 | Schlingenwacht | L: Baumhausstadt, Seilbrücken; W: Dauerregen; Z: Hub, Giftalchemie | Kreischaffe, Pfeilunke, Lianenwürger (nur Rand) | Hauptstadt Schlingenwacht (Portal) | Bambus, Blütenessenz |

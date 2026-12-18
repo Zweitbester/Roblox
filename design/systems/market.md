@@ -35,7 +35,7 @@ Ergebnis: Ein gewöhnliches Ausrüstungsteil der eigenen Stufe kostet beim Händ
 | Waffen- & Rüstungshändler | Ausrüstung, Metall, Leder | Ausrüstung (nur gewöhnlich) aus eigenem Lager | dynamische Ware |
 | Materialhändler | Rohstoffe | Rohstoffe, Zwischenprodukte (Barren, Leder) | dynamische Ware |
 | Alchemiehändler | Kräuter, Kristalle | Tränke, Katalysatoren I | dynamische Ware |
-| Buch- & Kartenhändler | Bücher, Karten | Rezepte, Karten, leere Bücher | Schnittstelle Kartografie (T-0007) |
+| Buch- & Kartenhändler | Bücher, Karten (25 % des Grundwerts) | leere Bücher, leere Karten, Stadtplan der Siedlung (kein Weiterverkauf angekaufter Ware); Rezepte beim Berufslehrer | Preise und Formeln: `scribe.md` (T-0013); Schnittstelle Kartografie (T-0007) |
 
 Jede Stadt hat mindestens Krämer und Materialhändler; die übrigen je nach Stadtgröße (Weltplan T-0006).
 

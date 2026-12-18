@@ -4,6 +4,8 @@
 **Leitfamilien:** Sumpftiere, Seuchenwesen, Irrlichter, Moorhexen, Moorvolk (Mooraner).
 **Crafting-Ressourcen:** Torf, Sumpfgas-Kristall, Fäulnispilz, Egelsekret, Moorholz, Krötenschleim, Hexenkraut, Knochenstaub, Glühmoos.
 
+**Rohstofflinien (Stufe 4, T-0013):** Erz Sumpferz, Holz Moorholz, Kräuter Hexenkraut, Häute Krötenhaut, Kristalle Sumpfgas-Kristall (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
+
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |
 |---|---|---|---|---|---|
 | 31 | Pfahlmoor | L: Pfahlbaustadt auf Stegen; W: Abendnebel; Z: Hub, Heilhaus (Seuchenheilung) | Saugwurm, Blähkröte, Fiebermücke (nur Rand) | Hauptstadt Pfahlmoor (Portal) | Moorholz, Torf |

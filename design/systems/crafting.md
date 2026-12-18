@@ -19,7 +19,7 @@
 | Bogner | Bögen, Armbrüste, Stäbe, Bolzen/Pfeile | Taktschmieden | Werkbank |
 | Alchemist | Tränke, Waffenöle, Katalysatoren | Temperatur halten | Destille |
 | Juwelier | Ringe, Amulette, Fassungen | Runenfolge | Schleifstein |
-| Schreiber | Klassen-/Skillbücher, Karten (Kartografie), Schriftrollen | Runenfolge | Schreibpult |
+| Schreiber | Klassen-/Skillbücher, Karten (Kartografie), Schriftrollen (Zutaten und Preise: `scribe.md`) | Runenfolge | Schreibpult |
 
 - **Sammeln** (Erz, Kräuter, Holz, Häute, Kristalle) kann jeder; die Werkzeugstufe bestimmt, welche Rohstoffe abbaubar sind.
 - Berufsstufe 1–50. Jeder darf alle Berufe lernen, aber nur **2 Hauptberufe** bis Stufe 50; alle weiteren enden bei Stufe 25. Wechsel eines Hauptberufs: Fortschritt über 25 verfällt. Grund: Spieler brauchen einander → Handel.
@@ -32,7 +32,7 @@
 | Ergebnis | Eisenklinge (Schwert, Gegenstandsstufe 14) |
 | Beruf / Mindeststufe | Schmied / 7 |
 | Rezeptstufe | 7 (bestimmt Minispiel-Schwierigkeit); Gegenstandsstufe = 2 × Rezeptstufe |
-| Hauptzutat | 3 × Eisenbarren (Zwischenprodukt, Rohstoffstufe 2) |
+| Hauptzutat | 3 × Flusserz-Barren (Zwischenprodukt, Rohstoffstufe 2, `items.md`) |
 | Nebenzutat | 1 × Leder (Griff) |
 | Katalysator (optional) | Schmiedeöl I/II/III |
 | Minispiel | Taktschmieden |

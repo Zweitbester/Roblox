@@ -296,6 +296,65 @@ check(classes["legendary"]["candidates"]["max"] == 100, "Anwaerter != 100")
 check(classes["legendary"]["candidates"]["removeAfterInactiveDays"] > classes["legendary"]["candidateActiveWithinDays"], "Anwaerter-Entfernung vor Aktivitaetsfenster")
 check(market["inactivity"]["appliesTo"] == "registryUniquesOnly", "Inaktivitaet nur Registry-Unikate")
 
+# --- Schreiber: Buecher und Karten (T-0013 Teil c) -------------------------------
+import scribe_prices as sp  # liegt im selben Ordner
+
+bk_ = sp.books
+for line in mats["lines"].values():
+    check(len(line["tiers"]) == 10 and [t["tier"] for t in line["tiers"]] == list(range(1, 11)), "Materialnamen: 10 Stufen je Linie")
+    check(all(t["name"] for t in line["tiers"]) and line["name"] and line["intermediateName"], "Materialnamen leer")
+check(len({t["name"] for line in mats["lines"].values() for t in line["tiers"]}) == 50, "Rohstoffnamen nicht eindeutig (50 erwartet)")
+check(crafting["professions"]["schreiber"]["hasCoreRecipes"] is False, "Schreiber hat Kernrezepte")
+check(bk_["writing"]["bookQualities"][-1] == "epic" and "legendary" not in bk_["writing"]["bookQualities"], "Buecher hoechstens episch")
+check(set(bk_["writing"]["bookQualities"]) <= set(bk["qualityShare"]), "Buchqualitaet unbekannt")
+check(bk_["writing"]["classBook"]["learnableClassRarities"] == bk["allowedClassRarities"], "Buch-Klassenseltenheiten != classes.json")
+valid_inputs = set(inter) | set(bk_["blanks"])
+learn_rarities = ("common", "uncommon", "rare")
+for kind, key in (("classBook", "byClassRarity"), ("skillBook", "byOwnerClassRarity")):
+    for r, rec_ in bk_["writing"][kind][key].items():
+        rr = classes["rarities"][r]
+        check(rec_["recipeLevel"] == rr["minLevelToLearn"], f"{kind} {r}: Rezeptstufe != Mindeststufe zum Lernen")
+        check(rec_["materialTier"] == -(-rr["minLevelToLearn"] // 10), f"{kind} {r}: Materialstufe")
+        check(set(rec_["inputs"]) <= valid_inputs and rec_["inputs"].get("emptyBook") == 1, f"{kind} {r}: Zutaten")
+        check(rec_["recipeLevel"] <= crafting["professionRules"]["maxLevel"], f"{kind} {r}: Rezeptstufe > 50")
+        prev = 0.0
+        for q in bk_["writing"]["bookQualities"]:
+            v, m_ = (sp.class_book if kind == "classBook" else sp.skill_book)(r, q)
+            share_in = m_ / v if q == "common" else None
+            if share_in is not None:
+                check(bk_["pricing"]["inputValueMinShare"] <= share_in <= bk_["pricing"]["inputValueMaxShare"], f"{kind} {r}: Zutatenanteil {share_in:.2f}")
+            check(v > prev, f"{kind} {r} {q}: Preis steigt nicht mit der Qualitaet")
+            prev = v
+            check(sp.start_share(r, q) <= rr["acquisitionCapBookAndTraining"] + 1e-9, f"{kind} {r} {q}: Lernanteil ueber Obergrenze")
+cls_rar = {cid: c["rarity"] for cid, c in cl.items()}
+check(sum(1 for r in cls_rar.values() if r in learn_rarities) == 38, "Buchklassen != 38")
+check(sum(1 for r in owner.values() if r in learn_rarities) == 96, "Skillbuecher != 96")
+check(bk_["writing"]["skillBook"]["applicationPointsNeeded"] == skills["foreignSkills"]["applicationPointsNeeded"], "Skillbuch: Anwendungspunkte != skills.json")
+check(bk_["pricing"]["kpPerHourAssumption"] == 150, "KP/h != 150")
+for name, b in bk_["blanks"].items():
+    check(set(b["inputs"]) <= inter, f"Rohling {name}: Zutaten")
+    check(b["recipeLevel"] <= rec["learn"]["startKnownRecipeLevelMax"], f"Rohling {name} nicht von Anfang an bekannt")
+mp = bk_["maps"]
+for fid, f in mp["formats"].items():
+    check(abs(f["sideShare"] ** 2 - f["areaShare"]) < 1e-9, f"Kartenformat {fid}: Flaeche != Seite^2")
+    check(f["markerCap"] <= mp["markersMaxAbsolute"] == 32, f"Kartenformat {fid}: Markierungen > 32")
+    check(set(f["inputs"]) <= valid_inputs, f"Kartenformat {fid}: Zutaten")
+check(mp["formats"]["large"]["markerCap"] == mp["markersMaxAbsolute"] and mp["markerCapShareByQuality"]["epic"] == 1.0, "Grosse Karte, episch: nicht 32 Markierungen")
+check(list(mp["qualityToMapQuality"].values()) == [1, 2, 3, 4, 5], "Kartenqualitaet 1..5")
+check(5 * 0 + 3 <= rec["learn"]["startKnownRecipeLevelMax"] and 5 * 9 + 3 <= crafting["professionRules"]["maxLevel"], "Kartenrezept-Stufen")
+for layer in range(1, 101):
+    for fmt in mp["formats"]:
+        prev = 0.0
+        for q in mp["markerCapShareByQuality"]:
+            v, m_ = sp.map_value(layer, fmt, q)
+            if q == "common":
+                check(bk_["pricing"]["inputValueMinShare"] <= m_ / v <= bk_["pricing"]["inputValueMaxShare"], f"Karte Ebene {layer} {fmt}: Zutatenanteil {m_ / v:.2f}")
+            check(v >= prev - 1e-9, f"Karte Ebene {layer} {fmt} {q}: Preis sinkt mit der Qualitaet")
+            prev = v
+check(market["merchants"]["buchKarten"]["buyRate"] == bk_["merchant"]["buyRate"], "Haendler-Ankaufsrate Buecher")
+check(market["merchants"]["production"]["buchKarten"]["baseStock"] == bk_["merchant"]["sells"], "Basisbestand Buch- und Kartenhaendler != books.json")
+check(bk_["learn"]["teacherGoldMultipleOfItemValue"] == rec["learn"]["teacherGoldMultipleOfItemValue"], "Lehrerpreis-Faktor Buecher")
+
 if errors:
     print("FEHLER:")
     for e in errors:

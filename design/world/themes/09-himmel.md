@@ -4,6 +4,8 @@
 **Leitfamilien:** Windvögel, Gewitterwesen, Himmelswächter (Konstrukte), Lichtwesen, Falter.
 **Crafting-Ressourcen:** Wolkenwatte, Windfeder, Sternenstaub, Donnerglas, Himmelskraut, Mondseide, Sonnenmetall, Lichtessenz, Ätherstein.
 
+**Rohstofflinien (Stufe 9, T-0013):** Erz Sonnenerz, Holz Windholz, Kräuter Himmelskraut, Häute Windfeder, Kristalle Ätherstein (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
+
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |
 |---|---|---|---|---|---|
 | 81 | Wolkenzinne | L: schwebende Insel, Windschiffhafen; W: klarer Tag; Z: Hub, Schnellreise per Windschiff | Windschwinge, Mondfalter, Sturmgeier (nur Rand) | Hauptstadt Wolkenzinne (Portal) | Wolkenwatte, Himmelskraut |

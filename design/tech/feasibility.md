@@ -1,6 +1,6 @@
 # Machbarkeitsstudie: dynamischer Markt, Kartografie, Klassen-Seltenheit, Monster-Roaming
 
-> Tickets T-0007 (Erstfassung) und T-0010 (Angleichung an D-0008/D-0009, Grenzwerte geprüft) · Verantwortlich: systems-programmer · Stand 2026-12-18
+> Tickets T-0007 (Erstfassung), T-0010 (Angleichung an D-0008/D-0009, Grenzwerte geprüft) und T-0013 b (Anwärterliste mit Verfall, 5.3) · Verantwortlich: systems-programmer · Stand 2026-12-18
 > Grundlage: R-0001 (`production/requests/R-0001-fantasywelt.md`), D-0007, D-0008, D-0009, `design/tech/architecture.md`, `design/tech/roblox-limits-docs.md` (Doku-Auszug vom 2026-12-18), `CLAUDE.md`.
 > Spieldesign-Zahlen (Preise, Lernanteile, Wachstumsraten, Respawn-Zeiten) stehen in `design/systems/*.md`. Hier stehen nur Technik, Grenzen, Aufwand und Risiken.
 
@@ -404,13 +404,13 @@ DataStore `World` (alle Werte klein, alle Schreibvorgänge mit `UpdateAsync` und
 | Schlüssel | Inhalt | Größe | Schreiber | Leser und Takt |
 |---|---|---|---|---|
 | `gate/<1..10>` | `{ v, zustand, besiegtAm, respawnAm, zyklus, siegeImZyklus }` | ca. 100 B | Server mit dem ersten Sieg | Server des Themas, alle 30–60 s |
-| `legendary` | je der 5 Klassen: `{ zustand, traeger, seit, traegerLastSeen, anwaerter[≤100], historie[≤50] }` | bis ca. 30 KB | siegender Server; Leader (Sweeper); Träger-/Anwärter-Server (nur `lastSeen`) | alle Server, alle 60 s |
+| `legendary` | `{ v, rev, klassen = { <klassenId> = { zustand, traeger, seit, anwaerter[≤100] = {u, t}, historie[≤50] = {u, von, bis} } } }`; kein `lastSeen` mehr (Aktivität kommt aus `Presence`, 5.3) | ca. 29 KB im Höchstfall | siegender Server und Wiedereintritt (gesammelt, höchstens 1 Schreibvorgang je Server und 60 s); Leader (Sweeper, Verfall) | alle Server, alle 60 s |
 | `settlements/<1..10>` | je Siedlung des Themas: `{ zustand, seit, gesperrtSeit, gesperrtGesamt, fraktionRef, rev }` | ca. 0,5 KB | Leader (Eroberung); Server mit dem Sieg über den Hort-Anführer (Befreiung) | Server des Themas, alle 30–60 s |
 | `theme/<n>` | Roaming-Zustand (Abschnitt 4) | 15–30 KB | nur Leader | Server des Themas, 60 s |
 
 Dazu: `Presence` (OrderedDataStore, Schlüssel = userId, Wert = Tagesnummer UTC des letzten Besuchs), `Inactive/<userId>` (Abwicklungsmarke, 5.6), `worldQuestItems` (Index der Welt-Quest-Items, ca. 8 KB).
 
-**Grundlast je Server und Minute:** gate 1–2 Lesezugriffe, legendary 1, settlements 1–2, theme 1: etwa 5. Bei 50 Servern 250 Lesezugriffe/min gegen 300 + 40 × 1000 = 40.300 (L31): 0,6 %. Bei 1 Server mit 10 Spielern: 5 gegen 460 (L3) und 700 (L31). Lesedurchsatz je Schlüssel: `legendary` 50 × 30 KB = 1,5 MB/min gegen 25 MB/min (L5, 6 %). Bei über ca. 200 Servern wird der Wert kritisch; Reserve: ein kleiner Revisions-Schlüssel `legendaryRev` (1 KB) wird gepollt, der große nur bei Änderung gelesen. Schreibdurchsatz `legendary`: höchstens 1 `lastSeen`-Schreibvorgang je Spieler und Tag (Profilfeld merkt sich den Tag) plus seltene Ereignisse, also deutlich unter 4 MB/min (L5, jeder Schreibvorgang zählt 30 KB).
+**Grundlast je Server und Minute:** gate 1–2 Lesezugriffe, legendary 1, settlements 1–2, theme 1: etwa 5. Bei 50 Servern 250 Lesezugriffe/min gegen 300 + 40 × 1000 = 40.300 (L31): 0,6 %. Bei 1 Server mit 10 Spielern: 5 gegen 460 (L3) und 700 (L31). Lesedurchsatz je Schlüssel: `legendary` 50 × 30 KB = 1,5 MB/min gegen 25 MB/min (L5, 6 %). Bei über ca. 200 Servern wird der Wert kritisch; Reserve: ein kleiner Revisions-Schlüssel `legendaryRev` (1 KB) wird gepollt, der große nur bei Änderung gelesen. Schreibdurchsatz `legendary`: kein Schreibvorgang je Spieler mehr. Geschrieben wird nur bei Vergabe, Freigabe, Wiedereintritt (gesammelt, 5.3) und beim Verfall durch den Leader (höchstens 1 × je Tag plus 1 je Trägerwechsel). Höchstgrenze 1 Schreibvorgang je Server und 60 s: bei 50 Servern 50 × 30 KB = 1,5 MB/min gegen 4 MB/min (L5, 38 %); die Grenze von 4 MB/min wäre bei ca. 130 gleichzeitig schreibenden Servern erreicht (Intervall dann in `classes.json` erhöhen, siehe 5.3).
 
 ### 5.2 Themen-Tor und Boss-Respawn (`stats.md`)
 
@@ -428,15 +428,36 @@ Der Torzustand ist eine Funktion der Zeit, kein Takt: `GateRules.state(gate, now
 **Ein Schlüssel für alle 5 Klassen** (`legendary`). Grund: Die Regel „höchstens eine je Spieler“ (D-0009) ist über mehrere Schlüssel nicht atomar prüfbar. In einem Schlüssel entscheidet ein einziger `UpdateAsync` über beides. Die Pfade `legendary/<klassenId>` in `classes.md` sind dann logische Teile dieses Schlüssels (kein Widerspruch zum Design).
 
 `LegendaryRules` (rein, testbar mit Fake-Zeit):
-- `claim(state, userId, classId, now) -> state, ergebnis`: Ist die Klasse `frei` **und** `userId` Träger keiner anderen Klasse → `vergeben`. Ist sie vergeben → `userId` kommt in die Anwärterliste (nach Erfüllungszeitpunkt, ohne Doppel). Ist `userId` bereits Träger einer anderen Klasse → nur Titel und Historie, nie Anwärter (Regel 6).
-- `expire(state, now, config) -> state, ereignisse`: Ist `traegerLastSeen` älter als 30 Tage, geht die Klasse an den ersten Anwärter mit `lastSeen` in den letzten 14 Tagen, der selbst kein Träger ist; sonst wird sie `frei`. Alle Konstanten stammen aus `data/balance/classes.json`.
+- `claim(state, userId, classId, now) -> state, ergebnis`: Ist die Klasse `frei` **und** `userId` Träger keiner anderen Klasse → `vergeben`. Ist sie vergeben → `userId` kommt in die Anwärterliste (nach Erfüllungszeitpunkt `t`, ohne Doppel). Ist `userId` bereits Träger einer anderen Klasse → nur Titel und Historie, nie Anwärter (Regel 6).
+- `reenter(state, userId, classId, erfuelltAm, now) -> state, ergebnis`: Wiedereintritt eines verfallenen Anwärters mit seinem **ursprünglichen** Erfüllungszeitpunkt. Idempotent (schon in der Liste: nichts). Träger einer Klasse: abgelehnt. Klasse `frei`: Spieler erhält sie (Regel „erster Anwärter, der sich einloggt“, `classes.md`). Sonst Einsortieren nach `erfuelltAm`; bei 101 Einträgen fällt der letzte heraus (`classes.md` Regel 8).
+- `pruneCandidates(state, presenceDays, today, config) -> state, entfernte`: entfernt Anwärter, deren letzter Besuchstag älter als 60 Tage ist (`legendary.candidates.removeAfterInactiveDays`). Fehlt ein Presence-Wert, gilt `t` als letzter Besuch.
+- `expire(state, presenceDays, today, config) -> state, ereignisse`: Ist der letzte Besuchstag des Trägers älter als 30 Tage, geht die Klasse an den ersten Anwärter mit Besuch in den letzten 14 Tagen, der selbst kein Träger ist; sonst wird sie `frei`. Die Besuchstage übergibt der Aufrufer (reine Funktion, kein Cloud-Zugriff). Alle Konstanten stammen aus `data/balance/classes.json`.
 - `release(state, userId)`: sofortige Freigabe (Löschanfrage, Sperre).
-- `reconcile(state, userId, profileLegendary) -> aktion`: beim Einloggen. Weltzustand sagt „Träger = ich“, Profil hat nichts → Klasse ins Profil. Profil hat die Klasse, Weltzustand sagt „nicht mehr ich“ → Klasse aus dem Profil, Meldung aus `classes.md` einmal anzeigen, Titel und Wappen bleiben.
+- `reconcile(state, userId, profile) -> aktion`: beim Einloggen. Weltzustand sagt „Träger = ich“, Profil hat nichts → Klasse ins Profil. Profil hat die Klasse, Weltzustand sagt „nicht mehr ich“ → Klasse aus dem Profil, Meldung aus `classes.md` einmal anzeigen, Titel und Wappen bleiben. **Neu:** Profil führt eine Kandidatur (`profile.anwaerter[klassenId] = erfuelltAm`), Weltzustand hat keinen Eintrag → Aktion `wiedereintreten` (siehe unten).
 
-**Ablauf bei Meilenstein:** (1) Server prüft das Profil (Sitzung gesperrt, also sicher): keine legendäre Klasse? (2) `UpdateAsync` mit `claim`. (3) Bei „vergeben“ trägt der Server die Klasse ins Profil ein und speichert sofort. Stürzt der Server zwischen (2) und (3) ab, ist der Weltzustand schon korrekt und `reconcile` beim nächsten Login holt (3) nach. Zwei Server gleichzeitig: nur ein `UpdateAsync` sieht `frei`; der andere wird Anwärter („Jemand war schneller – du bist Anwärter Nr. x“).
-**lastSeen:** Träger und Anwärter tragen ihren letzten Besuchstag in `legendary` ein: beim Einloggen und beim Verlassen, höchstens einmal je Tag und Spieler. Aktivität = Sitzung ab 1 Minute (`classes.md`).
+**Ablauf bei Meilenstein:** (1) Server prüft das Profil (Sitzung gesperrt, also sicher): keine legendäre Klasse? (2) `UpdateAsync` mit `claim`. (3) Bei „vergeben“ trägt der Server die Klasse ins Profil ein, bei „Anwärter“ die Kandidatur `anwaerter[klassenId] = erfuelltAm`; Profil wird sofort gespeichert. Stürzt der Server zwischen (2) und (3) ab, ist der Weltzustand schon korrekt und `reconcile` beim nächsten Login holt (3) nach. Zwei Server gleichzeitig: nur ein `UpdateAsync` sieht `frei`; der andere wird Anwärter („Jemand war schneller – du bist Anwärter Nr. x“).
+
+**Aktivität kommt aus `Presence` (neu in T-0013 b, ersetzt `lastSeen` in `legendary`):** `Presence` (5.6) wird ohnehin einmal je Spieler und Tag geschrieben (Sitzung ab 1 Minute, entspricht `classes.md`). `legendary` bekommt dadurch **keine Schreibvorgänge je Spieler mehr**. Wer den Besuchstag braucht (Verfall, Ablauf), liest ihn mit `GetAsync` auf `Presence`.
+
+**Verfall der Anwärter (Leader-Sweeper, 1 × je Tag, fester Zeitpunkt, außerhalb der Stoßzeit):**
+1. Der Leader liest `legendary` (1 Lesezugriff) und wählt nur Anwärter mit `t < heute − 60`. Wer früher als vor 60 Tagen eingetragen wurde, kann nicht verfallen sein, weil zum Erfüllungszeitpunkt eine Sitzung bestand. Das sind höchstens 500 Kandidaten, im Regelfall wenige.
+2. Er liest deren `Presence`-Wert einzeln (`GetAsync`), gedrosselt auf höchstens 30 je Minute (unter L3 und L30; 500 Lesezugriffe brauchen ca. 17 min, einmal je Tag).
+3. **Ein** `UpdateAsync` auf `legendary` entfernt alle abgelaufenen Anwärter gemeinsam (`pruneCandidates`, Vergleich über `rev`, bei Konflikt neu lesen). Das ist 1 Schreibvorgang je Tag für alle Klassen, nicht einer je Spieler. Ist nichts abgelaufen, wird nicht geschrieben.
+4. Der Verfall verliert keine Daten: Der Erfüllungszeitpunkt bleibt im **Profil** des Spielers (`anwaerter[klassenId] = erfuelltAm`, wird beim Meilenstein geschrieben). Die Liste ist nur eine Ableitung.
+
+**Träger-Ablauf (Leader-Sweeper, stündlich):** höchstens 5 `Presence`-Lesezugriffe (je vergebene Klasse einer). Nur wenn einer älter als 30 Tage ist, folgen `expire` und ein Schreibvorgang. Die Kandidaten-Prüfung „Besuch in den letzten 14 Tagen“ liest `Presence` nur in der Reihenfolge der Liste bis zum ersten Treffer (höchstens 100 Lesezugriffe, seltener Fall).
+
+**Wiedereintritt (Rückkehrer mit Kandidatur):** beim Einloggen vergleicht `reconcile` die Kandidatur im Profil mit dem zuletzt gelesenen `legendary` (höchstens 60 s alt, kein eigener Lesezugriff).
+- Steht der Spieler in der Liste: nichts zu tun (der Normalfall, **kein** Schreibvorgang).
+- Steht er nicht darin, und die Liste ist nicht voll oder sein `erfuelltAm` liegt vor dem des letzten Eintrags: Anfrage in die **serverlokale Sammelliste** (Spieler, Klasse, `erfuelltAm`). Liegt er hinter dem letzten Eintrag einer vollen Liste: kein Schreibvorgang (er bleibt im Profil vermerkt und wird nie ein Spitzenlast-Auslöser).
+- Die Sammelliste wird höchstens alle 60 s (± 30 s Zufallsversatz je Server, damit nicht alle Server gleichzeitig schreiben) mit **einem** `UpdateAsync` geleert, der alle Anfragen über `reenter` einarbeitet, sortiert nach `erfuelltAm`. Eine Rückkehrwelle (viele Spieler nach langer Pause) kostet damit höchstens einen Schreibvorgang je Server und Minute, unabhängig von der Spielerzahl. Das Intervall steht in `data/balance/classes.json` (Vorschlag: `legendary.candidates.flushIntervalSec = 60`; Feld ergänzt der game-designer bzw. systems-programmer im Daten-Ticket).
+- Der Spieler spielt währenddessen normal weiter; die Anzeige „Platz x“ in der Halle der Legenden erscheint nach dem nächsten Poll.
+
+**Größe von `legendary` (Höchstfall):** Anwärter `{"u":<userId, bis 11 Stellen>,"t":<Unix-Sekunden, 10 Stellen>}` ca. 32 B × 100 = 3,2 KB je Klasse; Historie `{"u","von","bis"}` ca. 50 B × 50 = 2,5 KB je Klasse; Kopf ca. 0,1 KB. Summe 5 Klassen ca. 29 KB, also etwa so groß wie bisher angenommen: der Wegfall von `lastSeen` gleicht das Feld `t` im Anwärter-Eintrag aus. Weit unter dem Wertlimit; für L5 zählen volle KB, also 29–30 KB je Lese- oder Schreibvorgang.
+**Revisionsfeld:** `rev` (Zähler) im Kopf steigt bei jedem Schreibvorgang; das ist der Anschluss für den Revisions-Schlüssel aus 5.1.
 **Meldungen:** „<Name> ist die erste Legende: <Klasse>!“ per MessagingService (Hinweis) und beim nächsten Poll aus `historie`.
-**Anwärter-Obergrenze:** 100 je Klasse (Annahme, damit `legendary` unter ca. 30 KB bleibt; game-designer bestätigen). Über 100: weitere Erfüller landen nicht in der Liste, behalten aber Titel und Eintrag in der Halle der Legenden.
+**Anwärter-Obergrenze:** 100 je Klasse (bestätigt in T-0011, `classes.md` Regel 8). Über 100: weitere Erfüller landen nicht in der Liste, behalten aber Titel und Eintrag in der Halle der Legenden.
+**Profil-Änderung (für den Baustein PlayerData):** neues Feld `anwaerter = { [klassenId] = erfuelltAm }` (Zahl, Unix-Sekunden). Das erfordert eine Migration der Profil-Version (Feld fehlt in alten Profilen = leer). Das Feld wird entfernt, sobald der Spieler Träger wird oder die Klasse erhält.
 
 ### 5.4 Dörfer: Eroberung und Befreiung (`world-plan.md`, D-0008 Punkt 12)
 
@@ -461,7 +482,7 @@ Siehe 1.7. Der Siedlungszustand aus 5.4 ist die einzige Quelle der Sperre.
 2. **(a) Händler-gekaufte Unikate:** Der Sweeper liest das Profil und das Postfach **nur lesend** (`GetAsync`, keine Sitzungssperre) und nimmt die Registry-Verweise. Je Unikat: `UpdateAsync` auf der Registry mit Bedingung `owner = Spieler` **und** `acquired.via = "vendor"` → `owner = Händler` (Bereich „Besondere Ware“, auch über die Grenze von 20 hinaus, `market.md`). Gold (40 % des Grundwerts, `data/balance/market.json`) kommt als Postfach-Eintrag mit `tradeId = inactive:<userId>:<uid>` (idempotent).
 3. **(b) Selbst hergestellte Gegenstände, per Handel oder Kontor erworbene Stücke, Gold, Stufen, Klassen:** nichts. Der Sweeper kennt diese Fälle nicht; die Bedingung `acquired.via = "vendor"` ist die einzige Auswahl.
 4. **(c) Welt-Quest-Items:** Der Sweeper liest `worldQuestItems` (kleiner Index), und für jedes Item mit `owner = Spieler`: Registry-`UpdateAsync` → zurück an `worldQuest.source`, Postfach-Eintrag „Wegbereiter“ (Abzeichen), Gerücht an die Gilden-Tafel (Eintrag im Weltzustand der Siedlung, Text über Lokalisierung).
-5. **Legendäre Klasse:** nicht Teil dieser Marke. `LegendaryRules.expire` (5.3) läuft im selben Sweeper-Lauf über `legendary`.
+5. **Legendäre Klasse:** nicht Teil dieser Marke. `LegendaryRules.expire` (stündlich) und `pruneCandidates` (täglich) laufen im Leader-Sweeper (5.3) und lesen dieselbe `Presence`.
 6. Marke auf `erledigt`.
 
 **Rückkehr:** Beim Einloggen liest der Server `Inactive/<userId>`. `pruefen` mit gültiger Lease: kurz warten (Anzeige „Dein Held kehrt zurück“), abgelaufene Lease: Schritte selbst zu Ende führen (idempotent). `erledigt`: Meldung einmal anzeigen („Dein Held hat sein Erbstück weitergegeben …“, Lokalisierung), Registry-Verweise im Profil abgleichen (1.3), Postfach abholen, Marke auf `aktiv`. So gewinnt immer genau einer das Rennen zwischen Sweeper und Rückkehr.
@@ -478,7 +499,7 @@ Siehe 1.7. Der Siedlungszustand aus 5.4 ist die einzige Quelle der Sperre.
 |---|---|
 | Uhrabweichung zwischen Servern lässt den Boss kurz zu früh oder zu spät erscheinen | alle Entscheidungen mit Toleranz (Respawn-Schonfrist 10 s, Fenster 15 min); nur `os.time()` (UTC), keine lokalen Zeitzonen |
 | Weltzustand ist wegen Drosselung oder Ausfall nicht lesbar | zuletzt bekannter Zustand, sonst Tor `geschlossen`; erworbener Zugang (Profil `betreten[]`) bleibt unberührt; Warnung im Log |
-| `legendary` wird zum heißen Schlüssel | `lastSeen` nur 1 × je Tag und Spieler, Revisions-Schlüssel (5.1), Obergrenze der Anwärter |
+| `legendary` wird zum heißen Schlüssel | keine Schreibvorgänge je Spieler (Aktivität aus `Presence`), Wiedereintritte gesammelt (höchstens 1 Schreibvorgang je Server und 60 s), Verfall in einem Schreibvorgang je Tag, Revisions-Schlüssel (5.1), Obergrenze der Anwärter |
 | Siegender Server stürzt vor dem Schreiben des Tors ab | Wiederholung mit Frist; seltener Verlust akzeptiert, Belohnungen der Spieler unberührt |
 | Sweeper und Rückkehr kollidieren | Marke mit Lease, idempotente Schritte (5.6) |
 | Massenwelle von Rückgaben nach Inaktivität | gedrosselter Sweeper (5.6) |
@@ -486,7 +507,7 @@ Siehe 1.7. Der Siedlungszustand aus 5.4 ist die einzige Quelle der Sperre.
 | Schreibfehler bei zwei Schlüsseln nacheinander (Weltzustand, dann Profil) | Weltzustand zuerst, Profil danach, `reconcile` beim Einloggen (5.3) |
 
 ### 5.8 MVP und Vollversion
-- **MVP:** `GateRules` mit 10 Schlüsseln und Poller, Boss-Anbindung (Schnittstelle: `WorldGate.claimWin`, `WorldGate.state`), `LegendaryRules` mit `claim`, `reconcile` und `expire`, `Presence` + Sweeper für (a) und (c) und Legendäre, Marke `Inactive`, Postfach für Rückgaben, Rückkehr-Meldung.
+- **MVP:** `GateRules` mit 10 Schlüsseln und Poller, Boss-Anbindung (Schnittstelle: `WorldGate.claimWin`, `WorldGate.state`), `LegendaryRules` mit `claim`, `reenter`, `pruneCandidates`, `reconcile` und `expire` (inklusive Sammelliste für Wiedereintritte), `Presence` + Sweeper für (a) und (c) und Legendäre, Marke `Inactive`, Postfach für Rückgaben, Rückkehr-Meldung.
 - **Vollversion:** Halle der Legenden mit Anwärter-Plätzen, Meldungen an alle Server, Zeitraffer-Testwerkzeug, Admin-Werkzeug (Weltzustand ansehen, Tor und Legendäre zurücksetzen, ohne Schlüssel einzugeben), Revisions-Schlüssel, Gerüchte-Anbindung, Lösch-Skript.
 
 ---
@@ -539,7 +560,7 @@ An den Menschen:
 2. Private Test-Experience veröffentlichen, bevor System 5 (Mehrserver-Test) und System 1 getestet werden (D-0008 Punkt 16).
 
 An den game-designer (Annahmen dieser Studie, bitte bestätigen):
-3. Anwärterliste je legendärer Klasse auf 100 Einträge begrenzt (5.3).
+3. Anwärterliste je legendärer Klasse auf 100 Einträge: bestätigt in T-0011. Verfall nach 60 Tagen und Wiedereintritt mit ursprünglichem Zeitpunkt: eingearbeitet (5.3). Offen für game-designer: Spieler, der Träger wird, wird aus den Anwärterlisten anderer Klassen entfernt (Annahme, `classes.md` Regel 6 nennt nur „nicht Anwärter werden“).
 4. Hort-Anführer eroberter Dörfer: dieselben Regeln wie Themen-Tor (Nachzügler-Fenster, laufende Kämpfe) (5.4).
 5. Rückgabe bei Inaktivität (a) betrifft nur Unikate der Registry, nicht normale Einzelstücke (5.6).
 6. Anzahl der Kontor-Kategorien (Annahme 8) und Mindest-Wartezeit zwischen zwei Dorf-Eroberungen (4.7, 1.7).

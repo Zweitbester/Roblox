@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "source": "design/systems/scribe.md (T-0013 Teil c), classes.md (Buchqualitaet, Lernanteil), skills.md (Fremd-Skills), crafting.md (Schreiber), market.md",
+  "note": "Papier = Faser (fiber), Tinte = Schliffstein (gem) der angegebenen Materialstufe; keine neuen Materiallinien. Alle Zutaten sind Zwischenprodukte aus materials.json. Preise: Formeln, keine Einzelwerte (Skript tools/balance/scribe_prices.py).",
+  "pricing": {
+    "valueShareOfSavedTime": 0.5,
+    "materialMarkup": 1.3,
+    "kpPerHourAssumption": 150,
+    "kpPerHourSource": "design/systems/classes.md (Ziel-Zeit-Annahme)",
+    "skillBookShareOfClassBook": 0.25,
+    "roundTo": "ganze Gold, kaufmaennisch gerundet, mindestens 1",
+    "formulaClassBook": "materialMarkup * Zutatenwert + valueShareOfSavedTime * incomePerHour(minLevelToLearn) * min(cap, startShare) * acquisitionNeedKp / kpPerHour",
+    "formulaSkillBook": "materialMarkup * Zutatenwert + skillBookShareOfClassBook * (Wissensanteil der Klassenbuch-Formel)",
+    "formulaMap": "materialMarkup * Zutatenwert + valueShareOfSavedTime * incomePerHour(Ebene) * (exploreHoursPerLayer * Abdeckung + markerHours * Markierungsgrenze(Format, Qualitaet))",
+    "inputValueMaxShare": 0.77,
+    "inputValueMinShare": 0.15
+  },
+  "blanks": {
+    "emptyBook": { "profession": "schreiber", "recipeLevel": 1, "materialTier": 1, "inputs": { "fiber": 1, "leather": 1 }, "minigame": false, "fixedSeconds": 3, "quality": "common", "merchantMarkup": 1.3, "merchantUnlimited": true },
+    "mapBlank": { "profession": "schreiber", "recipeLevel": 1, "materialTier": 1, "inputs": { "fiber": 2 }, "minigame": false, "fixedSeconds": 3, "quality": "common", "merchantMarkup": 1.3, "merchantUnlimited": true }
+  },
+  "writing": {
+    "minigame": "runenfolge",
+    "professionRule": "Mindest-Berufsstufe = Rezeptstufe; Berufsbonus und Katalysator wie crafting.md; kein Kernrezept, daher hoechstens Qualitaet episch",
+    "poorQualityResult": { "book": "returnEmptyBook", "note": "Mangelhaft: kein Buch, Tinte verloren, das leere Buch kommt zurueck (crafting.md: mangelhaft = kein Buch)" },
+    "bookQualities": ["common", "uncommon", "rare", "epic"],
+    "startShareSource": "classes.json books.startShareTable und rarities.*.acquisitionCapBookAndTraining (Obergrenze 60 %)",
+    "classBook": {
+      "writerRequires": { "classRank": 10, "class": "owner" },
+      "learnableClassRarities": ["common", "uncommon", "rare"],
+      "byClassRarity": {
+        "common": { "recipeLevel": 5, "materialTier": 1, "inputs": { "emptyBook": 1, "gem": 1 } },
+        "uncommon": { "recipeLevel": 15, "materialTier": 2, "inputs": { "emptyBook": 1, "gem": 2, "fiber": 1 } },
+        "rare": { "recipeLevel": 30, "materialTier": 3, "inputs": { "emptyBook": 1, "gem": 4, "fiber": 2 } }
+      },
+      "templateIdFormat": "book.class.<classId>"
+    },
+    "skillBook": {
+      "writerRequires": { "classRank": 10, "class": "ownerOfSkill", "note": "Klasse, die den Skill als eigenen Skill fuehrt; Kombinationsklassen nur ihre 2 eigenen" },
+      "learnableOwnerRarities": ["common", "uncommon", "rare"],
+      "applicationPointsNeeded": 200,
+      "byOwnerClassRarity": {
+        "common": { "recipeLevel": 5, "materialTier": 1, "inputs": { "emptyBook": 1, "gem": 1 } },
+        "uncommon": { "recipeLevel": 15, "materialTier": 2, "inputs": { "emptyBook": 1, "gem": 2 } },
+        "rare": { "recipeLevel": 30, "materialTier": 3, "inputs": { "emptyBook": 1, "gem": 3 } }
+      },
+      "templateIdFormat": "book.skill.<skillId>"
+    },
+    "stackable": true,
+    "tradeNote": "Buecher sind Stapelware (templateId + Qualitaet), keine Einzelstuecke; Kontor-Kategorie buecher"
+  },
+  "maps": {
+    "recipeLevelFormula": "5 * (theme - 1) + 3",
+    "materialTierFormula": "ceil(layer / 10)",
+    "minigame": "runenfolge",
+    "exploreHoursPerLayer": 0.5,
+    "markerHours": 0.1,
+    "formats": {
+      "small": { "sideShare": 0.25, "areaShare": 0.0625, "markerCap": 8, "inputs": { "mapBlank": 1, "gem": 1 } },
+      "medium": { "sideShare": 0.5, "areaShare": 0.25, "markerCap": 16, "inputs": { "mapBlank": 1, "gem": 2 } },
+      "large": { "sideShare": 1.0, "areaShare": 1.0, "markerCap": 32, "inputs": { "mapBlank": 1, "gem": 4 } }
+    },
+    "qualityToMapQuality": { "poor": 1, "common": 2, "uncommon": 3, "rare": 4, "epic": 5 },
+    "markerCapShareByQuality": { "poor": 0.25, "common": 0.5, "uncommon": 0.7, "rare": 0.85, "epic": 1.0 },
+    "positionErrorCellsByQuality": { "poor": 2, "common": 1, "uncommon": 1, "rare": 0, "epic": 0 },
+    "markersMaxAbsolute": 32,
+    "createCooldownSeconds": 20,
+    "copy": { "inputFactor": 0.5, "roundUp": true, "minigame": true, "maxQualityIsOriginal": true, "fullVersionOnly": true },
+    "forgery": { "inputFactor": 1.5, "roundUp": true, "cooldownSeconds": 600, "fullVersionOnly": false, "merchantChecksAuthenticity": false, "readingForgeryCostsItems": false },
+    "templateIdFormat": "map.<layer>.<format>",
+    "instanceNote": "Exemplar = { kind = map, contentId, copyNo }; Inhalt unveraenderlich (feasibility.md 2.3)"
+  },
+  "merchant": {
+    "sells": ["emptyBook", "mapBlank", "cityMap"],
+    "cityMap": { "format": "large", "markers": 0, "quality": "common", "layer": "Ebene der Siedlung", "price": "Grundwert nach formulaMap ohne Zutaten, ohne Markierungen (nur Erkundungswert)" },
+    "buys": ["book", "map"],
+    "buyRate": 0.25,
+    "targetStockPerTemplate": 5,
+    "resells": false,
+    "note": "Der Haendler verkauft keine fertigen Buecher und Karten an Spieler (keine Konkurrenz zu Schreibern); angekaufte Ware verfaellt mit 5 %/h (market.json dynamicStock.decayPerHour). Bodenpreis fuer Schreiber."
+  },
+  "learn": { "teacherGoldMultipleOfItemValue": 2.0, "referenceQuality": "common", "referenceMapFormat": "medium", "referenceMapLayer": "10 * theme - 5", "note": "Rezepte der Stufe 1-4 (leeres Buch, leere Karte, Karte Thema 1) sind von Anfang an bekannt" }
+}

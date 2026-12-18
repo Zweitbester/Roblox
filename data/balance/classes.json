@@ -64,7 +64,7 @@
     "candidateActiveWithinDays": 14,
     "titleOnSecondMilestone": true,
     "claimTieBreak": "higherContributionThenEarlierJoin",
-    "candidates": { "max": 100, "removeAfterInactiveDays": 60, "reenterKeepsOriginalTimestamp": true, "overflowKeepsTitleAndHallEntry": true }
+    "candidates": { "max": 100, "removeAfterInactiveDays": 60, "reenterKeepsOriginalTimestamp": true, "overflowKeepsTitleAndHallEntry": true, "flushIntervalSec": 60, "holderLeavesOtherLists": true, "freeClassGoesToFirstLoggedInCandidate": true }
   },
   "analyticsTargets": { "maxShareWithEpicAfterMonths": { "months": 3, "fromLevel": 60, "share": 0.05 } },
   "classes": {

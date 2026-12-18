@@ -56,6 +56,21 @@
 | Häute | Leder | Häutemesser |
 | Kristalle | Schliffstein | Kristallpicke |
 
+- **Namen je Thema** (`materials.json`, Quelle `design/world/world-plan.md`; Zwischenprodukt heißt „<Rohstoff>-<Zwischenprodukt>“, z. B. „Flusserz-Barren“, ID bleibt `bar`):
+
+| Thema | Erz → Barren (`bar`) | Holz → Brett (`plank`) | Kräuter → Faser (`fiber`) | Häute → Leder (`leather`) | Kristalle → Schliffstein (`gem`) |
+|---|---|---|---|---|---|
+| 1 | Raseneisen | Birkenholz | Heilkraut | Keilerhaut | Bernstein |
+| 2 | Flusserz | Schilf | Teichlotos | Fischschuppe | Salzkristall |
+| 3 | Tempelgold | Bambus | Blütenessenz | Raubtierhaut | Jadesplitter |
+| 4 | Sumpferz | Moorholz | Hexenkraut | Krötenhaut | Sumpfgas-Kristall |
+| 5 | Eisenerz | Bergkiefer | Gebirgskraut | Bärenfell | Bergkristall |
+| 6 | Frosterz | Frostkiefer | Wintermoos | Frostwolle | Eiskristall |
+| 7 | Messingerz | Akazienholz | Wüstenkraut | Schakalhaut | Sonnenstein |
+| 8 | Tiefenerz | Pilzstamm | Höhlenpilz | Flughaut | Leuchtkristall |
+| 9 | Sonnenerz | Windholz | Himmelskraut | Windfeder | Ätherstein |
+| 10 | Verdammniserz | Aschenholz | Schwefelblüte | Teufelshaut | Obsidian |
+
 - **Stufen 1 bis 10** je Linie (eine je Thema). Grundwert `3 × 1,05^(10 × t − 5)` (`market.md`). Ein **Zwischenprodukt** ist 1 : 1 aus dem Rohstoff derselben Stufe, mit **1,25-fachem Wert** (veredelt beim Materialhändler oder an einer Berufsstation).
 - **Sammeln:** Werkzeugstufe ≥ Materialstufe. Eine Sammelstelle gibt 2–4 Stück (Mittel 3), braucht 2 s und erneuert sich nach 180 s. Werkzeug verliert alle 4 Sammelvorgänge 1 Haltbarkeitspunkt. Werkzeugrezept: 3 Barren + 1 Brett, Wertfaktor 0,8.
 - **Einkommen aus Sammeln (Prüfung):** 15 Sammelstellen/h × 3 Stück × 0,25 (Ankauf) × 0,85 (Sättigung) × Rohstoffwert = rund 72 % des Grundeinkommens der passenden Stufe. Sammeln ist also etwas schlechter bezahlt als Kämpfen, aber ohne Risiko; der Spieler gewinnt durch Verkauf an Spieler (Kontor).
@@ -78,7 +93,7 @@
 - **Lernen:** Rezepte der Rezeptstufe 1 bis 4 sind von Anfang an bekannt; weitere beim Berufslehrer (Preis 2 × Grundwert des Gegenstands, Senke „Rezepte, Berufslehrer“), als Beute oder als handelbare Schriftrolle (`crafting.md`).
 - **Händlerversion** (`merchantInputs`): Händler nutzen nur die Hauptzutat, z. B. 4 Barren → 1 Einhandwaffe (gewöhnlich).
 - **Kernrezepte** (`crafting.md`): gelten zusätzlich je Thema; Kernstufe `ceil(Rezeptstufe / 5)`, damit Rezeptstufe 1–50 alle 10 Kernstufen erreicht.
-- **Bücher** (Schreiber): Zutaten und Preise sind noch offen (siehe Offene Fragen).
+- **Bücher und Karten** (Schreiber): Zutaten, Rezeptstufen und Preise in `scribe.md` und `data/items/books.json` (Papier = Faser, Tinte = Schliffstein, Einband = Leder).
 
 ## Verbrauchsgüter (`consumables.json`)
 
@@ -156,4 +171,4 @@ Lesart: Bei normaler Last zahlt der Händler den vollen Ankaufpreis; bei Dauer-F
 - [ ] Zweihandwaffe lässt Schild nicht zu (Server-Test)
 
 ## Offene Fragen an den Menschen
-Keine. Offene Detailfragen (Buch-Zutaten und Preise der Schreiber, Namen der Rohstoffe je Thema) liegen bei game-designer bzw. level-designer (Folge-Ticket).
+Keine. Buch-Zutaten und -Preise: `scribe.md` (T-0013). Rohstoffnamen: Tabelle oben (T-0013).

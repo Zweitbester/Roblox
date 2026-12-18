@@ -4,6 +4,8 @@
 **Leitfamilien:** Frostwölfe, Eiswesen (Golems, Geister), Zotteltiere, Frostjäger, gefrorene Untote.
 **Crafting-Ressourcen:** Frostwolle, Eiskristall, Schneebeere, Frosterz, Mammutelfenbein, Gletscherwasser, Wintermoos, Nordlichtstaub, Frostgusstahl.
 
+**Rohstofflinien (Stufe 6, T-0013):** Erz Frosterz, Holz Frostkiefer, Kräuter Wintermoos, Häute Frostwolle, Kristalle Eiskristall (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
+
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |
 |---|---|---|---|---|---|
 | 51 | Rauhfrost | L: Eishalle mit Feuerstellen; W: Dauerkälte (Wärmezonen); Z: Hub, Kälteschutz-Ausrüster | Rauhreifwolf, Eiswurm, Frostjäger (nur Rand) | Hauptstadt Rauhfrost (Portal) | Frostwolle, Wintermoos |

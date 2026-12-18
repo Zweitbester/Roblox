@@ -3,6 +3,8 @@
 **Stimmung:** Vertraut, grün, erst freundlich, später verwunschen. Lernkurve: Kampf, Sammeln, Handwerk, Wegsteine.
 **Leitfamilien:** Waldtiere, Pflanzenwesen, Pilzvolk, Räuber, Waldgeister.
 **Crafting-Ressourcen des Themas:** Holz, Birkenrinde, Heilkraut, Leuchtpilz, Sporenstaub, Leder, Keilerhauer, Harz, Hexenmoos.
+
+**Rohstofflinien (Stufe 1, T-0013):** Erz Raseneisen, Holz Birkenholz, Kräuter Heilkraut, Häute Keilerhaut, Kristalle Bernstein (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
 **Aspekt-Kürzel:** L Layout, U Umwelt/Gefahr, W Wetter/Zeit, R Ressourcen, G Gegnermix, Z Ziel/Event.
 
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |

@@ -4,6 +4,8 @@
 **Leitfamilien:** Wüstentiere (Skorpione, Würmer), Untote des alten Reichs, Sandmagier, Konstrukte, Räubernomaden.
 **Crafting-Ressourcen:** Sandglas, Wüstenkraut, Skorpiongift, Bandleinen, Reliktscherbe, Sandstein, Messing, Sonnenstein, Glutharz.
 
+**Rohstofflinien (Stufe 7, T-0013):** Erz Messingerz, Holz Akazienholz, Kräuter Wüstenkraut, Häute Schakalhaut, Kristalle Sonnenstein (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
+
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |
 |---|---|---|---|---|---|
 | 61 | Sandspund | L: Oasenstadt, Basar; W: heißer Tag; Z: Hub, Auktionshaus, Reliktforscher | Glutstachler, Gräberschakal, Schwärmkäfer (nur Rand) | Hauptstadt Sandspund (Portal) | Sandglas, Wüstenkraut |

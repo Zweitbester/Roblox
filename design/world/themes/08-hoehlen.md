@@ -4,6 +4,8 @@
 **Leitfamilien:** Fledertiere, Steinwesen, Pilzwesen, Schattenwesen, Grubenräuber, Echogeister.
 **Crafting-Ressourcen:** Tropfstein, Leuchtkristall, Höhlenpilz, Fledermausflügel, Tiefenerz, Edelsteinrohling, Magmakern, Schattenfaser, Silberschlamm.
 
+**Rohstofflinien (Stufe 8, T-0013):** Erz Tiefenerz, Holz Pilzstamm, Kräuter Höhlenpilz, Häute Flughaut, Kristalle Leuchtkristall (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
+
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |
 |---|---|---|---|---|---|
 | 71 | Tiefenlicht | L: Kristallkaverne, Stadt; W: Leuchtkristalle statt Sonne; Z: Hub, Edelsteinschleifer | Leuchtmade, Schreiflügler, Kalkkriecher (nur Rand) | Hauptstadt Tiefenlicht (Portal) | Leuchtkristall, Tropfstein |

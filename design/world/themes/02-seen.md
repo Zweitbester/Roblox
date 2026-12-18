@@ -4,6 +4,8 @@
 **Leitfamilien:** Krustentiere, Fische, Wassergeister, Seeräuber, Wasservögel.
 **Crafting-Ressourcen:** Schilf, Perle, Muschelschale, Fischschuppe, Salzkristall, Seetang, Flussstahl, Teichlotos, Sturmglas.
 
+**Rohstofflinien (Stufe 2, T-0013):** Erz Flusserz, Holz Schilf, Kräuter Teichlotos, Häute Fischschuppe, Kristalle Salzkristall (Zwischenprodukte Barren, Brett, Faser, Leder, Schliffstein; Linien nach `data/items/materials.json`).
+
 | Nr. | Name | Unterscheidungsmerkmale | Gegner | Boss / Hort | Ressourcen |
 |---|---|---|---|---|---|
 | 11 | Nebelsteg | L: Stelzenstadt, Stege; W: Dauernebel; Z: Hub, Hafenmarkt, Kartografenhaus | Uferkrebs, Tiefenaal, Uferplünderer (nur Stadtrand) | Hauptstadt Nebelsteg (Portal) | Schilf, Seetang |

@@ -12,7 +12,7 @@
     "waffenRuestung": { "buys": ["equipment", "metal", "leather"], "dynamicStock": true },
     "material": { "buys": ["rawMaterial"], "dynamicStock": true },
     "alchemie": { "buys": ["herb", "crystal"], "dynamicStock": true },
-    "buchKarten": { "buys": ["book", "map"], "dynamicStock": false },
+    "buchKarten": { "buys": ["book", "map"], "buyRate": 0.25, "dynamicStock": false, "resellsBooksAndMaps": false, "targetStockPerTemplate": 5, "details": "data/items/books.json merchant" },
     "production": {
       "citySize": { "capital": "Hauptstadt", "village": "Dorf" },
       "material": {
@@ -33,7 +33,7 @@
         "recipes": "consumables.json (inputs je Stueck)"
       },
       "kraemer": { "baseStock": { "potions": ["healSmall", "manaSmall"], "toolsMaxTier": 2, "ammoMaxTier": 2 }, "note": "unbegrenzt, nur niedrige Stufen; aus Rezepten der Stufe 1 und 2" },
-      "buchKarten": { "baseStock": ["emptyBook", "mapBlank"], "note": "keine dynamische Ware; Preise der Buecher: Folge-Ticket" }
+      "buchKarten": { "baseStock": ["emptyBook", "mapBlank", "cityMap"], "note": "keine dynamische Ware; unbegrenzt zu festem Preis (Aufschlag 1,3 auf Herstellkosten, Stadtplan nach books.json); Buecher/Karten werden nur angekauft (25 %), nicht weiterverkauft; Preise: design/systems/scribe.md" }
     }
   },
   "minimumMerchantsPerCity": ["kraemer", "material"],

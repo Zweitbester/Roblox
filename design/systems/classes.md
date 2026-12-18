@@ -137,6 +137,7 @@ Legendäre Klassen: nicht kombinierbar, nicht übertragbar (kein Buch, kein Trai
 6. **Höchstens eine legendäre Klasse je Spieler** (D-0009). Erfüllt ein Träger als Erster einen weiteren Meilenstein, erhält er diese Klasse nicht; sie geht an den nächsten Anwärter (erster Anwärter, der in den letzten 14 Tagen gespielt hat). Gibt es keinen, bleibt sie frei für den nächsten, der den Meilenstein erfüllt. Der Träger bekommt für den weiteren Meilenstein nur den Titel (z. B. „Bezwinger des Aschefürsten“) und einen Eintrag in der Halle der Legenden. Träger werden für andere legendäre Klassen nicht Anwärter.
 7. Verliert ein Spieler seine legendäre Klasse (Inaktivität), darf er danach wieder Anwärter für jede legendäre Klasse werden.
 8. **Anwärterliste (bestätigt in T-0011):** höchstens **100 Einträge je Klasse**, geordnet nach Erfüllungszeitpunkt. Wer erst danach den Meilenstein erfüllt, kommt nicht in die Liste, behält aber Titel und Eintrag in der Halle der Legenden. Damit verlassene Konten die Liste nicht blockieren, wird ein Eintrag entfernt, wenn der Spieler **60 Tage** nicht gespielt hat. Kehrt er zurück, wird er beim Einloggen mit seinem **ursprünglichen Erfüllungszeitpunkt** wieder eingetragen (falls die Liste nicht voll ist; sonst gilt der Platz nach dem Zeitpunkt, der Letzte fällt heraus). Werte: `classes.json` → `legendary.candidates`.
+9. **Träger und Anwärterlisten (bestätigt in T-0013):** (a) Solange ein Spieler Träger einer legendären Klasse ist, steht er in **keiner** Anwärterliste (die Einträge der anderen Klassen werden entfernt und beim Wiedereintritt übersprungen). Sein Erfüllungszeitpunkt je Klasse bleibt im Profil; verliert er die Klasse (Inaktivität), wird er beim nächsten Einloggen mit dem **ursprünglichen Zeitpunkt** wieder in alle Listen eingetragen, deren Meilenstein er erfüllt (Regel 7). (b) Ist die Klasse beim Wiedereintritt oder beim Einloggen eines Anwärters **frei**, erhält der erste Anwärter, der sich einloggt, sie **sofort** (atomarer Schreibvorgang; gilt nur, wenn er nicht schon Träger einer anderen legendären Klasse ist). Gesammelte Wiedereintritte schreibt der Server höchstens alle 60 s (`legendary.candidates.flushIntervalSec`); der Spieler sieht bis dahin „Anwärter“, bekommt die Klasse mit der Bestätigung.
 
 ### Inaktiver Träger (sinngemäß D-0008 Punkt 9)
 Eine legendäre Klasse gehört zum Weltfortschritt wie ein Welt-Quest-Item. Spielt ihr Träger lange nicht, wird sie weitergegeben.
@@ -150,7 +151,7 @@ Eine legendäre Klasse gehört zum Weltfortschritt wie ein Welt-Quest-Item. Spie
 
 | Weg | Wer gibt weiter | Wie | Grenzen |
 |---|---|---|---|
-| Klassenbuch | Meister (Rang 10) der Klasse | Schreibt am Schreibpult; Qualität aus Schreiber-Minispiel (`crafting.md`). Buch ist ein handelbarer Gegenstand, wird beim Lesen verbraucht | nur gewöhnlich bis selten; Leser braucht Stufe der Seltenheit (5/15/30) |
+| Klassenbuch | Meister (Rang 10) der Klasse | Schreibt am Schreibpult (Zutaten, Rezeptstufen und Preise: `scribe.md`); Qualität aus Schreiber-Minispiel (`crafting.md`). Buch ist ein handelbarer Gegenstand, wird beim Lesen verbraucht | nur gewöhnlich bis selten; Leser braucht Stufe der Seltenheit (5/15/30) |
 | Persönliches Training | Meister (Rang 10), gleicher Server, Trainingsplatz einer Stadt | 10 Minuten gemeinsame Übung (Lehrer und Schüler aktiv in der Nähe) | eine Sitzung je Schüler und Klasse pro Tag; Lehrer max. 3 Schüler/Tag |
 | Episches Training | Meister einer epischen Klasse | wie Training, nur dieser Weg ist für Episch erlaubt | Schüler braucht eine Eingangsklasse auf Rang 10; Lehrer max. 1 epischer Schüler je 7 Tage |
 | Legendär | – | nicht übertragbar | – |
@@ -214,6 +215,7 @@ Legendäre Klasse im Weltzustand (`legendary/<klassenId>`): `frei` → `vergeben
 - [ ] Nach 30 Tagen Inaktivität des Trägers geht die Klasse an den ersten aktiven Anwärter oder wird frei; der frühere Träger behält Titel und Ehrenwappen und sieht beim Einloggen die Meldung (Test mit Fake-Zeit)
 - [ ] Ein Spieler trägt nie mehr als eine legendäre Klasse; erfüllt ein Träger einen weiteren Meilenstein, geht diese Klasse an den nächsten Anwärter (Test)
 - [ ] Frist und Anwärter-Aktivitätsfenster (14 Tage) stehen in `data/balance/classes.json`
+- [ ] Ein Träger steht in keiner Anwärterliste; nach Verlust der Klasse wird er mit ursprünglichem Zeitpunkt wieder eingetragen; ist die Klasse beim Wiedereintritt frei, erhält sie der erste einloggende Anwärter sofort (Test mit Fake-Zeit)
 - [ ] Anwärterliste: höchstens 100 Einträge; Eintrag nach 60 Tagen ohne Sitzung entfernt; Rückkehrer wird mit ursprünglichem Zeitpunkt wieder eingetragen (Test mit Fake-Zeit)
 - [ ] Haupt-/Zweitattribut, Affinität, LP-Faktor und Rüstung der 16 Kombinationsklassen entsprechen den Regeln (Prüfskript)
 
