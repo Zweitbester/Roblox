@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "source": "design/systems/stats.md (Abschnitt Level-Kurve)",
+  "xpToNextLevel": { "factor": 50, "exponent": 2.1, "roundTo": 10 },
+  "xpPerMinute": { "factor": 28, "exponent": 1.1 },
+  "starterBonus": { "untilLayer": 5, "xpBonus": 0.5 },
+  "targets": { "totalHoursAtLevelCap": 150, "firstTenLevelsMaxHours": 2 },
+  "referenceXpTable": [
+    { "level": 1, "xpToNext": 50, "xpTotal": 50 },
+    { "level": 5, "xpToNext": 1470, "xpTotal": 3150 },
+    { "level": 10, "xpToNext": 6290, "xpTotal": 23560 },
+    { "level": 20, "xpToNext": 26990, "xpTotal": 187830 },
+    { "level": 30, "xpToNext": 63230, "xpTotal": 643900 },
+    { "level": 50, "xpToNext": 184840, "xpTotal": 3074450 },
+    { "level": 70, "xpToNext": 374690, "xpTotal": 8649090 },
+    { "level": 90, "xpToNext": 635150, "xpTotal": 18758750 },
+    { "level": 99, "xpToNext": 775900, "xpTotal": 25167940 }
+  ]
+}

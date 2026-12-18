@@ -4,12 +4,16 @@
 Roblox Studio installieren und mit dem eigenen Konto anmelden (macht der Mensch).
 
 ## 2. Werkzeuge mit Rokit
-1. Rokit installieren (github.com/rojo-rbx/rokit).
-2. Im Projektordner: `rokit install` – installiert Rojo, StyLua, Selene und Lune in den Versionen aus `rokit.toml`.
-3. Prüfen: `rojo --version`, `stylua --version`, `selene --version`, `lune --version`.
-4. Rojo-Plugin in Studio installieren: `rojo plugin install`.
+Einfacher Weg: Im Projektordner `install_tools.cmd` doppelklicken. Das Skript (`tools/setup/install_tools.ps1`) richtet alles unten Beschriebene ein, ohne Administratorrechte, und gibt am Ende eine Zusammenfassung mit Versionen aus. Mit `install_tools.cmd -WithPython` zusätzlich die Python-Umgebung für die Asset-Skripte (Schritt 4). Ein zweiter Lauf lädt nichts neu herunter, wenn Rokit schon da ist.
 
-Hinweis: Die Windows-Anwendungssteuerung kann diese `.exe`-Dateien blockieren. Dann die Programme freigeben lassen oder dem Teamlead als Blocker melden.
+Manuell:
+1. Rokit installieren (github.com/rojo-rbx/rokit).
+2. Im Projektordner: `rokit install` – installiert Rojo, StyLua und Selene in den Versionen aus `rokit.toml`. Die Vertrauensabfrage von Rokit bestätigt man selbst.
+3. Prüfen: `rojo --version`, `stylua --version`, `selene --version`.
+4. Rojo-Plugin in Studio installieren: `rojo plugin install`.
+5. Selene-Standardbibliothek: `selene generate-roblox-std` (erzeugt `roblox.yml`, ist nicht versioniert).
+
+Hinweis: Die Windows-Anwendungssteuerung kann diese `.exe`-Dateien blockieren. Dann die Programme freigeben lassen oder dem Teamlead als Blocker melden. Das Skript umgeht keine Blockade.
 
 ## 3. Arbeiten mit Rojo
 - `rojo serve` starten und in Studio im Rojo-Plugin „Connect“ klicken – Änderungen in `src/` erscheinen sofort in Studio.

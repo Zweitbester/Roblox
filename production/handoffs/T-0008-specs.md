@@ -1,0 +1,44 @@
+# Übergabe T-0008 – Specs an D-0008 anpassen (Teil game-designer)
+- Agent: game-designer
+- Ergebnis: erledigt (Specs-Teil; Weltplan-Teil liegt beim level-designer)
+- Geänderte/neue Dateien:
+  - `design/systems/stats.md` – Stufe 100/PvE als entschieden markiert; neuer Abschnitt „Bosse“ (Skalierung nach Gruppengröße 1–20 für Themen- und Hort-Bosse, Teilnehmerregeln, Belohnung bei jedem Sieg); neuer Abschnitt „Themen-Tor und Boss-Respawn“ (globaler Torzustand, Respawn-Tabelle, Nachzügler-Fenster, erworbener Zugang bleibt, Randfälle); Zustände, Server/Client, Feedback, Akzeptanzkriterien ergänzt; beantwortete Fragen entfernt
+  - `design/systems/crafting.md` – neuer Abschnitt „Monsterkerne“ (Kernsplitter/Monsterkern, Quellen, Umwandlung 10:1, Kernrezepte mit Kernresonanz und Kernprägung); Legendär nur über Kernrezepte; Katalysator III braucht Kernsplitter; Randfall inaktive Konten
+  - `design/systems/classes.md` – legendäre Klassen weltweit einmalig: Meilensteine als Einzelleistungen umgebaut (Flammenbrecher jetzt Solo-Sieg über Boss Ebene 100; Hortbrecher inkl. 3 befreite Dörfer; Bollwerk zählt Hauptstadt und Dorf), Vergabe per atomarem Anspruch, Anwärterliste, Halle der Legenden, Regel für inaktive Träger (60 Tage); Kombination verbraucht Eingänge (D-0008); Einklangsstein-Chance bei Themen-Bossen auf 15 % angehoben
+  - `design/systems/market.md` – Handelskontor je Siedlung (eigener Markt, serverübergreifend gleich, nur Sofortkauf, Sperre bei Eroberung mit angehaltener Laufzeit, Rückgabe nach 14 Tagen Sperre, Schließung während Angriff); Direkthandel für alle mit doppelter Bestätigung; Tracking nur als Gerücht; neuer Abschnitt „Inaktive Konten“ (60 Tage, Fälle a/b/c, Ausgleich, Rückkehr-Meldung, Ablauf); beantwortete Fragen entfernt
+  - `design/systems/races.md` – Rassen als Avatar-Zubehör (Regel 6, Randfall Zubehör-Konflikt); beantwortete Frage entfernt
+  - `tools/balance/boss_scaling.py` – Simulation der Boss-Tabelle (nur Standardbibliothek)
+- Akzeptanzkriterien:
+  - Keine Datei in `design/systems/` widerspricht D-0008 – erfüllt (Punkte 2–9, 12, 14 eingearbeitet; `skills.md` brauchte keine Änderung)
+  - Offene Fragen, die D-0008 beantwortet, sind entfernt – erfüllt (stats 3, classes 2, market 3, races 1 entfernt)
+  - Nachweis Boss-Tabelle: `python tools/balance/boss_scaling.py` gibt die Tabelle in `stats.md` aus
+- Kernzahlen:
+  - Themen-Boss: LP `210 × (n/4)^0,66 × Monster-LP`, Schaden `Monster-Schaden × (2,0 + 0,05 × max(0, n−4))`; Solo 8,0 min (Krieger muss 83 % ausweichen, mit Tränken), zu viert 5,0 min, Raid 20 2,9 min. Hort-Boss: Grundwert 60, Schaden 1,6.
+  - Raid-Obergrenze 20, Kampfsiegel nach 60 s, Belohnung nach `n_max`.
+  - Respawn: 4 h (Themen 1–2), 6 h (3–4), 8 h (5–6), 12 h (7–8), 24 h (9–10); Nachzügler-Fenster 15 min.
+  - Belohnung je Sieg: 20 Spielminuten XP und Gold, 25 KP, `max(2, ceil(6/n_max))` Monsterkerne je Teilnehmer, 1 Boss-Unikat je Sieg (Verlosung), erster Sieg +1 Kern und Titel.
+  - Inaktivitätsfrist: 60 Tage (Händler-Unikate, Welt-Quest-Items, legendäre Klassen); Anwärter muss in den letzten 14 Tagen gespielt haben.
+- Getroffene Annahmen:
+  - Kontor einer Siedlung ist auf allen Servern gleich; Kontor in jeder Hauptstadt und jedem Dorf (Weltplan nennt bisher nur Hauptstädte).
+  - Hort-Bosse skalieren nach derselben Formel wie Themen-Bosse (bisher „Boss LP × 25“, ersetzt).
+  - Der Boss von Ebene 100 hat kein Tor dahinter; sein Respawn steuert nur Belohnungen.
+  - Inaktive Konten: Nur (a) Händlerkäufe und (c) Welt-Quest-Items gehen zurück; alle anderen Gegenstände (auch per Handel erworbene Boss-Unikate) bleiben (offene Frage an den Menschen).
+  - Heiltrank-Werte (35 % LP, 30 s) sind Simulationsannahmen bis zu den Gegenstandsdaten.
+- Offene Punkte / Risiken:
+  - **Abstimmung level-designer:** `design/world/world-plan.md` sagt „Ist das Tor geschlossen, müssen Spieler ihn erneut besiegen“. Meine Regel 4: Wer die nächste Hauptstadt einmal betreten hat, behält Portal und Wegstein; das Tor sperrt nur den ersten Weg. Außerdem braucht jede Boss-Arena einen Rückkehrpunkt direkt davor und jedes Dorf ein Kontor.
+  - `design/tech/feasibility.md` offene Frage 4 (inaktive Konten) ist jetzt durch `market.md` beantwortet – Aktualisierung durch den systems-programmer.
+  - Frühe Bosse fallen bei vielen Servern wohl kurz nach dem Respawn; das Nachzügler-Fenster mildert das. Im Betrieb über die Kennzahlen in `stats.md` beobachten.
+  - Die Projekt-venv `.venv` fehlt; das Skript lief mit dem System-Python (nur Standardbibliothek).
+  - Neue offene Fragen an den Menschen: Respawn-Dauern, Raid-Obergrenze 20 (`stats.md`); mehrere legendäre Klassen je Spieler (`classes.md`); Frist 60 Tage, Handels-Unikate bei Inaktivität (`market.md`).
+- Vorschlag für Folge-Tickets (Agent + Ziel):
+  - game-designer: `data/balance/bosses.json`, `classes.json`, `market.json`, `crafting.json` mit den Werten aus T-0005/T-0008 anlegen; Skripte aus dem Scratchpad nach `tools/balance/` übernehmen
+  - systems-programmer: Weltzustand-Schlüssel für Themen-Tor (`{v, zustand, besiegtAm, respawnAm, zyklus, siegeImZyklus}`) und legendäre Klassen (`legendary/<id>` mit Anwärtern) in die Architektur aufnehmen; täglicher Prüflauf für inaktive Konten
+  - narrative-designer: Texte für Rückkehr-Meldung (`inactive.return.*`), Tor-Meldungen und Halle der Legenden
+
+## Nachtrag – D-0009 eingearbeitet (2026-12-18)
+- `design/systems/stats.md` – Respawn verdoppelt: 8 h (Themen 1–2), 12 h (3–4), 16 h (5–6), 24 h (7–8), 48 h (9–10); Ziel-Kennzahl „Tor offen“ auf 70–95 % angepasst; Raid-Obergrenze 20 als entschieden markiert; offene Fragen entfernt.
+- `design/systems/classes.md` – höchstens eine legendäre Klasse je Spieler (neue Regeln 6 und 7): Erfüllt ein Träger einen weiteren Meilenstein als Erster, geht diese Klasse an den nächsten aktiven Anwärter (sonst bleibt sie frei), der Träger erhält nur Titel und Eintrag in der Halle der Legenden. Randfall „zwei Meilensteine im selben Ereignis“ und Akzeptanzkriterium ergänzt. Frist 30 Tage. Offene Frage entfernt.
+- `design/systems/market.md` – Frist 30 Tage; per Spielerhandel oder Kontor erworbene Einzelstücke bleiben beim Spieler (D-0009); offene Fragen 2 und 3 entfernt.
+- `tools/balance/boss_scaling.py` – nicht betroffen (enthält keine Respawn- oder Fristwerte).
+- Damit gelten die oben genannten Kernzahlen „Respawn 4–24 h“ und „Inaktivitätsfrist 60 Tage“ nicht mehr; maßgeblich sind 8–48 h und 30 Tage.
+- Weiterhin offen an den Menschen: epische Klassen je Spieler, Klassennamen (`classes.md`); Gold-Verschenken (`market.md`); Rassennamen, Rassenwechsel (`races.md`); Fragen in `crafting.md` und `skills.md` aus T-0005.

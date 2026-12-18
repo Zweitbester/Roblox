@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "source": "design/systems/races.md",
+  "attributeBonusSum": 5,
+  "attributeBonusSumHuman": 6,
+  "raceChange": { "freeUntilLevel": 10 },
+  "races": {
+    "mensch": {
+      "attributeBonus": {
+        "strength": 1,
+        "dexterity": 1,
+        "constitution": 1,
+        "intelligence": 1,
+        "wisdom": 1,
+        "charisma": 1
+      },
+      "traits": {
+        "vielseitig": { "extraSkillPointEveryLevels": 20, "maxExtraSkillPoints": 5 },
+        "lernwillig": { "acquisitionSpeedBonus": 0.1 }
+      },
+      "recommendedClasses": []
+    },
+    "elf": {
+      "attributeBonus": { "dexterity": 2, "intelligence": 2, "wisdom": 1 },
+      "traits": {
+        "feineSinne": { "fogRevealRadiusBonus": 0.2 },
+        "leiserSchritt": { "enemyPerceptionRadiusChange": -0.15 }
+      },
+      "recommendedClasses": ["jaeger", "magier", "druide"]
+    },
+    "zwerg": {
+      "attributeBonus": { "strength": 2, "constitution": 2, "wisdom": 1 },
+      "traits": {
+        "zaeh": { "poisonDamageChange": -0.25 },
+        "erzgespuer": { "extraOreChance": 0.15, "extraOreAmount": 1 }
+      },
+      "recommendedClasses": ["krieger", "kleriker", "faustkaempfer"]
+    },
+    "halbling": {
+      "attributeBonus": { "dexterity": 2, "charisma": 2, "constitution": 1 },
+      "traits": {
+        "glueckspilz": { "intervalSeconds": 300, "convertedHitDamageFactor": 0.3 },
+        "genuegsam": { "foodAndPotionDurationBonus": 0.3 }
+      },
+      "recommendedClasses": ["schurke", "barde", "jaeger"]
+    },
+    "gnom": {
+      "attributeBonus": { "intelligence": 2, "dexterity": 2, "constitution": 1 },
+      "traits": {
+        "tueftler": { "craftingZoneWidthBonus": 0.1 },
+        "zauberfest": { "magicDamageTakenChange": -0.1 }
+      },
+      "recommendedClasses": ["magier", "bolzenschuetze", "barde"]
+    },
+    "ork": {
+      "attributeBonus": { "strength": 3, "constitution": 2 },
+      "traits": {
+        "unbeugsam": { "cooldownSeconds": 180, "surviveWithHp": 1 },
+        "kampfrausch": { "damageBonus": 0.1, "belowHpFraction": 0.3 }
+      },
+      "recommendedClasses": ["berserker", "krieger", "faustkaempfer"]
+    },
+    "halbelf": {
+      "attributeBonus": { "charisma": 2, "dexterity": 1, "intelligence": 1, "wisdom": 1 },
+      "traits": {
+        "zweiWege": { "subClassPassiveFactor": 0.6 },
+        "vermittler": { "reputationBonus": 0.1 }
+      },
+      "recommendedClasses": ["barde", "kleriker"]
+    },
+    "sarn": {
+      "attributeBonus": { "strength": 2, "constitution": 2, "charisma": 1 },
+      "traits": {
+        "glutatem": {
+          "kind": "activeSkill",
+          "coneRange": 10,
+          "damageFactor": 2.0,
+          "cooldownSeconds": 60
+        },
+        "schuppenhaut": { "armorBonus": 0.1 }
+      },
+      "recommendedClasses": ["krieger", "berserker", "kleriker"]
+    },
+    "aschgeborene": {
+      "attributeBonus": { "intelligence": 2, "charisma": 2, "dexterity": 1 },
+      "traits": {
+        "feuerfest": { "fireDamageTakenChange": -0.3 },
+        "glutblick": { "darkVisionRadiusBonus": 0.5 }
+      },
+      "recommendedClasses": ["magier", "barde", "schurke"]
+    },
+    "lumari": {
+      "attributeBonus": { "wisdom": 2, "charisma": 2, "constitution": 1 },
+      "traits": {
+        "lichtbringer": { "healingGivenBonus": 0.1 },
+        "sanfterFall": { "fallDamageChange": -0.5 }
+      },
+      "recommendedClasses": ["kleriker", "druide", "barde"]
+    },
+    "steinhuenen": {
+      "attributeBonus": { "strength": 2, "constitution": 3 },
+      "traits": {
+        "bergblut": { "coldDamageTakenChange": -0.3, "immuneToAltitudeCold": true },
+        "lasttraeger": { "carryCapacityBonus": 0.25 }
+      },
+      "recommendedClasses": ["krieger", "faustkaempfer", "berserker"]
+    },
+    "felari": {
+      "attributeBonus": { "dexterity": 3, "wisdom": 1, "charisma": 1 },
+      "traits": {
+        "katzenlandung": { "fallDamageFreeHeightFactor": 2.0 },
+        "spurt": { "intervalSeconds": 20, "durationSeconds": 3, "speedBonus": 0.3 }
+      },
+      "recommendedClasses": ["schurke", "jaeger", "faustkaempfer"]
+    }
+  }
+}

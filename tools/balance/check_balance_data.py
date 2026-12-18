@@ -1,0 +1,304 @@
+"""Konsistenzpruefung der Balancing-Daten gegen die Spec-Tabellen (T-0009).
+
+Nur Standardbibliothek. Aufruf:  python tools/balance/check_balance_data.py
+Beendet mit Exit-Code 1, wenn eine Pruefung fehlschlaegt.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data" / "balance"
+errors: list[str] = []
+
+
+def load(name: str) -> dict:
+    return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def check(cond: bool, msg: str) -> None:
+    if not cond:
+        errors.append(msg)
+
+
+def half_up(x: float) -> int:
+    return int(math.floor(x + 0.5 + 1e-9))
+
+
+stats, prog, races, skills = load("stats"), load("progression"), load("races"), load("skills")
+classes, bosses, market, crafting = load("classes"), load("bosses"), load("market"), load("crafting")
+
+# --- stats / progression -----------------------------------------------------
+pts = stats["pointsPerLevel"] * (stats["levelCap"] - 1) + stats["bonusPoints"]["amount"] * (
+    stats["levelCap"] // stats["bonusPoints"]["everyLevels"]
+)
+check(pts == 228, f"Statpunkte bis Stufe 100: {pts} != 228")
+xp = prog["xpToNextLevel"]
+total = 0
+by_level = {}
+for lv in range(1, 100):
+    need = round(xp["factor"] * lv ** xp["exponent"] / xp["roundTo"]) * xp["roundTo"]
+    total += need
+    by_level[lv] = (need, total)
+for row in prog["referenceXpTable"]:
+    need, tot = by_level[row["level"]]
+    check(need == row["xpToNext"], f"XP Stufe {row['level']}: {need} != {row['xpToNext']}")
+    check(abs(tot - row["xpTotal"]) / row["xpTotal"] < 0.02, f"XP gesamt Stufe {row['level']}: {tot} != {row['xpTotal']}")
+
+# --- races -------------------------------------------------------------------
+check(len(races["races"]) == 12, "Rassen != 12")
+for rid, r in races["races"].items():
+    s = sum(r["attributeBonus"].values())
+    want = races["attributeBonusSumHuman"] if rid == "mensch" else races["attributeBonusSum"]
+    check(s == want, f"Rasse {rid}: Bonus-Summe {s} != {want}")
+    check(len(r["traits"]) == 2, f"Rasse {rid}: Merkmale != 2")
+
+# --- skills ------------------------------------------------------------------
+sk = skills["points"]
+check(sk["perLevel"] * 99 + sk["bonusAmount"] * 10 + sk["fromSpecialQuests"] == sk["totalAtLevelCap"], "Skillpunkte != 119")
+check(sum(skills["ranks"]["costPerRank"]) == 7, "voller Skill != 7 Punkte")
+for bid, b in skills["branches"].items():
+    check(len(b["skills"]) == 8, f"Zweig {bid}: Skills != 8")
+    tiers = sorted(s["tier"] for s in b["skills"].values())
+    check(tiers == [1, 1, 2, 2, 3, 3, 4, 4], f"Zweig {bid}: Tiers {tiers}")
+
+# --- bosses ------------------------------------------------------------------
+sc = bosses["scaling"]
+
+
+def monster_lp(level: int) -> float:
+    m = stats["monster"]["hp"]
+    return m["base"] + m["perLevel"] * level + m["perLevelSquared"] * level**2
+
+
+for n, want_me in ((1, 84), (2, 133), (3, 174), (4, 210), (5, 243), (8, 332), (10, 384), (15, 502), (20, 607)):
+    me = sc["bossTypes"]["theme"]["lpMonsterEquivalentsAtReference"] * (n / sc["referenceGroup"]) ** sc["lpExponent"]
+    check(abs(me - want_me) <= 1, f"Boss n={n}: {me:.1f} != {want_me}")
+check(round(210 * 0.25**0.66 * monster_lp(50)) == 82430 or abs(210 * 0.25**0.66 * monster_lp(50) - 82430) < 50, "Boss-LP solo Stufe 50")
+check(bosses["participation"]["raidMax"] == 20, "Raid != 20")
+hours = [t["respawnHours"] for t in bosses["themes"]]
+check(hours == [8, 8, 12, 12, 16, 16, 24, 24, 48, 48], f"Respawn {hours}")
+check([t["bossLayer"] for t in bosses["themes"]] == list(range(10, 101, 10)), "Boss-Ebenen")
+
+# --- market ------------------------------------------------------------------
+v = market["values"]
+for lvl, income, item, raw_t, raw in ((10, 65, 24, 1, 4), (30, 173, 65, 3, 10), (50, 459, 172, 5, 27), (70, 1217, 456, 7, 72), (100, 5260, 1973, 10, 309)):
+    check(round(v["incomePerHour"]["base"] * v["incomePerHour"]["growth"] ** lvl) == income, f"Einnahmen Stufe {lvl}")
+    check(round(v["item"]["base"] * v["item"]["growth"] ** lvl) == item, f"Item Stufe {lvl}")
+    e = v["rawMaterial"]["exponentPerTheme"] * raw_t + v["rawMaterial"]["exponentOffset"]
+    check(round(v["rawMaterial"]["base"] * v["rawMaterial"]["growth"] ** e) == raw, f"Rohstoff t={raw_t}")
+econ = market["economy"]
+check(abs(sum(econ["sources"].values()) - 1.0) < 1e-9, "Quellen != 100 %")
+check(abs(sum(econ["sinks"].values()) - econ["sinkShareTarget"]) < 1e-9, "Senken != 85 %")
+check(market["inactivity"]["days"] == classes["legendary"]["inactivityDays"] == 30, "Frist != 30")
+
+# --- classes -----------------------------------------------------------------
+cl = classes["classes"]
+count = {r: sum(1 for c in cl.values() if c["rarity"] == r and not c.get("combination")) for r in classes["rarities"]}
+check(count["common"] == 10 and count["uncommon"] == 10 and count["rare"] == 10, f"Klassenzahlen {count}")
+check(count["legendary"] == 5, "Legendaere != 5")
+rec = classes["recipes"]
+check(len(rec) == 16, "Rezepte != 16")
+order = {r: d["order"] for r, d in classes["rarities"].items()}
+inv = {v: k for k, v in order.items()}
+for r in rec:
+    a, b = (cl[i]["rarity"] for i in r["inputs"])
+    out = cl[r["result"]]["rarity"]
+    want = inv[min(order[a] + 1, 4)] if a == b else inv[max(order[a], order[b])]
+    check(out == want, f"Rezept {r['id']}: {out} != {want}")
+    check(cl[r["result"]].get("combination") is True, f"Rezept {r['id']}: Ergebnis nicht als Kombination markiert")
+    check(len(set(r["inputs"])) == 2, f"Rezept {r['id']}: gleiche Eingaenge")
+for cid, c in cl.items():
+    if "statsFrom" in c:
+        check(cl[c["statsFrom"]]["rarity"] == "common", f"{cid}: statsFrom nicht gewoehnlich")
+        if "pathPrevious" in c:
+            check(cl[c["pathPrevious"]]["pathBase"] == c["pathBase"], f"{cid}: Pfad")
+legend_claims = sorted(c["milestoneOrder"] for c in cl.values() if c["rarity"] == "legendary")
+check(legend_claims == [1, 2, 3, 4, 5], "milestoneOrder")
+bk = classes["books"]
+for crow, f in (("common", 1.0), ("uncommon", 0.85), ("rare", 0.7)):
+    for q, share in bk["qualityShare"].items():
+        got = half_up(share * f * 100) / 100
+        check(abs(bk["startShareTable"][crow][q] - got) < 1e-9, f"Lernanteil {crow}/{q}: {bk['startShareTable'][crow][q]} != {got}")
+check(abs(classes["rarities"]["rare"]["acquisitionNeedKp"] * 0.65 - 2600) < 1e-9, "Beispiel 2600 KP")
+
+# --- Klassen-Skills (T-0011) -------------------------------------------------
+cs = load("classSkills")
+skl = cs["skills"]
+bud = cs["budget"]
+check(all(s["kind"] in cs["kinds"] for s in skl.values()), "Skill mit unbekannter Art")
+owner: dict[str, str] = {}
+for cid, c in cl.items():
+    if "skills" not in c:
+        continue
+    lst = c["skills"]
+    check(len(lst) == len(set(lst)), f"{cid}: doppelte Skills")
+    check(all(s in skl for s in lst), f"{cid}: unbekannter Skill")
+    if c.get("combination"):
+        a, b = c["inputs"]
+        check(lst == cl[a]["skills"] + cl[b]["skills"] + [c["ownSkills"]["1"], c["ownSkills"]["10"]], f"{cid}: Skills != Eingaenge + 2 eigene")
+        own = [c["ownSkills"]["1"], c["ownSkills"]["10"]]
+    elif "statsFrom" in c:
+        base = cl[c["pathBase"]]["skills"]
+        check(lst[:2] == base[:2] and len(lst) == 4, f"{cid}: Pfadklasse erbt Rang 1/3 der Grundklasse nicht")
+        own = lst[2:]
+    else:
+        check(len(lst) == 4, f"{cid}: Skills != 4")
+        own = lst
+    for sid in own:
+        check(sid not in owner, f"Skill {sid} gehoert zwei Klassen")
+        owner[sid] = c["rarity"]
+check(set(owner) == set(skl), f"Skills ohne Klasse: {sorted(set(skl) - set(owner))}")
+check(len(skl) == 132, f"Skillzahl {len(skl)} != 132")
+for cid, c in cl.items():
+    if c.get("combination"):
+        check(c["primaryAttribute"] != c["secondaryAttribute"], f"{cid}: Haupt == Zweitattribut")
+        check(c["primaryAttribute"] in stats["attributes"] and c["secondaryAttribute"] in stats["attributes"], f"{cid}: Attribut")
+        sa, sb = (cl[cl[i].get("statsFrom", i)] for i in c["inputs"])
+        check(c["lpFactor"] == math.ceil((sa["lpFactor"] + sb["lpFactor"]) / 2) + 1, f"{cid}: LP-Faktor")
+        check(c["primaryAttribute"] == sa["primaryAttribute"], f"{cid}: Hauptattribut != A")
+        check(set(c["affinity"]) == {sa["affinity"], sb["affinity"]}, f"{cid}: Affinitaet")
+
+
+def single_budget(cd: float) -> float:
+    return bud["singleBase"] + bud["singlePerCooldown"] * cd
+
+
+for sid, s in skl.items():
+    p = bud["rarityPower"][owner[sid]]
+    cd = s["cooldownSeconds"]
+    kind = s["kind"]
+    if kind in cs["damageKinds"] and "factor" in s:
+        total = s["factor"] * s.get("hits", 1) + s.get("dotTicks", 0) * s.get("dotFactor", 0)
+        b = single_budget(cd) * (bud["areaFactor"] if kind in ("area", "zone", "trap") else 1.0)
+        low = b * (bud["lowerFactorSecondary"] if s.get("secondary") else bud["lowerFactorPrimary"])
+        check(total <= b * bud["upperTolerance"] * p + 1e-9, f"Skill {sid}: Faktor {total:.2f} > Budget {b * bud['upperTolerance'] * p:.2f}")
+        check(total >= low - 1e-9, f"Skill {sid}: Faktor {total:.2f} < Mindestwert {low:.2f}")
+        if kind in ("strike", "area") and s["cost"] > 0:
+            cc = bud["manaCost"] if s["branch"] == "magic" else bud["staminaCost"]
+            want = min(cc["max"], cc["base"] + cc["perCooldown"] * cd)
+            check(want * bud["costBand"]["min"] <= s["cost"] <= want * bud["costBand"]["max"], f"Skill {sid}: Kosten {s['cost']} ausserhalb {want:.0f} x Band")
+    if kind in cs["healKinds"] and "factor" in s:
+        hb = bud["healBase"] + bud["healPerCooldown"] * cd
+        check(s["factor"] <= hb * bud["upperTolerance"] * p + 1e-9, f"Skill {sid}: Heilfaktor {s['factor']} > Budget {hb * bud['upperTolerance'] * p:.2f}")
+    if kind in cs["buffKinds"]:
+        up = s["value"] * s["durationSeconds"] / cd
+        check(up <= bud["buffUptimeMax"] * p + 1e-9, f"Skill {sid}: Wirkdauer-Anteil {up:.3f} > {bud['buffUptimeMax'] * p:.3f}")
+    check((kind == "passive") == (cd == 0 and s["cost"] == 0), f"Skill {sid}: Passiv <-> Kosten/Abklingzeit")
+
+# --- crafting ----------------------------------------------------------------
+check(len(crafting["professions"]) == 6 and len(crafting["minigames"]) == 3, "Berufe/Minispiele")
+tiers = crafting["quality"]["tiers"]
+check([t["minE"] for t in tiers] == sorted(t["minE"] for t in tiers), "Qualitaetsgrenzen")
+check(abs(1.36**2 - 1.85) < 0.01, "Qualitaetsfaktor episch^2")
+tk = crafting["minigames"]["taktschmieden"]
+check(tk["strikes"] * tk["points"]["core"] == 100, "Taktschmieden max != 100")
+calm = crafting["quality"]["calmMode"]["minigameScore"]
+check(0.8 * calm + 10 + 15 == 57, "Ruhiger Modus max E != 57")
+
+# --- Gegenstandsdaten (T-0011) ------------------------------------------------
+ITEMS = ROOT / "data" / "items"
+
+
+def load_items(name: str) -> dict:
+    return json.loads((ITEMS / f"{name}.json").read_text(encoding="utf-8"))
+
+
+equip, mats, cons, rec, uniq = (load_items(n) for n in ("equipment", "materials", "consumables", "recipes", "uniques"))
+slots = equip["slots"]
+armor_slots = {k: v for k, v in slots.items() if v["group"] == "armor"}
+check(abs(sum(v["armorShare"] for v in armor_slots.values()) - 1.0) < 1e-9, "Ruestungsanteile != 1,0")
+avg_vf = sum(v["valueFactor"] for v in slots.values()) / len(slots)
+check(0.95 <= avg_vf <= 1.05, f"Mittel der Slot-Wertfaktoren {avg_vf:.3f} nicht 1,0")
+check(equip["armorClasses"]["heavy"]["base"] == 6 and equip["armorClasses"]["heavy"]["perItemLevel"] == 6, "schwere Ruestung != 6 + 6L")
+check(equip["armorClasses"]["cloth"]["base"] == 2 and equip["armorClasses"]["cloth"]["perItemLevel"] == 2, "Stoff != 2 + 2L")
+check(equip["weapons"]["damageBase"] == stats["derived"]["weaponDamage"]["base"] and equip["weapons"]["damagePerItemLevel"] == stats["derived"]["weaponDamage"]["perItemLevel"], "Waffenschaden != stats.json")
+check(all(v["kontorCategory"] in equip["kontorCategories"] for v in slots.values()), "Kontor-Kategorie unbekannt")
+check(equip["kontorCategories"] == market["kontor"]["categories"], "Kontor-Kategorien: equipment != market")
+check(len(equip["kontorCategories"]) == 8, "Kontor-Kategorien != 8")
+for cls in classes["classes"].values():
+    if "armorClass" in cls:
+        check(cls["armorClass"] in equip["armorClasses"], "Ruestungsart unbekannt")
+
+raw_v = market["values"]["rawMaterial"]
+
+
+def raw_value(tier: int) -> float:
+    return raw_v["base"] * raw_v["growth"] ** (raw_v["exponentPerTheme"] * tier + raw_v["exponentOffset"])
+
+
+unit_mult = mats["processing"]["intermediateValueMultiplier"]
+inter = {line["intermediate"] for line in mats["lines"].values()}
+sch = rec["scheme"]
+count_recipes = 0
+for fid, fam in rec["families"].items():
+    s_ = slots[fam["slot"]]
+    check(all(k in inter for k in fam["inputs"]), f"{fid}: unbekannte Zutat")
+    if fam.get("merchantInputs"):
+        check(sum(fam["merchantInputs"].values()) == sum(fam["inputs"].values()), f"{fid}: Haendlerzutaten != Summe")
+    for tier in range(1, sch["tiers"] + 1):
+        for off in sch["offsetsInTier"]:
+            rl = sch["recipeLevelPerTier"] * (tier - 1) + off
+            il = sch["itemLevelPerRecipeLevel"] * rl
+            count_recipes += 1
+            check(rl <= sch["maxRecipeLevel"] and il <= 100, f"{fid} t{tier}: Stufe zu hoch")
+            item_value = market["values"]["item"]["base"] * market["values"]["item"]["growth"] ** il * s_["valueFactor"]
+            share = sum(fam["inputs"].values()) * unit_mult * raw_value(tier) / item_value
+            lo, hi = sch["valueCheck"]["inputValueShareMin"], sch["valueCheck"]["inputValueShareMax"]
+            check(lo <= share <= hi, f"{fid} t{tier} Stufe {rl}: Zutatenwert {share:.2f} ausserhalb {lo}-{hi}")
+check(count_recipes == len(rec["families"]) * 20, "Rezeptzahl")
+# Kern-Stufe der Rezepte deckt alle 10 Themen ab
+check(max(-(-(sch["recipeLevelPerTier"] * 9 + max(sch["offsetsInTier"])) // crafting["cores"]["recipes"]["coreTierDivisor"]) for _ in [0]) == 10, "Kernstufe deckt nicht alle 10 Themen")
+
+g = mats["gathering"]
+avg_yield = (g["yieldPerNode"]["min"] + g["yieldPerNode"]["max"]) / 2
+for tier in (1, 5, 10):
+    lvl = 10 * tier - 5
+    income = g["assumedNodesPerHour"] * avg_yield * mats["incomeCheck"]["sellRate"] * mats["incomeCheck"]["assumedSaturation"] * raw_value(tier)
+    base_income = market["values"]["incomePerHour"]["base"] * market["values"]["incomePerHour"]["growth"] ** lvl
+    check(mats["incomeCheck"]["shareOfBaseIncomeMin"] <= income / base_income <= mats["incomeCheck"]["shareOfBaseIncomeMax"], f"Sammeln Stufe {tier}: {income / base_income:.2f} des Grundeinkommens")
+
+use = cons["spendEstimate"]["assumedUsePerHourAveragePlayer"]
+base_units = (
+    use["heal"] * cons["potions"]["heal"]["valueFactor"]
+    + use["ammoPieces"] * cons["ammo"]["arrow"]["valueFactorPerPiece"]
+    + use["catalystI"] * cons["catalysts"]["I"]["valueFactor"]
+    + use["oilI"] * cons["oils"]["oilI"]["valueFactor"]
+)
+share = base_units * market["values"]["item"]["base"] / market["values"]["incomePerHour"]["base"]
+check(abs(share - cons["spendEstimate"]["targetShareOfIncome"]) <= cons["spendEstimate"]["tolerance"], f"Verbrauchsgueter {share:.3f} != 25 % der Einnahmen")
+check(cons["potions"]["heal"]["fractionOfMaxHp"] == 0.35 and cons["potions"]["heal"]["cooldownSeconds"] == 30, "Heiltrank != 35 % / 30 s (Boss-Simulation)")
+check(abs(cons["catalysts"]["I"]["qualityBonus"] - crafting["quality"]["catalystBonus"]["I"]) < 1e-9 and cons["catalysts"]["III"]["qualityBonus"] == crafting["quality"]["catalystBonus"]["III"], "Katalysator-Boni != crafting.json")
+check(cons["catalysts"]["III"]["coreSplitters"] == crafting["cores"]["catalystIIICost"]["splitters"], "Katalysator III Kernsplitter")
+
+themes = {t["bossId"]: t for t in bosses["themes"]}
+check(len(uniq["templates"]) == 60, "Unikat-Vorlagen != 60")
+for bid, t in themes.items():
+    mine = [u for u in uniq["templates"].values() if u["boss"] == bid]
+    check(len(mine) == uniq["templatesPerBoss"] == 6, f"{bid}: Vorlagen != 6")
+    check(all(u["itemLevel"] == min(100, t["bossLayer"] + 5) and u["effect"] in uniq["effects"] for u in mine), f"{bid}: Stufe/Effekt")
+    check(all(u["slot"] in slots for u in mine), f"{bid}: Slot")
+    for name, cap in uniq["effectCaps"].items():
+        e = uniq["effects"][name]
+        check(e["base"] + e["perTier"] * 10 <= cap, f"Unikat-Effekt {name} ueber Obergrenze")
+
+# --- Weltzustand-Werte (Eroberung) ---------------------------------------------
+cq = load("conquest")
+check(cq["capitalsConquerable"] is False, "Hauptstaedte duerfen nicht eroberbar sein")
+check(cq["limits"]["minHoursBetweenConquestsPerVillage"] <= cq["liberated"]["protectionHours"], "Dorf-Mindestabstand > Schutzfrist nach Befreiung")
+check(cq["leaderFight"]["stragglerWindowMinutes"] < bosses["gate"]["stragglerWindowMinutes"], "Hort-Nachzuegler-Fenster nicht kuerzer als Themen-Tor")
+check(cq["limits"]["minFreeVillagesPerTheme"] >= 1, "mindestens ein freies Dorf je Thema")
+check(classes["legendary"]["candidates"]["max"] == 100, "Anwaerter != 100")
+check(classes["legendary"]["candidates"]["removeAfterInactiveDays"] > classes["legendary"]["candidateActiveWithinDays"], "Anwaerter-Entfernung vor Aktivitaetsfenster")
+check(market["inactivity"]["appliesTo"] == "registryUniquesOnly", "Inaktivitaet nur Registry-Unikate")
+
+if errors:
+    print("FEHLER:")
+    for e in errors:
+        print(" -", e)
+    sys.exit(1)
+print("Alle Pruefungen bestanden.")

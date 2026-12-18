@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "source": "design/systems/market.md",
+  "currency": "gold",
+  "values": {
+    "item": { "base": 15, "growth": 1.05, "qualityFactorExponent": 2, "slotValueFactorSource": "data/items/equipment.json slots.*.valueFactor" },
+    "rawMaterial": { "base": 3, "growth": 1.05, "exponentPerTheme": 10, "exponentOffset": -5 },
+    "incomePerHour": { "base": 40, "growth": 1.05 }
+  },
+  "merchants": {
+    "kraemer": { "buys": "all", "buyRate": 0.25, "unlimitedBaseStock": true, "dynamicStock": false },
+    "waffenRuestung": { "buys": ["equipment", "metal", "leather"], "dynamicStock": true },
+    "material": { "buys": ["rawMaterial"], "dynamicStock": true },
+    "alchemie": { "buys": ["herb", "crystal"], "dynamicStock": true },
+    "buchKarten": { "buys": ["book", "map"], "dynamicStock": false },
+    "production": {
+      "citySize": { "capital": "Hauptstadt", "village": "Dorf" },
+      "material": {
+        "capacityPerLineTierTick": { "capital": 15, "village": 8 },
+        "targetStock": { "capital": 600, "village": 300 },
+        "processing": "materials.json processing (1:1, nur Stufe der Stadt und eine darunter)"
+      },
+      "waffenRuestung": {
+        "capacityInputUnitsPerTick": { "capital": 24, "village": 12 },
+        "targetStockPerProduct": { "capital": 3, "village": 1 },
+        "recipes": "recipes.json families (merchantInputs), nur Qualitaet gewoehnlich",
+        "families": "alle ausser ring, amulet"
+      },
+      "alchemie": {
+        "capacityInputUnitsPerTick": { "capital": 30, "village": 15 },
+        "targetStockPerProduct": { "capital": 8, "village": 4 },
+        "products": ["healSmall", "heal", "healLarge", "manaSmall", "mana", "manaLarge", "stamina", "antidote", "catalystI"],
+        "recipes": "consumables.json (inputs je Stueck)"
+      },
+      "kraemer": { "baseStock": { "potions": ["healSmall", "manaSmall"], "toolsMaxTier": 2, "ammoMaxTier": 2 }, "note": "unbegrenzt, nur niedrige Stufen; aus Rezepten der Stufe 1 und 2" },
+      "buchKarten": { "baseStock": ["emptyBook", "mapBlank"], "note": "keine dynamische Ware; Preise der Buecher: Folge-Ticket" }
+    }
+  },
+  "minimumMerchantsPerCity": ["kraemer", "material"],
+  "prices": { "buyRate": 0.25, "stockFactor": { "exponent": 0.35, "min": 0.75, "max": 1.6 }, "saturation": { "factorNumerator": 2, "min": 0.4, "max": 1.0 } },
+  "dynamicStock": { "tickMinutes": 10, "decayPerHour": 0.05, "maxRarity": "common", "productionOrder": "groessterFehlanteilZuerst", "tiersOffered": { "cityTier": true, "cityTierMinus1": true } },
+  "uniques": { "buyRate": 0.4, "sellRate": 3.0, "maxPerMerchant": 20, "returnsExemptFromLimit": true },
+  "directTrade": { "minLevel": 5, "maxDistanceStuds": 30, "maxItemsPerSide": 8, "confirmSteps": 2, "confirmLockSeconds": 3, "valueRatioWarning": 5, "friendsOnlyDefault": false },
+  "kontor": {
+    "minLevel": 5,
+    "maxActiveListingsPerPlayer": 8,
+    "durations": [{"hours": 24, "listingFee": 0.01}, {"hours": 48, "listingFee": 0.015}, {"hours": 72, "listingFee": 0.02}],
+    "minListingFeeGold": 1,
+    "salesTax": 0.06,
+    "priceBounds": { "min": 0.2, "max": 20 },
+    "referencePrice": { "medianOfLastSales": 30, "minSalesInKontor": 5 },
+    "lockedRefundAfterDays": 14,
+    "refundListingFeeOnLockedReturn": true,
+    "categories": ["waffen", "ruestung", "schmuck", "traenke", "material", "buecher", "kerne", "sonstiges"],
+    "categoryRules": {
+      "waffen": "equipment.json slots mit kontorCategory waffen (inkl. Unikate)",
+      "ruestung": "Ruestungsteile und Schild",
+      "schmuck": "ring, amulet",
+      "traenke": "Traenke, Oele, Katalysatoren",
+      "material": "Rohstoffe, Zwischenprodukte",
+      "buecher": "Klassen- und Skillbuecher, Karten, Schriftrollen, Rezepte",
+      "kerne": "Kernsplitter, Monsterkerne, Einklangsstein",
+      "sonstiges": "Munition, Werkzeug, Taschen, uebrige Gegenstaende"
+    },
+    "buckets": { "keyFormat": "<siedlungId>/<kategorie>", "maxOffersPerBucket": 100, "splitWhenOffersAbove": 80, "splitShards": 4, "splitBy": "hash(templateId)" }
+  },
+  "limits": { "maxMarketActionsPerSecond": 5, "largePurchaseHoldSeconds": 1, "largePurchaseGoldFraction": 0.1 },
+  "inactivity": {
+    "days": 30,
+    "minSessionMinutes": 1,
+    "merchantReturnCompensationRate": 0.4,
+    "souvenirBadge": "wegbereiter",
+    "checkIntervalHours": 24,
+    "returnedCases": ["boughtFromMerchantLast", "worldQuestItem"],
+    "keptCases": ["craftedByOwner", "tradedOrKontor", "gold", "levels", "nonLegendaryClasses"],
+    "appliesTo": "registryUniquesOnly",
+    "worldQuestItemsAreRegistryUniques": true
+  },
+  "economy": {
+    "sinkShareTarget": 0.85,
+    "sinkShareTolerance": { "min": 0.8, "max": 0.9 },
+    "referenceLevel": 50,
+    "maxWeeklyGoldGrowth": 0.1,
+    "sources": { "monsterLoot": 0.45, "quests": 0.3, "merchantBuyback": 0.25 },
+    "sinks": { "consumables": 0.25, "classes": 0.2, "repair": 0.12, "kontorFees": 0.1, "travel": 0.08, "recipesTeachers": 0.07, "respecAttributesSkills": 0.03 }
+  },
+  "sinkRules": { "repair": { "costFactorOfBaseValue": 0.2, "deathDurabilityLoss": 0.1 }, "travel": { "base": 2, "growth": 1.05 } }
+}

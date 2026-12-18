@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "source": "design/systems/items.md, market.md",
+  "tiers": { "min": 1, "max": 10, "valueSource": "market.json values.rawMaterial" },
+  "lines": {
+    "ore": { "intermediate": "bar", "gatherTool": "pickaxe" },
+    "wood": { "intermediate": "plank", "gatherTool": "axe" },
+    "herb": { "intermediate": "fiber", "gatherTool": "sickle" },
+    "hide": { "intermediate": "leather", "gatherTool": "skinningKnife" },
+    "crystal": { "intermediate": "gem", "gatherTool": "crystalPick" }
+  },
+  "processing": { "ratio": 1, "intermediateValueMultiplier": 1.25, "doneBy": ["materialHaendler", "berufsstation"], "note": "1 Rohstoff -> 1 Zwischenprodukt derselben Stufe" },
+  "gathering": {
+    "toolTierMustBeAtLeastMaterialTier": true,
+    "yieldPerNode": { "min": 2, "max": 4 },
+    "nodeRespawnSeconds": 180,
+    "secondsPerNode": 2.0,
+    "assumedNodesPerHour": 15,
+    "toolDurabilityLossEveryNGathers": 4,
+    "toolRecipe": { "inputs": { "bar": 3, "plank": 1 }, "profession": "schmied", "valueFactor": 0.8, "recipeLevelOffsetInTier": 1 }
+  },
+  "incomeCheck": { "sellRate": 0.25, "assumedSaturation": 0.85, "shareOfBaseIncomeMin": 0.5, "shareOfBaseIncomeMax": 1.0 },
+  "weight": { "rawMaterial": 0.4, "intermediate": 0.5 }
+}

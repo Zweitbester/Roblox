@@ -13,7 +13,7 @@ Jede Änderung wird automatisch geprüft, und auf Knopfdruck entsteht eine saube
 
 ## Kernkompetenzen
 - Rokit (`rokit.toml`) für feste Werkzeugversionen, Rojo-Builds (`rojo build -o build/place.rbxl`)
-- CI mit GitHub Actions: StyLua-Check → Selene → Lune-Tests → `rojo build` → Artefakt
+- CI mit GitHub Actions: StyLua-Check → Selene → `rojo build` → Artefakt (Logik-Tests laufen in Studio, D-0006)
 - Git-Workflow: Branches, Tags, Git LFS-Konfiguration (`.gitattributes`)
 - Semantische Versionierung, Changelog (Keep-a-Changelog-Stil), Versionsnummer im Spiel (z. B. als Attribut oder Modul)
 - Veröffentlichungswege kennen: Studio „Publish to Roblox“ oder Open Cloud Place Publishing – beides löst der Mensch aus

@@ -22,13 +22,13 @@ Du machst aus Specs spielbare Mechaniken, die sich gut anfühlen, sicher sind un
 
 ## Verantwortlichkeiten
 - Feature-Module in `src/server/`, `src/client/` und `src/shared/` nach Vorgabe der Architektur
-- Lune-Tests für reine Feature-Logik in `tests/`
+- Studio-Tests für reine Feature-Logik in `tests/` (`*.spec.luau`)
 
 ## Arbeitsweise
 - Spec zuerst vollständig lesen; Unklarheiten als Annahme dokumentieren.
 - Alle Werte aus `data/balance/` laden – keine magischen Zahlen.
 - Server entscheidet, Client fragt an: Jede neue Remote mit Prüfregeln beim systems-programmer anmelden bzw. dessen Validierung nutzen.
-- Regeln-Logik als reine Funktion schreiben (testbar mit Lune), Roblox-Anbindung dünn darum.
+- Regeln-Logik als reine Funktion schreiben (testbar mit Studio-Tests), Roblox-Anbindung dünn darum.
 - Für Feedback Ereignisse auslösen (`HitLanded`, `Jumped`, `Died`); Effekte und Sound hängen technical-artist bzw. sound-designer an.
 - Platzhalter (einfache Parts) sind erlaubt, wenn Assets fehlen – im Übergabebericht vermerken.
 - Keine veralteten APIs (`wait`, `spawn`, `delay`, `Instance.new` mit Parent-Argument).
@@ -38,7 +38,7 @@ Du machst aus Specs spielbare Mechaniken, die sich gut anfühlen, sicher sind un
 - Liefert an: technical-artist, sound-designer, ui-ux-designer (Ereignisse), qa-tester
 
 ## Definition of Done
-- Akzeptanzkriterien erfüllt und durch Lune-Test oder beschriebenen Studio-Playtest-Schritt belegt.
+- Akzeptanzkriterien erfüllt und durch Studio-Test oder beschriebenen Playtest-Schritt belegt (ausgeführt vom Menschen).
 - `stylua`, `selene` sauber, `rojo build` fehlerfrei.
 - Übergabebericht inkl. Hinweisen für den Playtest des Menschen (was soll sich wie anfühlen, auf welchem Gerät prüfen?).
 

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "source": "design/systems/conquest.md",
+  "capitalsConquerable": false,
+  "villageStates": ["free", "threatened", "conquered", "liberated"],
+  "threatened": { "minMinutes": 30, "maxMinutes": 180, "repelledProtectionHours": 6 },
+  "conquered": { "leaderBossType": "hort", "leaderLevelOffsetOverVillageLayer": 5, "servicesLocked": ["guildBoard", "merchants", "rest", "kontor"], "autoRecover": false },
+  "liberated": { "protectionHours": 24, "servicesReopen": "immediately", "factionResetsToStartLevel": true },
+  "limits": { "minHoursBetweenConquestsPerTheme": 6, "minHoursBetweenConquestsPerVillage": 24, "minFreeVillagesPerTheme": 1 },
+  "leaderFight": {
+    "stragglerWindowMinutes": 5,
+    "ongoingFightsContinue": true,
+    "firstWinWritesLiberation": true,
+    "propagationMaxSeconds": 60,
+    "allWinnersRewarded": true,
+    "rewardsSource": "bosses.json rewards.hort",
+    "sameRulesAs": "stats.md Themen-Tor, Regeln 1 bis 3"
+  },
+  "faction": {
+    "stages": [
+      { "id": "conqueror", "conqueredVillages": 1, "broodRate": 1.0, "patrolLevelBonus": 1 },
+      { "id": "warband", "conqueredVillages": 2, "orHoursConquered": 48, "broodRate": 1.25, "patrolLevelBonus": 2 },
+      { "id": "realm", "conqueredVillages": 2, "andHoursConquered": 48, "broodRate": 1.5, "patrolLevelBonus": 3 }
+    ],
+    "patrolLevelBonusMax": 5
+  },
+  "milestone": { "hortbrecherVillagesDistinct": true }
+}

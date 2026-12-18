@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "source": "design/systems/skills.md",
+  "rankConvention": "Werte mit perRank-Zuwachs gelten ab Rang 2: Wert(r) = base + (r - 1) * perRank",
+  "points": {
+    "perLevel": 1,
+    "bonusEveryLevels": 10,
+    "bonusAmount": 1,
+    "fromSpecialQuests": 10,
+    "totalAtLevelCap": 119
+  },
+  "ranks": {
+    "max": 5,
+    "maxWithoutAffinity": 3,
+    "costPerRank": [1, 1, 1, 2, 2]
+  },
+  "tiers": [
+    { "tier": 1, "pointsInBranch": 0, "minLevel": 1 },
+    { "tier": 2, "pointsInBranch": 5, "minLevel": 10 },
+    { "tier": 3, "pointsInBranch": 12, "minLevel": 25 },
+    { "tier": 4, "pointsInBranch": 20, "minLevel": 40 }
+  ],
+  "maxActiveSlots": 6,
+  "globalCooldownSeconds": 0.5,
+  "manaCostLevelDivisor": 10,
+  "reset": { "firstFree": true, "goldPerLevel": 50 },
+  "control": {
+    "eliteDurationFactor": 0.5,
+    "bossImmuneTo": ["root", "stun"],
+    "bossSlowFactor": 0.5,
+    "repeatWindowSeconds": 10,
+    "repeatDurationFactor": 0.5
+  },
+  "foreignSkills": {
+    "maxCount": 2,
+    "applicationPointsNeeded": 200,
+    "effectivenessBase": 0.5,
+    "effectivenessPerAcquisition": 0.5,
+    "epicTrainingShare": 0.05
+  },
+  "validation": {
+    "maxRequestsPerSecond": 10,
+    "rangeToleranceStuds": 4
+  },
+  "branches": {
+    "melee": {
+      "resource": "stamina",
+      "attribute": "strength",
+      "attributeException": { "faustkaempfer": "dexterity" },
+      "skills": {
+        "wuchtschlag": {
+          "tier": 1,
+          "baseFactor": 1.8,
+          "perRank": 0.2,
+          "cost": 15,
+          "cooldownSeconds": 4
+        },
+        "fusstritt": {
+          "tier": 1,
+          "baseFactor": 0.6,
+          "perRank": 0.1,
+          "cost": 10,
+          "cooldownSeconds": 8,
+          "knockbackStuds": 4,
+          "interruptsCasting": true
+        },
+        "wirbelhieb": {
+          "tier": 2,
+          "baseFactor": 1.2,
+          "perRank": 0.15,
+          "factorPer": "target",
+          "cost": 25,
+          "cooldownSeconds": 8,
+          "radiusStuds": 8
+        },
+        "sturmlauf": {
+          "tier": 2,
+          "baseFactor": 1.0,
+          "perRank": 0.15,
+          "cost": 20,
+          "cooldownSeconds": 12,
+          "dashRangeStuds": 16
+        },
+        "kampfschrei": {
+          "tier": 3,
+          "cost": 30,
+          "cooldownSeconds": 30,
+          "radiusStuds": 20,
+          "damageBonus": 0.1,
+          "damageBonusPerRank": 0.025,
+          "durationSeconds": 10
+        },
+        "konterhaltung": {
+          "tier": 3,
+          "baseFactor": 2.0,
+          "perRank": 0.25,
+          "cost": 15,
+          "cooldownSeconds": 10,
+          "stanceSeconds": 1.5
+        },
+        "erdspalter": {
+          "tier": 4,
+          "baseFactor": 2.5,
+          "perRank": 0.3,
+          "cost": 40,
+          "cooldownSeconds": 15,
+          "lineLengthStuds": 16,
+          "slow": 0.4,
+          "slowSeconds": 2
+        },
+        "klingenfuror": {
+          "tier": 4,
+          "cost": 50,
+          "cooldownSeconds": 45,
+          "durationSeconds": 4,
+          "attackSpeedBonus": 0.4,
+          "attackSpeedBonusPerRank": 0.05
+        }
+      }
+    },
+    "ranged": {
+      "resource": "stamina",
+      "attribute": "dexterity",
+      "skills": {
+        "gezielterSchuss": {
+          "tier": 1,
+          "baseFactor": 2.2,
+          "perRank": 0.25,
+          "cost": 15,
+          "cooldownSeconds": 5,
+          "chargeSeconds": 0.8,
+          "rangeStuds": 60
+        },
+        "rueckzugsschuss": {
+          "tier": 1,
+          "baseFactor": 1.0,
+          "perRank": 0.1,
+          "cost": 20,
+          "cooldownSeconds": 10,
+          "hopDistanceStuds": 10
+        },
+        "faecherschuss": {
+          "tier": 2,
+          "baseFactor": 0.6,
+          "perRank": 0.08,
+          "factorPer": "projectile",
+          "cost": 25,
+          "cooldownSeconds": 8,
+          "projectiles": 5,
+          "coneDegrees": 40
+        },
+        "fangnetz": {
+          "tier": 2,
+          "cost": 20,
+          "cooldownSeconds": 14,
+          "holdSeconds": 2,
+          "holdSecondsPerRank": 0.25
+        },
+        "giftpfeil": {
+          "tier": 3,
+          "baseFactor": 0.8,
+          "perRank": 0.1,
+          "cost": 20,
+          "cooldownSeconds": 9,
+          "poisonTicks": 5,
+          "poisonTickFactor": 0.3,
+          "poisonTickFactorPerRank": 0.05,
+          "poisonSeconds": 5
+        },
+        "markieren": {
+          "tier": 3,
+          "cost": 15,
+          "cooldownSeconds": 20,
+          "durationSeconds": 10,
+          "damageTakenBonus": 0.08,
+          "damageTakenBonusPerRank": 0.02
+        },
+        "pfeilhagel": {
+          "tier": 4,
+          "baseFactor": 0.5,
+          "perRank": 0.07,
+          "factorPer": "wave",
+          "cost": 45,
+          "cooldownSeconds": 20,
+          "areaDiameterStuds": 12,
+          "maxRangeStuds": 50,
+          "waves": 6,
+          "durationSeconds": 3
+        },
+        "durchschlagsschuss": {
+          "tier": 4,
+          "baseFactor": 3.0,
+          "perRank": 0.35,
+          "cost": 40,
+          "cooldownSeconds": 18,
+          "lineLengthStuds": 80,
+          "piercing": true
+        }
+      }
+    },
+    "magic": {
+      "resource": "mana",
+      "attribute": "intelligence",
+      "attributeHealing": "wisdom",
+      "skills": {
+        "funkenlanze": {
+          "tier": 1,
+          "baseFactor": 1.6,
+          "perRank": 0.2,
+          "cost": 6,
+          "cooldownSeconds": 1.5,
+          "rangeStuds": 50
+        },
+        "heilendeHand": {
+          "tier": 1,
+          "kind": "heal",
+          "baseFactor": 2.0,
+          "perRank": 0.3,
+          "cost": 10,
+          "cooldownSeconds": 6
+        },
+        "frostfessel": {
+          "tier": 2,
+          "baseFactor": 0.8,
+          "perRank": 0.1,
+          "cost": 8,
+          "cooldownSeconds": 10,
+          "slow": 0.5,
+          "slowSeconds": 3
+        },
+        "arkanerSchild": {
+          "tier": 2,
+          "cost": 12,
+          "cooldownSeconds": 20,
+          "durationSeconds": 6,
+          "absorbFractionOfMaxHp": 0.15,
+          "absorbFractionPerRank": 0.03
+        },
+        "kettenblitz": {
+          "tier": 3,
+          "baseFactor": 1.2,
+          "perRank": 0.15,
+          "cost": 14,
+          "cooldownSeconds": 9,
+          "targetsByRank": [3, 3, 4, 4, 5],
+          "damageLossPerJump": 0.2
+        },
+        "phasenschritt": {
+          "tier": 3,
+          "cost": 10,
+          "cooldownSeconds": 12,
+          "cooldownSecondsPerRank": -1,
+          "distanceStuds": 15
+        },
+        "flammensaeule": {
+          "tier": 4,
+          "baseFactor": 0.6,
+          "perRank": 0.08,
+          "factorPer": "tick",
+          "cost": 20,
+          "cooldownSeconds": 18,
+          "areaDiameterStuds": 8,
+          "durationSeconds": 4,
+          "tickSeconds": 0.5
+        },
+        "segenskreis": {
+          "tier": 4,
+          "kind": "heal",
+          "baseFactor": 3.0,
+          "perRank": 0.4,
+          "factorPer": "total",
+          "cost": 25,
+          "cooldownSeconds": 30,
+          "radiusStuds": 15,
+          "durationSeconds": 6
+        }
+      }
+    }
+  }
+}

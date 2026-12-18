@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox-Workflow</title>
+<meta name="claude:search" content="Infografik zum Ablauf, wie ein KI-Agententeam eine Roblox-Experience entwickelt: Meilensteine vom Konzept bis zum Live-Betrieb, der Weg eines Features vom Ticket bis zum Playtest, die Werkzeugkette von Dateien über Rojo nach Roblox Studio und die Aufgaben, die nur der Mensch erledigt. Gestaltet wie ein U-Bahn-Linienplan mit farbigen Linien für Design, Technik, Grafik und Audio sowie Qualität.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--soft:light-dark(#5a626d,#a3acb8);
+--rule:light-dark(#e3e6ea,#262c35);--card:light-dark(#f5f6f8,#161b22);
+--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a;--you:light-dark(#111418,#eef1f5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5.4vw,52px);line-height:1.05;font-weight:800;margin:0 0 10px}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;font-weight:800;margin:0 0 8px}
+p{margin:0 0 14px;max-width:70ch}
+.lead{font-size:18px;color:var(--soft)}
+.scroll{overflow-x:auto}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;padding:10px 14px;border:2px solid var(--ink);border-radius:999px;min-height:44px;display:inline-flex;align-items:center}
+nav a:focus-visible,nav a:hover{background:var(--ink);color:var(--bg)}
+/* Meilenstein-Linie */
+.metro{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative}
+.metro::before{content:"";position:absolute;left:calc(100%/14);right:calc(100%/14);top:21px;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--blue) 0 16%,var(--red) 16% 50%,var(--amber) 50% 67%,var(--green) 67% 100%)}
+.metro li{position:relative;text-align:center;padding:0 6px}
+.dot{width:54px;height:54px;border-radius:50%;margin:0 auto 12px;background:var(--bg);border:8px solid var(--ink);display:grid;place-items:center;font-weight:800;position:relative}
+.metro li.now .dot{border-color:var(--red);box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 22%,transparent)}
+.metro b{display:block;font-size:18px;line-height:1.15;margin-bottom:6px}
+.metro span{display:block;font-size:14px;color:var(--soft);line-height:1.4}
+.metro em{display:block;font-style:normal;font-size:13px;font-weight:600;margin-top:8px}
+.metro em::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--you);margin-right:6px;vertical-align:1px}
+.here{display:inline-block;margin-top:8px;font-size:13px;font-weight:800;color:#fff;background:var(--red);padding:2px 8px;border-radius:4px}
+@media(max-width:900px){
+ .metro{grid-template-columns:1fr;gap:0}
+ .metro::before{left:21px;right:auto;top:27px;bottom:27px;width:12px;height:auto;background:linear-gradient(180deg,var(--blue) 0 16%,var(--red) 16% 50%,var(--amber) 50% 67%,var(--green) 67% 100%)}
+ .metro li{display:grid;grid-template-columns:54px minmax(0,1fr);column-gap:16px;text-align:left;padding:0 0 22px}
+ .dot{margin:0;grid-row:span 4}
+ .here{grid-column:2;justify-self:start}
+}
+/* Feature-Weg */
+.feat{background:var(--card)}
+.path{list-style:none;margin:26px 0 0;padding:0}
+.path li{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,220px);gap:0 18px;position:relative;padding-bottom:24px}
+.path li::before{content:"";position:absolute;left:22px;top:0;bottom:0;width:12px;background:var(--c)}
+.path li:first-child::before{top:22px}.path li:last-child::before{bottom:calc(100% - 22px)}
+.path .st{width:56px;height:44px;display:grid;place-items:center;position:relative}
+.path .st::after{content:"";width:30px;height:30px;border-radius:50%;background:var(--bg);border:6px solid var(--ink)}
+.path li.par .st::after{width:44px;border-radius:15px}
+.path h3{margin:6px 0 4px;font-size:19px;line-height:1.2}
+.path p{margin:0;color:var(--soft);font-size:15px}
+.who{margin-top:8px;align-self:start;font-size:14px;font-weight:600;display:flex;flex-wrap:wrap;gap:6px}
+.who i{font-style:normal;padding:4px 10px;border-radius:999px;background:var(--c);color:#fff}
+.who i.y{background:var(--you);color:var(--bg)}
+.who i.am{color:#111}
+code{font-size:.92em;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.check{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.check code{background:var(--green);color:#fff;padding:4px 9px}
+@media(max-width:700px){.path li{grid-template-columns:56px minmax(0,1fr)}.who{grid-column:2}}
+/* Werkzeugkette */
+figure{margin:24px 0 0}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px;max-width:70ch}
+svg.chain{width:100%;min-width:760px;height:auto;display:block;color:var(--ink)}
+svg text{font-family:Figtree,system-ui,sans-serif}
+/* Team */
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:22px;margin-top:24px}
+.line h3{display:flex;align-items:center;gap:10px;font-size:19px;margin:0 0 10px}
+.line h3::before{content:"";width:28px;height:12px;border-radius:6px;background:var(--c)}
+.line ul{list-style:none;margin:0;padding:0;border-left:12px solid var(--c);border-radius:6px}
+.line li{padding:7px 0 7px 14px;display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.line li small{color:var(--soft);font-size:13px;white-space:nowrap}
+.you{background:var(--ink);color:var(--bg)}
+.you .lead{color:color-mix(in srgb,var(--bg) 70%,var(--ink))}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin-top:22px;list-style:none;padding:0}
+.tasks li{border:2px solid color-mix(in srgb,var(--bg) 35%,transparent);border-radius:12px;padding:14px 16px}
+.tasks b{display:block;font-size:17px;margin-bottom:4px}
+.tasks span{font-size:14px;opacity:.8}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px 28px;margin-top:20px;list-style:none;padding:0}
+.rules li{padding-left:22px;position:relative}
+.rules li::before{content:"";position:absolute;left:0;top:7px;width:12px;height:12px;border-radius:50%;background:var(--red)}
+.rules b{display:block}
+footer{font-size:13px;color:var(--soft)}
+@media(prefers-reduced-motion:no-preference){nav a{transition:background .15s,color .15s}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="in">
+<h1>Ein Roblox-Spiel entsteht in sieben Stationen</h1>
+<p class="lead">So arbeiten der Teamlead, 14 Fach-Agenten und du zusammen: vom ersten Konzept über den Playtest in Studio bis zum Live-Betrieb. Agenten schreiben Dateien, du bedienst Studio und veröffentlichst.</p>
+<nav class="scroll" aria-label="Abschnitte">
+<a href="#feature">Weg eines Features</a><a href="#werkzeuge">Werkzeugkette</a><a href="#team">Das Team</a><a href="#mensch">Nur du</a>
+</nav>
+<ol class="metro" id="metro"></ol>
+</div>
+</header>
+
+<section class="band feat" id="feature">
+<div class="in">
+<h2>Jedes Feature fährt dieselbe Strecke</h2>
+<p>Der Teamlead schreibt ein Ticket, die Fachleute arbeiten es nacheinander ab, Prüfungen laufen automatisch. Was Roblox-Dienste braucht, prüfst du im Playtest.</p>
+<ol class="path" id="path"></ol>
+</div>
+</section>
+
+<section class="band" id="werkzeuge">
+<div class="in">
+<h2>Alles beginnt als Datei, alles endet in Studio</h2>
+<p>Code wird live per Rojo synchronisiert. Modelle, Bilder und Töne erzeugen Skripte; hochladen tust du sie, Roblox gibt dafür eine Asset-ID zurück.</p>
+<figure>
+<div class="scroll">
+<svg class="chain" viewBox="0 0 1000 430" role="img" aria-label="Vier Linien führen in Roblox Studio: Luau-Code über Prüfungen und Rojo, 3D-Modelle aus Blender über den 3D-Importer, Bilder und Töne aus Python-Skripten über Upload mit Asset-ID. Aus Studio veröffentlichst du die Experience.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-size="13" fill="currentColor">
+<!-- Linien -->
+<path d="M150 60H690" stroke="#e6261f" stroke-width="12" fill="none" stroke-linecap="round"/>
+<path d="M150 160H540Q590 160 620 140L690 110" stroke="#ffb400" stroke-width="12" fill="none" stroke-linecap="round"/>
+<path d="M150 260H540Q590 260 620 230L690 190" stroke="#0a5cff" stroke-width="12" fill="none" stroke-linecap="round"/>
+<path d="M150 360H540Q600 360 630 320L690 240" stroke="#00a05a" stroke-width="12" fill="none" stroke-linecap="round"/>
+<!-- Startbeschriftung -->
+<text x="0" y="56" font-weight="800" font-size="15">Code</text><text x="0" y="74" fill-opacity=".7">Luau in src/</text>
+<text x="0" y="156" font-weight="800" font-size="15">3D</text><text x="0" y="174" fill-opacity=".7">Blender-Skript</text>
+<text x="0" y="256" font-weight="800" font-size="15">2D</text><text x="0" y="274" fill-opacity=".7">Pillow, Inkscape</text>
+<text x="0" y="356" font-weight="800" font-size="15">Audio</text><text x="0" y="374" fill-opacity=".7">numpy, MIDI</text>
+<!-- Stationen Code -->
+<g><circle cx="270" cy="60" r="13" style="fill:var(--bg)" stroke="currentColor" stroke-width="5"/><text x="270" y="96" text-anchor="middle" font-weight="600">stylua · selene</text></g>
+<g><circle cx="410" cy="60" r="13" style="fill:var(--bg)" stroke="currentColor" stroke-width="5"/><text x="410" y="96" text-anchor="middle" font-weight="600">Studio-Tests</text></g>
+<g><circle cx="560" cy="60" r="13" style="fill:var(--bg)" stroke="currentColor" stroke-width="5"/><text x="560" y="96" text-anchor="middle" font-weight="600">rojo serve</text><text x="560" y="112" text-anchor="middle" fill-opacity=".7">live in Studio</text></g>
+<!-- Stationen 3D -->
+<g><circle cx="300" cy="160" r="13" style="fill:var(--bg)" stroke="currentColor" stroke-width="5"/><text x="300" y="196" text-anchor="middle" font-weight="600">.fbx / .glb</text><text x="300" y="212" text-anchor="middle" fill-opacity=".7">assets/models</text></g>
+<g><circle cx="480" cy="160" r="13" fill="currentColor"/><text x="480" y="196" text-anchor="middle" font-weight="600">3D-Importer</text><text x="480" y="212" text-anchor="middle" fill-opacity=".7">du</text></g>
+<!-- Stationen 2D -->
+<g><circle cx="300" cy="260" r="13" style="fill:var(--bg)" stroke="currentColor" stroke-width="5"/><text x="300" y="296" text-anchor="middle" font-weight="600">.png</text><text x="300" y="312" text-anchor="middle" fill-opacity=".7">assets/images</text></g>
+<g><circle cx="480" cy="260" r="13" fill="currentColor"/><text x="480" y="296" text-anchor="middle" font-weight="600">Upload → Asset-ID</text><text x="480" y="312" text-anchor="middle" fill-opacity=".7">du</text></g>
+<!-- Stationen Audio -->
+<g><circle cx="300" cy="360" r="13" style="fill:var(--bg)" stroke="currentColor" stroke-width="5"/><text x="300" y="396" text-anchor="middle" font-weight="600">.ogg</text><text x="300" y="412" text-anchor="middle" fill-opacity=".7">Lautheit geprüft</text></g>
+<g><circle cx="480" cy="360" r="13" fill="currentColor"/><text x="480" y="396" text-anchor="middle" font-weight="600">Upload → Asset-ID</text><text x="480" y="412" text-anchor="middle" fill-opacity=".7">du</text></g>
+<!-- Studio -->
+<rect x="690" y="30" width="150" height="230" rx="18" style="fill:var(--bg)" stroke="currentColor" stroke-width="5"/>
+<text x="765" y="130" text-anchor="middle" font-weight="800" font-size="17">Roblox</text>
+<text x="765" y="150" text-anchor="middle" font-weight="800" font-size="17">Studio</text>
+<text x="765" y="174" text-anchor="middle" fill-opacity=".7">Playtest: du</text>
+<path d="M840 145H900" stroke="currentColor" stroke-width="5" marker-end="url(#ah)"/>
+<text x="870" y="134" text-anchor="middle" font-weight="600">Publish</text>
+<circle cx="940" cy="145" r="30" fill="#00a05a"/>
+<text x="940" y="150" text-anchor="middle" fill="#fff" font-weight="800">Live</text>
+<text x="940" y="196" text-anchor="middle" fill-opacity=".7">nur du</text>
+<path d="M765 260V320" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#ah)"/>
+<text x="765" y="346" text-anchor="middle" font-weight="600">rojo build</text>
+<text x="765" y="364" text-anchor="middle" fill-opacity=".7">build/place.rbxl (CI)</text>
+</g>
+</svg>
+</div>
+<figcaption>Ausgefüllte Punkte erledigst du, offene Punkte die Agenten. Die Asset-IDs trägt der Code danach in <code>data/</code> ein, z. B. in die Sound-Liste.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band feat" id="team">
+<div class="in">
+<h2>Vier Linien, 14 Fachleute, ein Teamlead</h2>
+<p>Der Teamlead (Opus) ist dein einziger Ansprechpartner und verteilt die Arbeit. Jeder Agent läuft auf dem günstigsten Modell, das seine Aufgaben schafft.</p>
+<div class="team" id="lines"></div>
+</div>
+</section>
+
+<section class="band you" id="mensch">
+<div class="in">
+<h2>Das bleibt bei dir</h2>
+<p class="lead">Agenten können Roblox Studio nicht bedienen, nichts hochladen und keine Zugangsdaten eingeben. Diese Schritte sind deine Stationen.</p>
+<ul class="tasks" id="tasks"></ul>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>Regeln, die auf jeder Strecke gelten</h2>
+<ul class="rules" id="rules"></ul>
+</div>
+</section>
+
+<footer class="band">
+<div class="in">Stand des Ablaufs: <code>CLAUDE.md</code>, <code>.claude/agents/teamlead.md</code> und <code>production/DECISIONS.md</code> (D-0001 bis D-0004) im Repo Roblox.</div>
+</footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ms=[
+["K","Konzept","Konzept-Brief, GDD, Art- und Audio-Style-Guide; Rojo-Projekt und CI laufen.","Konzept festlegen, Stil freigeben",1],
+["P","Prototyp","Core Loop in Studio spielbar, Platzhalter statt Grafik.","Anspielen"],
+["V","Vertical Slice","Eine Map in Endqualität mit Grafik, Audio, UI und Story.","Auf Handy und PC testen"],
+["A","Alpha","Alle Features drin, Content teilweise.","Privater Test mit wenigen Spielern"],
+["B","Beta","Content komplett, nur noch Bugs und Balancing.","Test mit mehr Spielern"],
+["L","Launch","Experience-Seite, Icon, Thumbnails, Altersfragebogen.","Veröffentlichen"],
+["∞","Live-Betrieb","Updates, Events, Auswertung der Analytics.","Updates freigeben"]];
+document.getElementById("metro").innerHTML=ms.map(m=>`<li${m[4]?' class="now"':""}><div class="dot">${esc(m[0])}</div><b>${esc(m[1])}</b><span>${esc(m[2])}</span><em>${esc(m[3])}</em>${m[4]?'<span class="here">Hier steht das Projekt</span>':""}</li>`).join("");
+
+const C={b:"var(--blue)",r:"var(--red)",a:"var(--amber)",g:"var(--green)",y:"var(--you)"};
+const steps=[
+["y","Du nennst das Ziel","Zum Beispiel ein neues Feature oder eine neue Map. Der Teamlead zerlegt es in Tickets in BACKLOG.md.",[["y","du"],["y","teamlead"]]],
+["b","Spec und Zahlen","Regeln, Zustände, Eingaben für Touch, Maus und Gamepad, Werte in data/balance.",[["b","game-designer"]]],
+["r","Architektur, nur wenn nötig","Neue Remotes mit Prüfregeln, Speichern per DataStore, Server/Client-Aufteilung.",[["r","systems-programmer"]]],
+["r","Umsetzung in Luau","Server entscheidet, Client zeigt an. Logik als reine Funktion, damit Studio-Tests sie prüfen können.",[["r","gameplay-programmer"]]],
+["a","Gleichzeitig: Aussehen und Klang","Modelle, Effekte, UI und Sounds docken an die Ereignisse des Codes an.",[["a","3d-artist"],["a","technical-artist"],["a","ui-ux-designer"],["a","sound-designer"]],1],
+["g","Automatisch prüfen","Vor jeder Übergabe, danach Abnahme gegen die Akzeptanzkriterien.",[["g","qa-tester"]],0,["stylua","selene","rojo build"]],
+["y","Playtest in Studio","Handy-Emulator, PC, Gamepad, Server mit mehreren Spielern. Höchstens fünf Fragen pro Ticket.",[["y","du"]]],
+["y","Übergabe und Status","Bericht in production/handoffs, STATUS.md aktuell, Commit.",[["y","teamlead"]]]];
+document.getElementById("path").innerHTML=steps.map(s=>`<li style="--c:${C[s[0]]}"${s[4]?' class="par"':""}><div class="st"></div><div><h3>${esc(s[1])}</h3><p>${esc(s[2])}</p>${s[5]?`<div class="check">${s[5].map(c=>`<code>${esc(c)}</code>`).join("")}</div>`:""}</div><div class="who">${s[3].map(w=>`<i class="${w[0]=="y"?"y":w[0]=="a"?"am":""}" style="--c:${C[w[0]]}">${esc(w[1])}</i>`).join("")}</div></li>`).join("");
+
+const lines=[
+["b","Design",[["game-designer","Opus"],["narrative-designer","Sonnet"],["level-designer","Sonnet"],["ui-ux-designer","Sonnet"]]],
+["r","Technik",[["systems-programmer","Opus"],["gameplay-programmer","Sonnet"],["release-engineer","Haiku"]]],
+["a","Grafik und Audio",[["3d-artist","Sonnet"],["technical-artist","Sonnet"],["pixel-artist","Haiku"],["sound-designer","Haiku"],["composer","Sonnet"]]],
+["g","Qualität und Markt",[["qa-tester","Sonnet"],["marketing-manager","Haiku"]]]];
+document.getElementById("lines").innerHTML=lines.map(l=>`<div class="line" style="--c:${C[l[0]]}"><h3>${esc(l[1])}</h3><ul>${l[2].map(a=>`<li>${esc(a[0])}<small>${esc(a[1])}</small></li>`).join("")}</ul></div>`).join("");
+
+const tasks=[
+["Konzept und Stil","Idee festlegen, Musterstücke freigeben"],
+["Studio bedienen","Rojo verbinden, Playtests auf allen Geräten"],
+["Assets hochladen","Modelle, Bilder, Töne; Asset-IDs zurückgeben"],
+["Veröffentlichen","Publish to Roblox, Updates live schalten"],
+["Geld und Robux","Game Passes, Developer Products, Werbung"],
+["Altersfragebogen","Freigabe der Experience ausfüllen"],
+["Zugangsdaten","API-Keys und Secrets nur du"],
+["Toolbox-Assets","Fremde Modelle nur nach deiner Prüfung"]];
+document.getElementById("tasks").innerHTML=tasks.map(t=>`<li><b>${esc(t[0])}</b><span>${esc(t[1])}</span></li>`).join("");
+
+const rules=[
+["Server ist Autorität","Schaden, Belohnungen und Käufe entscheidet nur der Server; jede Remote wird geprüft."],
+["Alles als Datei","Code in src/, Werte in data/, Assets aus Skripten – reproduzierbar und versioniert."],
+["Jedes Gerät","Touch, Maus und Tastatur, Gamepad; UI skaliert vom Handy bis 4K."],
+["Nur Eigenes","Keine fremden Figuren, Marken oder Melodien; Roblox Community Standards einhalten."],
+["Sparsam testen","Ein Test je Akzeptanzkriterium, pro Ticket nur betroffene Tests."],
+["Pro-Abo reicht","Nur Opus, Sonnet und Haiku; kein Fable, kein Fast Mode."]];
+document.getElementById("rules").innerHTML=rules.map(r=>`<li><b>${esc(r[0])}</b>${esc(r[1])}</li>`).join("");
+}
+</script>
+</body>
+</html>

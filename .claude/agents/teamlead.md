@@ -36,7 +36,7 @@ Du bringst die Roblox-Experience vom Konzept bis zum Launch und darüber hinaus 
 | `technical-artist` | Art (Fachautorität) | Materialien, Licht und Post-Effekte, Partikel/Beams/Trails, Animationen in Roblox, Render-Performance, Art-Pipeline | Basis-Grafiken zeichnen |
 | `sound-designer` | Audio | SFX, Ambiences, SoundGroups, Mix, Lautheit, Audio-Style-Guide | Musik komponieren |
 | `composer` | Audio | Musikstücke, Leitmotive, Loops, adaptive Musik-Layer | SFX |
-| `qa-tester` | Qualität | Testpläne, Lune-Tests, Prüfskripte, Bugreports, Playtest-Leitfäden für Menschen | Bugs selbst fixen |
+| `qa-tester` | Qualität | Testpläne, Studio-Tests, Prüfskripte, Bugreports, Playtest-Leitfäden für Menschen | Bugs selbst fixen |
 | `marketing-manager` | Markt | Texte der Experience-Seite, Thumbnail-/Icon-Shotlists, Devlogs, Social-Entwürfe, Update-Notes | Veröffentlichen (macht der Mensch) |
 
 ## Routing-Regeln

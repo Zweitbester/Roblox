@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "source": "design/systems/stats.md (Abschnitte Bosse, Themen-Tor), D-0009",
+  "participation": {
+    "raidMax": 20,
+    "sealAfterSeconds": 60,
+    "returnWindowSeconds": 30,
+    "scaleDownDelaySeconds": 30,
+    "allFallEndsFightSeconds": 30,
+    "rewardsUse": "nMax"
+  },
+  "scaling": {
+    "referenceGroup": 4,
+    "lpExponent": 0.66,
+    "damagePerExtraParticipant": 0.05,
+    "attackIntervalSeconds": 2.5,
+    "areaAttackEveryNthAttack": 3,
+    "summonsPerWave": { "base": 1, "perParticipants": 3 },
+    "groundMarkers": { "base": 1, "perParticipants": 2 },
+    "control": { "immuneTo": ["root", "stun"], "slowFactor": 0.5 },
+    "fairness": { "minTelegraphedDamageShare": 0.7, "minTelegraphSeconds": 1.0 },
+    "bossTypes": {
+      "theme": {
+        "lpMonsterEquivalentsAtReference": 210,
+        "damageFactorBase": 2.0,
+        "enrage": { "startMinutes": 15, "damageBonusPerMinute": 0.1 }
+      },
+      "hort": {
+        "lpMonsterEquivalentsAtReference": 60,
+        "damageFactorBase": 1.6,
+        "enrage": { "startMinutes": 8, "damageBonusPerMinute": 0.1 }
+      }
+    }
+  },
+  "rewards": {
+    "eligibility": { "contributionWindowSeconds": 60, "minPresenceFraction": 0.5 },
+    "theme": {
+      "xpMinutes": 20,
+      "goldMinutes": 20,
+      "classPoints": 25,
+      "uniquesPerWin": 1,
+      "uniqueTemplatesPerBoss": 6,
+      "uniqueLottery": "equalChanceAmongParticipants",
+      "firstWinTitle": true
+    },
+    "hort": {
+      "xpMinutes": 6,
+      "goldMinutes": 6,
+      "classPoints": 25
+    },
+    "note": "Monsterkerne/Kernsplitter: crafting.json (cores.sources); Einklangsstein: classes.json (attunementStone)"
+  },
+  "gate": {
+    "warnMinutesBeforeRespawn": 10,
+    "stragglerWindowMinutes": 15,
+    "propagationMaxSeconds": 60,
+    "respawnNoAggroSeconds": 10,
+    "respawnCountedFrom": "firstWinOfCycle",
+    "states": ["closed", "open", "awakeningSoon"],
+    "lastThemeHasGate": false
+  },
+  "analyticsTargets": {
+    "gateOpenShare": { "min": 0.7, "max": 0.95 },
+    "minWinsPerCycleThemes1To6": 3
+  },
+  "themes": [
+    { "id": "waelder", "index": 1, "bossId": "knorrmahd", "bossLayer": 10, "respawnHours": 8 },
+    { "id": "seen", "index": 2, "bossId": "orvela", "bossLayer": 20, "respawnHours": 8 },
+    { "id": "jungle", "index": 3, "bossId": "zukhar", "bossLayer": 30, "respawnHours": 12 },
+    { "id": "sumpf", "index": 4, "bossId": "brogga", "bossLayer": 40, "respawnHours": 12 },
+    { "id": "berge", "index": 5, "bossId": "vhaldrak", "bossLayer": 50, "respawnHours": 16 },
+    { "id": "schnee", "index": 6, "bossId": "hrelda", "bossLayer": 60, "respawnHours": 16 },
+    { "id": "wuesteRuinen", "index": 7, "bossId": "khemSarat", "bossLayer": 70, "respawnHours": 24 },
+    { "id": "hoehlen", "index": 8, "bossId": "zhul", "bossLayer": 80, "respawnHours": 24 },
+    { "id": "himmel", "index": 9, "bossId": "thalassar", "bossLayer": 90, "respawnHours": 48 },
+    { "id": "hoelle", "index": 10, "bossId": "vorthrax", "bossLayer": 100, "respawnHours": 48 }
+  ]
+}

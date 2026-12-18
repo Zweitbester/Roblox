@@ -1,0 +1,572 @@
+{
+  "version": 1,
+  "source": "design/systems/classes.md",
+  "ranks": { "max": 10, "masteryRank": 10, "kpPerRankFormula": "kpBase * rank" },
+  "classSkills": {
+    "perClass": 4,
+    "unlockRanks": [1, 3, 6, 10],
+    "combinationInheritsAll": true,
+    "combinationInheritedUnlockRank": 1,
+    "combinationOwnSkillRanks": [1, 10],
+    "pathOwnSkillRanks": [6, 10],
+    "note": "Zahlen stehen in classSkills.json; keine Skillraenge, Wirkung skaliert ueber Attribut des Zweigs"
+  },
+  "subClass": { "passiveFactor": 0.5, "maxSkillsInSlots": 2, "kpFactor": 0.5 },
+  "attributeBonusSplit": { "main": 2, "secondary": 1 },
+  "lpFactorCombination": { "rule": "meanOfInputs", "round": "up", "add": 1 },
+  "kp": { "perKill": 1, "killLevelWindow": 5, "perTask": 10, "perBoss": 25 },
+  "rarities": {
+    "common": { "order": 1, "kpBase": 50, "attributeBonus": 0, "learnRarityFactor": 1.0, "acquisitionNeedKp": 600, "minLevelToLearn": 5, "acquisitionCapBookAndTraining": 0.6 },
+    "uncommon": { "order": 2, "kpBase": 100, "attributeBonus": 3, "learnRarityFactor": 0.85, "acquisitionNeedKp": 1500, "minLevelToLearn": 15, "acquisitionCapBookAndTraining": 0.6 },
+    "rare": { "order": 3, "kpBase": 200, "attributeBonus": 6, "learnRarityFactor": 0.7, "acquisitionNeedKp": 4000, "minLevelToLearn": 30, "acquisitionCapBookAndTraining": 0.6 },
+    "epic": { "order": 4, "kpBase": 400, "attributeBonus": 10, "acquisitionNeedKp": 9000, "minLevelToLearn": 60, "trainingOnly": true, "trainingSharePerSession": 0.05, "acquisitionCapBookAndTraining": 0.5 },
+    "legendary": { "order": 5, "kpBase": 400, "attributeBonus": 15, "transferable": false, "combinable": false, "auraEffects": 1 }
+  },
+  "acquisition": { "usableAtShare": 1.0, "usableRank": 1, "kpFlowsWhileActive": true, "teacherFee": { "gold": 200, "minLevel": 5, "note": "weitere gewoehnliche Klassen beim Klassenlehrer" } },
+  "books": {
+    "qualityShare": { "common": 0.2, "uncommon": 0.35, "rare": 0.5, "epic": 0.65, "legendary": 0.8 },
+    "startShareRounding": "halfUp",
+    "startShareTable": {
+      "common": { "common": 0.2, "uncommon": 0.35, "rare": 0.5, "epic": 0.65, "legendary": 0.8 },
+      "uncommon": { "common": 0.17, "uncommon": 0.3, "rare": 0.43, "epic": 0.55, "legendary": 0.68 },
+      "rare": { "common": 0.14, "uncommon": 0.25, "rare": 0.35, "epic": 0.46, "legendary": 0.56 }
+    },
+    "allowedClassRarities": ["common", "uncommon", "rare"],
+    "consumedOnRead": true
+  },
+  "training": {
+    "sessionMinutes": 10,
+    "sharePerSession": 0.1,
+    "halfEffectFromMinutes": 5,
+    "maxSessionsPerStudentAndClassPerDay": 1,
+    "teacherMaxStudentsPerDay": 3,
+    "epicTeacherMaxStudentsPerDays": { "students": 1, "days": 7 },
+    "studentNeedsInputClassRank": 10
+  },
+  "combination": {
+    "requiredInputRank": 10,
+    "consumesInputs": true,
+    "maxResultRarity": "epic",
+    "sameRarityRaisesBy": 1,
+    "confirmHoldSeconds": 1,
+    "costs": {
+      "uncommon": { "gold": 500 },
+      "rare": { "gold": 3000, "themeMaterial": true, "soloExam": true },
+      "epic": { "gold": 20000, "attunementStone": 1, "groupExam": { "minPlayers": 3, "maxPlayers": 5 }, "minLevel": 60, "cooldownDays": 14 }
+    }
+  },
+  "attunementStone": { "minLayer": 71, "themeBossChancePerParticipant": 0.15, "eliteChance": 0.002, "cityDefenseChance": 0.05, "cityDefenseTopRanks": 3, "tradable": true },
+  "legendary": {
+    "maxPerPlayer": 1,
+    "worldUnique": true,
+    "inactivityDays": 30,
+    "minSessionMinutes": 1,
+    "candidateActiveWithinDays": 14,
+    "titleOnSecondMilestone": true,
+    "claimTieBreak": "higherContributionThenEarlierJoin",
+    "candidates": { "max": 100, "removeAfterInactiveDays": 60, "reenterKeepsOriginalTimestamp": true, "overflowKeepsTitleAndHallEntry": true }
+  },
+  "analyticsTargets": { "maxShareWithEpicAfterMonths": { "months": 3, "fromLevel": 60, "share": 0.05 } },
+  "classes": {
+    "krieger": {
+      "rarity": "common",
+      "role": "frontline",
+      "primaryAttribute": "strength",
+      "secondaryAttribute": "constitution",
+      "affinity": "melee",
+      "lpFactor": 12,
+      "armorClass": "heavy",
+      "signatureSkill": { "id": "herausfordern", "unlockRank": 1 },
+      "skills": ["herausfordern", "schildwall", "schildschlag", "bollwerkRuf"]
+    },
+    "berserker": {
+      "rarity": "common",
+      "role": "meleeDamage",
+      "primaryAttribute": "strength",
+      "secondaryAttribute": "constitution",
+      "affinity": "melee",
+      "lpFactor": 11,
+      "armorClass": "medium",
+      "signatureSkill": { "id": "wutstau", "unlockRank": 1 },
+      "skills": ["wutstau", "raserei", "henkersschlag", "amoklauf"]
+    },
+    "faustkaempfer": {
+      "rarity": "common",
+      "role": "agileMelee",
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "wisdom",
+      "affinity": "melee",
+      "lpFactor": 9,
+      "armorClass": "light",
+      "signatureSkill": { "id": "schlagserie", "unlockRank": 1 },
+      "skills": ["schlagserie", "sprungtritt", "innereRuhe", "tausendFaeuste"]
+    },
+    "schurke": {
+      "rarity": "common",
+      "role": "burstTraps",
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "charisma",
+      "affinity": "melee",
+      "lpFactor": 8,
+      "armorClass": "light",
+      "signatureSkill": { "id": "hinterhalt", "unlockRank": 1 },
+      "skills": ["hinterhalt", "verschwinden", "giftklinge", "todeszeichen"]
+    },
+    "jaeger": {
+      "rarity": "common",
+      "role": "rangedBow",
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "wisdom",
+      "affinity": "ranged",
+      "lpFactor": 8,
+      "armorClass": "medium",
+      "signatureSkill": { "id": "spurenblick", "unlockRank": 1 },
+      "skills": ["spurenblick", "tierruf", "dornenfalle", "adlerauge"]
+    },
+    "bolzenschuetze": {
+      "rarity": "common",
+      "role": "rangedCrossbowControl",
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "intelligence",
+      "affinity": "ranged",
+      "lpFactor": 9,
+      "armorClass": "medium",
+      "signatureSkill": { "id": "schwererBolzen", "unlockRank": 1 },
+      "skills": ["schwererBolzen", "hakenBolzen", "sprengbolzen", "belagerungssalve"]
+    },
+    "magier": {
+      "rarity": "common",
+      "role": "elementalDamage",
+      "primaryAttribute": "intelligence",
+      "secondaryAttribute": "wisdom",
+      "affinity": "magic",
+      "lpFactor": 6,
+      "armorClass": "cloth",
+      "signatureSkill": { "id": "elementwahl", "unlockRank": 1 },
+      "skills": ["elementwahl", "elementarschlag", "manaquell", "sturmDerElemente"]
+    },
+    "kleriker": {
+      "rarity": "common",
+      "role": "healShield",
+      "primaryAttribute": "wisdom",
+      "secondaryAttribute": "constitution",
+      "affinity": "magic",
+      "lpFactor": 9,
+      "armorClass": "medium",
+      "signatureSkill": { "id": "lichtsegen", "unlockRank": 1 },
+      "skills": ["lichtsegen", "schutzsiegel", "reinigung", "himmlischerBeistand"]
+    },
+    "druide": {
+      "rarity": "common",
+      "role": "natureControlHeal",
+      "primaryAttribute": "wisdom",
+      "secondaryAttribute": "intelligence",
+      "affinity": "magic",
+      "lpFactor": 7,
+      "armorClass": "light",
+      "signatureSkill": { "id": "rankenbett", "unlockRank": 1 },
+      "skills": ["rankenbett", "dornenpeitsche", "waldregen", "naturgewalt"]
+    },
+    "barde": {
+      "rarity": "common",
+      "role": "groupBuffDebuff",
+      "primaryAttribute": "charisma",
+      "secondaryAttribute": "dexterity",
+      "affinity": "magic",
+      "lpFactor": 7,
+      "armorClass": "light",
+      "signatureSkill": { "id": "kampflied", "unlockRank": 1 },
+      "skills": ["kampflied", "misston", "heilgesang", "heldenhymne"]
+    },
+    "waechter": {
+      "rarity": "uncommon",
+      "pathBase": "krieger",
+      "statsFrom": "krieger",
+      "skills": ["herausfordern", "schildwall", "bollwerkstoss", "eisenwall"],
+      "ownSkills": { "6": "bollwerkstoss", "10": "eisenwall" }
+    },
+    "sturmbrecher": { "rarity": "uncommon", "pathBase": "berserker", "statsFrom": "berserker", "skills": ["wutstau", "raserei", "brecherhieb", "sturmflut"], "ownSkills": { "6": "brecherhieb", "10": "sturmflut" } },
+    "windfaust": {
+      "rarity": "uncommon",
+      "pathBase": "faustkaempfer",
+      "statsFrom": "faustkaempfer",
+      "skills": ["schlagserie", "sprungtritt", "windstoss", "sturmschritt"],
+      "ownSkills": { "6": "windstoss", "10": "sturmschritt" }
+    },
+    "schattenklinge": {
+      "rarity": "uncommon",
+      "pathBase": "schurke",
+      "statsFrom": "schurke",
+      "skills": ["hinterhalt", "verschwinden", "schattenschritt", "klingentanz"],
+      "ownSkills": { "6": "schattenschritt", "10": "klingentanz" }
+    },
+    "faehrtenleser": {
+      "rarity": "uncommon",
+      "pathBase": "jaeger",
+      "statsFrom": "jaeger",
+      "skills": ["spurenblick", "tierruf", "fesselschuss", "jagdinstinkt"],
+      "ownSkills": { "6": "fesselschuss", "10": "jagdinstinkt" }
+    },
+    "fallensteller": {
+      "rarity": "uncommon",
+      "pathBase": "bolzenschuetze",
+      "statsFrom": "bolzenschuetze",
+      "skills": ["schwererBolzen", "hakenBolzen", "klemmfalle", "minenfeld"],
+      "ownSkills": { "6": "klemmfalle", "10": "minenfeld" }
+    },
+    "elementarist": {
+      "rarity": "uncommon",
+      "pathBase": "magier",
+      "statsFrom": "magier",
+      "skills": ["elementwahl", "elementarschlag", "elementarbruch", "elementarfokus"],
+      "ownSkills": { "6": "elementarbruch", "10": "elementarfokus" }
+    },
+    "heiler": {
+      "rarity": "uncommon",
+      "pathBase": "kleriker",
+      "statsFrom": "kleriker",
+      "skills": ["lichtsegen", "schutzsiegel", "gnadenstrahl", "lebensquell"],
+      "ownSkills": { "6": "gnadenstrahl", "10": "lebensquell" }
+    },
+    "rankenhueter": {
+      "rarity": "uncommon",
+      "pathBase": "druide",
+      "statsFrom": "druide",
+      "skills": ["rankenbett", "dornenpeitsche", "wurzelgriff", "dornenhain"],
+      "ownSkills": { "6": "wurzelgriff", "10": "dornenhain" }
+    },
+    "spielmann": { "rarity": "uncommon", "pathBase": "barde", "statsFrom": "barde", "skills": ["kampflied", "misston", "ohrwurm", "kriegstrommel"], "ownSkills": { "6": "ohrwurm", "10": "kriegstrommel" } },
+    "ritter": {
+      "rarity": "rare",
+      "pathBase": "krieger",
+      "pathPrevious": "waechter",
+      "statsFrom": "krieger",
+      "skills": ["herausfordern", "schildwall", "lanzenangriff", "ehrenduell"],
+      "ownSkills": { "6": "lanzenangriff", "10": "ehrenduell" }
+    },
+    "schlachtenwueter": {
+      "rarity": "rare",
+      "pathBase": "berserker",
+      "pathPrevious": "sturmbrecher",
+      "statsFrom": "berserker",
+      "skills": ["wutstau", "raserei", "blutwirbel", "schlachtrausch"],
+      "ownSkills": { "6": "blutwirbel", "10": "schlachtrausch" }
+    },
+    "klingenasket": {
+      "rarity": "rare",
+      "pathBase": "faustkaempfer",
+      "pathPrevious": "windfaust",
+      "statsFrom": "faustkaempfer",
+      "skills": ["schlagserie", "sprungtritt", "klingenhagel", "gleichgewicht"],
+      "ownSkills": { "6": "klingenhagel", "10": "gleichgewicht" }
+    },
+    "assassine": {
+      "rarity": "rare",
+      "pathBase": "schurke",
+      "pathPrevious": "schattenklinge",
+      "statsFrom": "schurke",
+      "skills": ["hinterhalt", "verschwinden", "meuchelstoss", "schleiertanz"],
+      "ownSkills": { "6": "meuchelstoss", "10": "schleiertanz" }
+    },
+    "grenzjaeger": {
+      "rarity": "rare",
+      "pathBase": "jaeger",
+      "pathPrevious": "faehrtenleser",
+      "statsFrom": "jaeger",
+      "skills": ["spurenblick", "tierruf", "sperrfeuer", "meisterschuetze"],
+      "ownSkills": { "6": "sperrfeuer", "10": "meisterschuetze" }
+    },
+    "belagerungsschuetze": {
+      "rarity": "rare",
+      "pathBase": "bolzenschuetze",
+      "pathPrevious": "fallensteller",
+      "statsFrom": "bolzenschuetze",
+      "skills": ["schwererBolzen", "hakenBolzen", "breschenbolzen", "geschuetz"],
+      "ownSkills": { "6": "breschenbolzen", "10": "geschuetz" }
+    },
+    "erzmagier": {
+      "rarity": "rare",
+      "pathBase": "magier",
+      "pathPrevious": "elementarist",
+      "statsFrom": "magier",
+      "skills": ["elementwahl", "elementarschlag", "arkaneExplosion", "zeitblase"],
+      "ownSkills": { "6": "arkaneExplosion", "10": "zeitblase" }
+    },
+    "priester": {
+      "rarity": "rare",
+      "pathBase": "kleriker",
+      "pathPrevious": "heiler",
+      "statsFrom": "kleriker",
+      "skills": ["lichtsegen", "schutzsiegel", "heiligesFeuer", "letzterSegen"],
+      "ownSkills": { "6": "heiligesFeuer", "10": "letzterSegen" }
+    },
+    "gestaltwandler": {
+      "rarity": "rare",
+      "pathBase": "druide",
+      "pathPrevious": "rankenhueter",
+      "statsFrom": "druide",
+      "skills": ["rankenbett", "dornenpeitsche", "baerengestalt", "sturmgestalt"],
+      "ownSkills": { "6": "baerengestalt", "10": "sturmgestalt" }
+    },
+    "skalde": {
+      "rarity": "rare",
+      "pathBase": "barde",
+      "pathPrevious": "spielmann",
+      "statsFrom": "barde",
+      "skills": ["kampflied", "misston", "schlachtgesang", "epos"],
+      "ownSkills": { "6": "schlachtgesang", "10": "epos" }
+    },
+    "feldkaplan": {
+      "rarity": "uncommon",
+      "combination": true,
+      "inputs": ["krieger", "kleriker"],
+      "primaryAttribute": "strength",
+      "secondaryAttribute": "wisdom",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 12,
+      "armorClass": "heavy",
+      "skills": ["herausfordern", "schildwall", "schildschlag", "bollwerkRuf", "lichtsegen", "schutzsiegel", "reinigung", "himmlischerBeistand", "schlachtsegen", "eisernerGlaube"],
+      "ownSkills": { "1": "schlachtsegen", "10": "eisernerGlaube" }
+    },
+    "zauberschuetze": {
+      "rarity": "uncommon",
+      "combination": true,
+      "inputs": ["jaeger", "magier"],
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "intelligence",
+      "affinity": ["ranged", "magic"],
+      "lpFactor": 8,
+      "armorClass": "medium",
+      "skills": ["spurenblick", "tierruf", "dornenfalle", "adlerauge", "elementwahl", "elementarschlag", "manaquell", "sturmDerElemente", "zauberpfeil", "pfeilDerElemente"],
+      "ownSkills": { "1": "zauberpfeil", "10": "pfeilDerElemente" }
+    },
+    "schwindler": {
+      "rarity": "uncommon",
+      "combination": true,
+      "inputs": ["schurke", "barde"],
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "charisma",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 9,
+      "armorClass": "light",
+      "skills": ["hinterhalt", "verschwinden", "giftklinge", "todeszeichen", "kampflied", "misston", "heilgesang", "heldenhymne", "verwirrspiel", "grosserCoup"],
+      "ownSkills": { "1": "verwirrspiel", "10": "grosserCoup" }
+    },
+    "zauberklinge": {
+      "rarity": "rare",
+      "combination": true,
+      "inputs": ["waechter", "elementarist"],
+      "primaryAttribute": "strength",
+      "secondaryAttribute": "intelligence",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 10,
+      "armorClass": "heavy",
+      "skills": ["herausfordern", "schildwall", "bollwerkstoss", "eisenwall", "elementwahl", "elementarschlag", "elementarbruch", "elementarfokus", "klingenzauber", "arkaneRuestung"],
+      "ownSkills": { "1": "klingenzauber", "10": "arkaneRuestung" }
+    },
+    "wildhueter": {
+      "rarity": "rare",
+      "combination": true,
+      "inputs": ["faehrtenleser", "rankenhueter"],
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "wisdom",
+      "affinity": ["ranged", "magic"],
+      "lpFactor": 9,
+      "armorClass": "medium",
+      "skills": ["spurenblick", "tierruf", "fesselschuss", "jagdinstinkt", "rankenbett", "dornenpeitsche", "wurzelgriff", "dornenhain", "dornenpfeil", "wildnisbund"],
+      "ownSkills": { "1": "dornenpfeil", "10": "wildnisbund" }
+    },
+    "gaukler": {
+      "rarity": "rare",
+      "combination": true,
+      "inputs": ["schattenklinge", "spielmann"],
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "charisma",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 9,
+      "armorClass": "light",
+      "skills": ["hinterhalt", "verschwinden", "schattenschritt", "klingentanz", "kampflied", "misston", "ohrwurm", "kriegstrommel", "trugbild", "maskenball"],
+      "ownSkills": { "1": "trugbild", "10": "maskenball" }
+    },
+    "atemmeister": {
+      "rarity": "rare",
+      "combination": true,
+      "inputs": ["windfaust", "heiler"],
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "wisdom",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 10,
+      "armorClass": "light",
+      "skills": ["schlagserie", "sprungtritt", "windstoss", "sturmschritt", "lichtsegen", "schutzsiegel", "gnadenstrahl", "lebensquell", "heilenderAtem", "windkreis"],
+      "ownSkills": { "1": "heilenderAtem", "10": "windkreis" }
+    },
+    "runenritter": {
+      "rarity": "rare",
+      "combination": true,
+      "inputs": ["ritter", "elementarist"],
+      "primaryAttribute": "strength",
+      "secondaryAttribute": "intelligence",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 10,
+      "armorClass": "heavy",
+      "skills": ["herausfordern", "schildwall", "lanzenangriff", "ehrenduell", "elementwahl", "elementarschlag", "elementarbruch", "elementarfokus", "runenhieb", "runenpanzer"],
+      "ownSkills": { "1": "runenhieb", "10": "runenpanzer" }
+    },
+    "templer": {
+      "rarity": "epic",
+      "combination": true,
+      "inputs": ["ritter", "priester"],
+      "primaryAttribute": "strength",
+      "secondaryAttribute": "wisdom",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 12,
+      "armorClass": "heavy",
+      "skills": ["herausfordern", "schildwall", "lanzenangriff", "ehrenduell", "lichtsegen", "schutzsiegel", "heiligesFeuer", "letzterSegen", "lichtklinge", "heiligerZorn"],
+      "ownSkills": { "1": "lichtklinge", "10": "heiligerZorn" }
+    },
+    "schattenweber": {
+      "rarity": "epic",
+      "combination": true,
+      "inputs": ["assassine", "erzmagier"],
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "intelligence",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 8,
+      "armorClass": "light",
+      "skills": ["hinterhalt", "verschwinden", "meuchelstoss", "schleiertanz", "elementwahl", "elementarschlag", "arkaneExplosion", "zeitblase", "schattenbolzen", "schattenhuelle"],
+      "ownSkills": { "1": "schattenbolzen", "10": "schattenhuelle" }
+    },
+    "bestienherr": {
+      "rarity": "epic",
+      "combination": true,
+      "inputs": ["grenzjaeger", "gestaltwandler"],
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "wisdom",
+      "affinity": ["ranged", "magic"],
+      "lpFactor": 9,
+      "armorClass": "medium",
+      "skills": ["spurenblick", "tierruf", "sperrfeuer", "meisterschuetze", "rankenbett", "dornenpeitsche", "baerengestalt", "sturmgestalt", "rudelruf", "herrDerBestien"],
+      "ownSkills": { "1": "rudelruf", "10": "herrDerBestien" }
+    },
+    "kriegssaenger": {
+      "rarity": "epic",
+      "combination": true,
+      "inputs": ["schlachtenwueter", "skalde"],
+      "primaryAttribute": "strength",
+      "secondaryAttribute": "charisma",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 10,
+      "armorClass": "medium",
+      "skills": ["wutstau", "raserei", "blutwirbel", "schlachtrausch", "kampflied", "misston", "schlachtgesang", "epos", "schlachtruf", "kriegslied"],
+      "ownSkills": { "1": "schlachtruf", "10": "kriegslied" }
+    },
+    "lichtmagus": {
+      "rarity": "epic",
+      "combination": true,
+      "inputs": ["erzmagier", "priester"],
+      "primaryAttribute": "intelligence",
+      "secondaryAttribute": "wisdom",
+      "affinity": ["magic"],
+      "lpFactor": 9,
+      "armorClass": "cloth",
+      "skills": ["elementwahl", "elementarschlag", "arkaneExplosion", "zeitblase", "lichtsegen", "schutzsiegel", "heiligesFeuer", "letzterSegen", "lichtlanze", "sonnensturz"],
+      "ownSkills": { "1": "lichtlanze", "10": "sonnensturz" }
+    },
+    "klingenfuerst": {
+      "rarity": "epic",
+      "combination": true,
+      "inputs": ["ritter", "schlachtenwueter"],
+      "primaryAttribute": "strength",
+      "secondaryAttribute": "constitution",
+      "affinity": ["melee"],
+      "lpFactor": 13,
+      "armorClass": "heavy",
+      "skills": ["herausfordern", "schildwall", "lanzenangriff", "ehrenduell", "wutstau", "raserei", "blutwirbel", "schlachtrausch", "doppelhieb", "klingensturm"],
+      "ownSkills": { "1": "doppelhieb", "10": "klingensturm" }
+    },
+    "wildfaust": {
+      "rarity": "epic",
+      "combination": true,
+      "inputs": ["klingenasket", "gestaltwandler"],
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "wisdom",
+      "affinity": ["melee", "magic"],
+      "lpFactor": 9,
+      "armorClass": "light",
+      "skills": ["schlagserie", "sprungtritt", "klingenhagel", "gleichgewicht", "rankenbett", "dornenpeitsche", "baerengestalt", "sturmgestalt", "krallenhieb", "bestienrausch"],
+      "ownSkills": { "1": "krallenhieb", "10": "bestienrausch" }
+    },
+    "runenkanonier": {
+      "rarity": "epic",
+      "combination": true,
+      "inputs": ["belagerungsschuetze", "erzmagier"],
+      "primaryAttribute": "dexterity",
+      "secondaryAttribute": "intelligence",
+      "affinity": ["ranged", "magic"],
+      "lpFactor": 9,
+      "armorClass": "medium",
+      "skills": ["schwererBolzen", "hakenBolzen", "breschenbolzen", "geschuetz", "elementwahl", "elementarschlag", "arkaneExplosion", "zeitblase", "runengeschoss", "runenbombardement"],
+      "ownSkills": { "1": "runengeschoss", "10": "runenbombardement" }
+    },
+    "weltenwanderer": {
+      "rarity": "legendary",
+      "milestoneOrder": 1,
+      "milestone": { "layersFullyExplored": 100, "themeBossesDefeatedAsParticipant": 10 },
+      "skills": ["wegeskunde", "sprungDerWanderer", "kartenblick", "horizont"],
+      "aura": { "id": "auraWeitblick", "visualOnly": true }
+    },
+    "flammenbrecher": {
+      "rarity": "legendary",
+      "milestoneOrder": 2,
+      "milestone": { "bossLayer": 100, "maxParticipants": 1 },
+      "skills": ["funkenschlag", "glutpanzer", "aschestoss", "flammensturm"],
+      "aura": { "id": "auraGlut", "visualOnly": true }
+    },
+    "bollwerk": {
+      "rarity": "legendary",
+      "milestoneOrder": 3,
+      "milestone": { "successfulDefenses": 25, "minDefensesPerTheme": 1, "themes": 10, "contributionTopRanks": 3 },
+      "skills": ["standhaft", "schildwand", "mauerAusLicht", "letzteBastion"],
+      "aura": { "id": "auraBollwerk", "visualOnly": true }
+    },
+    "weltenschmied": {
+      "rarity": "legendary",
+      "milestoneOrder": 4,
+      "milestone": { "mainProfessionsAtLevel50": 2, "legendaryItemsCrafted": 10 },
+      "skills": ["meisterhand", "waffeSchaerfen", "ruestungHaerten", "schmiedefeuer"],
+      "aura": { "id": "auraAmbossfunken", "visualOnly": true }
+    },
+    "hortbrecher": {
+      "rarity": "legendary",
+      "milestoneOrder": 5,
+      "milestone": { "hordesDestroyed": 50, "hordesAtMaxStage": 5, "villagesLiberated": 3, "villagesDistinct": true },
+      "skills": ["brutbrecher", "hornstoss", "brandfackel", "zerschmetterer"],
+      "aura": { "id": "auraHort", "visualOnly": true }
+    }
+  },
+  "recipes": [
+    { "id": "templer", "inputs": ["ritter", "priester"], "result": "templer" },
+    { "id": "schattenweber", "inputs": ["assassine", "erzmagier"], "result": "schattenweber" },
+    { "id": "bestienherr", "inputs": ["grenzjaeger", "gestaltwandler"], "result": "bestienherr" },
+    { "id": "kriegssaenger", "inputs": ["schlachtenwueter", "skalde"], "result": "kriegssaenger" },
+    { "id": "lichtmagus", "inputs": ["erzmagier", "priester"], "result": "lichtmagus" },
+    { "id": "klingenfuerst", "inputs": ["ritter", "schlachtenwueter"], "result": "klingenfuerst" },
+    { "id": "wildfaust", "inputs": ["klingenasket", "gestaltwandler"], "result": "wildfaust" },
+    { "id": "runenkanonier", "inputs": ["belagerungsschuetze", "erzmagier"], "result": "runenkanonier" },
+    { "id": "zauberklinge", "inputs": ["waechter", "elementarist"], "result": "zauberklinge" },
+    { "id": "wildhueter", "inputs": ["faehrtenleser", "rankenhueter"], "result": "wildhueter" },
+    { "id": "gaukler", "inputs": ["schattenklinge", "spielmann"], "result": "gaukler" },
+    { "id": "atemmeister", "inputs": ["windfaust", "heiler"], "result": "atemmeister" },
+    { "id": "feldkaplan", "inputs": ["krieger", "kleriker"], "result": "feldkaplan" },
+    { "id": "zauberschuetze", "inputs": ["jaeger", "magier"], "result": "zauberschuetze" },
+    { "id": "schwindler", "inputs": ["schurke", "barde"], "result": "schwindler" },
+    { "id": "runenritter", "inputs": ["ritter", "elementarist"], "result": "runenritter" }
+  ],
+  "combinationStatsRule": {
+    "primaryAttribute": "primaryAttribute der Eingangsklasse A (erster Eintrag im Rezept)",
+    "secondaryAttribute": "primaryAttribute der Eingangsklasse B; ist es gleich dem Hauptattribut: secondaryAttribute von B, dann von A",
+    "affinity": "Affinitaeten beider Eingaenge (ohne Doppel)",
+    "armorClass": "Ruestungsart der Eingangsklasse A",
+    "lpFactor": "aufgerundeter Mittelwert der Eingaenge + 1"
+  }
+}

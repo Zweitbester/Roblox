@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "source": "design/systems/stats.md",
+  "attributes": ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"],
+  "baseAttribute": 10,
+  "startClassMainBonus": 2,
+  "pointsPerLevel": 2,
+  "bonusPoints": { "everyLevels": 10, "amount": 3 },
+  "attributeCapWithoutEquipment": 150,
+  "levelCap": 100,
+  "respec": { "freeUntilLevel": 10, "goldPerLevel": 50, "cooldownHours": 24 },
+  "xpLevelDifference": {
+    "fullWithinLevels": 5,
+    "penaltyPerLevelBelow": 0.1,
+    "minimumFactor": 0.1,
+    "bonusForStrongerEnemies": 0
+  },
+  "derived": {
+    "hp": { "base": 50, "perConstitution": 10, "note": "plus classLpFactor * level (classes.json)" },
+    "mana": { "base": 30, "perIntelligence": 5, "perWisdom": 3, "perLevel": 2 },
+    "manaRegen": { "fractionOfMana": 0.01, "perWisdom": 0.1, "combatMultiplier": 0.5 },
+    "stamina": { "base": 100, "perConstitution": 1, "perDexterity": 0.5 },
+    "staminaRegen": { "perSecond": 15, "delaySeconds": 1 },
+    "weaponDamage": { "base": 6, "perItemLevel": 1.6 },
+    "damage": { "attributeDivisor": 40 },
+    "healing": { "attributeDivisor": 40 },
+    "protection": { "armorBase": 40, "perAttackerLevel": 12, "max": 0.75 },
+    "magicArmor": { "perWisdom": 0.5 },
+    "accuracy": { "perLevel": 2, "perDexterity": 1, "perActionAttribute": 0.5 },
+    "evasion": { "perLevel": 2, "perDexterity": 1 },
+    "hitChance": {
+      "base": 0.85,
+      "spread": 0.3,
+      "min": 0.6,
+      "max": 0.98,
+      "grazeDamageFactor": 0.3
+    },
+    "crit": {
+      "base": 0.05,
+      "perDexterityAbove": 0.0015,
+      "dexterityBaseline": 10,
+      "max": 0.35,
+      "damageFactor": 1.5
+    },
+    "merchantDiscount": { "perCharismaAbove": 0.001, "charismaBaseline": 10, "max": 0.1 },
+    "carryCapacity": { "base": 100, "perStrength": 2 }
+  },
+  "monster": {
+    "hp": { "base": 30, "perLevel": 9, "perLevelSquared": 0.2 },
+    "damage": { "base": 8, "perLevel": 2.4 },
+    "elite": { "hpFactor": 3, "damageFactor": 1.5 },
+    "evolution": { "statPointsPerLevel": 2 }
+  },
+  "overflow": { "xpPerClassPointAtLevelCap": 5000 }
+}

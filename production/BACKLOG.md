@@ -2,4 +2,211 @@
 
 > Tickets nach `TEMPLATES.md`. Neueste Tickets unten. Status: offen | in Arbeit | erledigt | verworfen.
 
-_Noch keine Tickets. Der Teamlead legt sie an, sobald das Konzept steht._
+## Gemeinsamer Vertrag für T-0001 und T-0002 (Testwelt)
+
+Beide Tickets laufen parallel und halten sich an diese Festlegungen:
+
+- Level-Datei: `data/levels/testwelt.txt` (Rojo macht daraus `ReplicatedStorage.Data.levels.testwelt`, ein StringValue). Eine Zeile = eine Rasterreihe, ein Zeichen = ein Feld. Zeilen dürfen unterschiedlich lang sein; fehlende Felder gelten als leer.
+- Legende (verbindlich, nur diese Zeichen):
+  - ` ` (Leerzeichen) – nichts
+  - `.` – Boden
+  - `#` – Boden mit Wand in voller Höhe
+  - `P` – Boden mit Spielerstart (`SpawnLocation`), genau einmal pro Level
+  - `1`, `2`, `3` – Block, so viele Stufen hoch wie die Ziffer
+- Weltwerte: `data/balance/world.json` mit den Schlüsseln `cellSize` (Studs je Feld), `floorThickness`, `wallHeight`, `stepHeight` (Studs je Stufe). Startwerte: 8, 1, 12, 3. `stepHeight` vom Teamlead von 2 auf 3 erhöht: Jede Stufe (3 Studs) ist mit der Standard-Sprunghöhe von etwa 7,2 Studs erreichbar, das Podest (9 Studs) nicht direkt vom Boden – im Playtest prüfen.
+- Die Figur steuert Roblox selbst (WASD/Pfeile, Touch-Joystick, Gamepad). Es wird keine eigene Steuerung gebaut.
+
+### T-0001 – Testwelt: ASCII-Level und Legende
+- Agent: level-designer
+- Meilenstein: Konzept (technischer Test, kein Spielkonzept)
+- Priorität: Muss
+- Status: erledigt (Übergabe `production/handoffs/T-0001.md`)
+- Abhängig von: –
+- Ziel: Eine kleine Testwelt, in der man laufen, springen und Stufen erklimmen kann.
+- Kontext lesen: `CLAUDE.md`, gemeinsamer Vertrag oben
+- Ausgaben: `data/levels/testwelt.txt`, `design/levels/legend.md`, `design/levels/testwelt.md`
+- Akzeptanzkriterien:
+  - [ ] Höchstens 24 × 24 Felder, rundum von Wand `#` umschlossen, genau ein `P`
+  - [ ] Eine Treppe 1 → 2 → 3 und ein Podest aus `3`, das nur über die Treppe erreichbar ist
+  - [ ] Ein freier Platz zum Laufen (mindestens 6 × 6 Felder Boden) und ein kurzer Gang zwischen Wänden
+  - [ ] Nur Zeichen aus der Legende; `legend.md` beschreibt sie so wie der Vertrag
+- Nicht Teil dieses Tickets: Code, Weltwerte, Modelle
+
+### T-0002 – Testwelt: Level-Parser und Welt-Aufbau
+- Agent: systems-programmer
+- Meilenstein: Konzept (technischer Test, kein Spielkonzept)
+- Priorität: Muss
+- Status: erledigt, Prüfungen offen (Werkzeuge fehlen); Übergabe `production/handoffs/T-0002.md`
+- Abhängig von: – (läuft parallel zu T-0001; zum Testen eigenes Mini-Level im Test verwenden)
+- Ziel: Beim Serverstart entsteht aus einer ASCII-Level-Datei eine begehbare Welt aus Parts.
+- Kontext lesen: `CLAUDE.md`, gemeinsamer Vertrag oben, `default.project.json`
+- Ausgaben:
+  - `src/shared/LevelParser.luau` – reine Funktion ohne Roblox-Dienste: Text → Liste von Feldern (Spalte, Reihe, Typ, Stufen); Fehler bei unbekanntem Zeichen oder nicht genau einem `P`
+  - `src/server/LevelBuilder.server.luau` – liest Level und `world.json`, baut verankerte Parts in einem Ordner `Workspace.Level`, setzt die `SpawnLocation`, gibt die Weltmitte als Ursprung
+  - `data/balance/world.json` – Startwerte aus dem Vertrag
+  - `tests/LevelParser.spec.luau` – Lune-Test für den Parser (nur das Nötige laut D-0003)
+  - `design/tech/architecture.md` – kurzer Abschnitt zu Level-Format und Aufbau
+- Akzeptanzkriterien:
+  - [ ] Parser ist rein (kein `game`, kein `GetService`) und mit `--!strict` typisiert
+  - [ ] Builder nutzt nur `game:GetService`, keine veralteten APIs, keine magischen Zahlen (alles aus `world.json`)
+  - [ ] Unbekanntes Zeichen oder fehlendes/doppeltes `P` ergibt eine klare Fehlermeldung im Output statt einer halben Welt
+  - [ ] Prüfungen `stylua`, `selene`, `lune run tests/LevelParser.spec.luau`, `rojo build -o build/place.rbxl` ausgeführt – oder, falls die Werkzeuge fehlen, im Übergabebericht als „nicht ausgeführt“ vermerkt
+- Nicht Teil dieses Tickets: eigene Steuerung, Grafik, Speichern
+
+### T-0003 – Installationsskript für die Roblox-Werkzeuge
+- Agent: release-engineer
+- Meilenstein: Konzept
+- Priorität: Muss
+- Status: erledigt, nicht ausgeführt (macht der Mensch); Übergabe `production/handoffs/T-0003.md`
+- Abhängig von: –
+- Ziel: Der Mensch richtet Rokit, Rojo, StyLua, Selene und Lune mit einem Doppelklick ein und sieht am Ende, was funktioniert.
+- Kontext lesen: `CLAUDE.md`, `SETUP.md`, `rokit.toml`, `selene.toml`, `.gitignore`
+- Ausgaben: `tools/setup/install_tools.ps1`, `install_tools.cmd` (Projektwurzel, ruft das PS-Skript mit `-ExecutionPolicy Bypass` für genau diesen Aufruf auf und hält das Fenster offen), `SETUP.md` (Schritt 2 verweist auf das Skript), ggf. `.gitignore`
+- Anforderungen an das Skript:
+  - Windows PowerShell 5.1 und PowerShell 7, ohne Admin-Rechte, nur im Benutzerprofil. Pfade relativ zum Skript (`$PSScriptRoot`), läuft aus jedem Arbeitsordner.
+  - Schritte, jeder mit klarer Meldung „OK / übersprungen / Fehler“ und am Ende eine Zusammenfassung:
+    1. Rokit: Ist `rokit` schon da (auch in `%USERPROFILE%\.rokit\bin`), überspringen. Sonst neueste Version über die GitHub-API `rojo-rbx/rokit` ermitteln, das Windows-x86_64-ZIP nach `%TEMP%` laden, entpacken, `rokit self-install` ausführen, Download aufräumen. Download-URL und Version ausgeben.
+    2. `%USERPROFILE%\.rokit\bin` für die laufende Sitzung in den PATH nehmen (dauerhaft erledigt `self-install`).
+    3. `rokit install` in der Projektwurzel. Die Vertrauensabfrage von Rokit nicht umgehen (kein `--no-trust-check`); der Mensch bestätigt selbst.
+    4. `rojo plugin install` (Rojo-Plugin für Studio).
+    5. `selene generate-roblox-std` in der Projektwurzel; die erzeugte `roblox.yml` in `.gitignore`.
+    6. Versionen prüfen: `rojo`, `stylua`, `selene`, `lune` je mit `--version`.
+  - Optionaler Schalter `-WithPython`: `.venv` mit `py -3.11` anlegen (falls fehlt) und `tools/requirements.txt` installieren.
+  - Fehler eines Schritts abfangen und weitermachen, wo es sinnvoll ist. Wird ein Programm von der Windows-Anwendungssteuerung blockiert (Start schlägt fehl), das ausdrücklich so melden mit Hinweis, es freigeben zu lassen – nicht umgehen.
+  - Keine Zugangsdaten, keine Änderungen an Systemeinstellungen, kein Admin, Downloads nur das Rokit-Release von github.com (die Werkzeuge lädt Rokit selbst; `selene generate-roblox-std` lädt die Roblox-API-Beschreibung – vom Teamlead akzeptiert).
+- Akzeptanzkriterien:
+  - [ ] Skript ist syntaktisch gültig (`[System.Management.Automation.Language.Parser]::ParseFile` ohne Fehler) – nur parsen, NICHT ausführen
+  - [ ] Ein zweiter Lauf auf einem eingerichteten Rechner lädt nichts neu herunter
+  - [ ] Zusammenfassung zeigt je Werkzeug Version oder Fehlergrund
+- Nicht Teil dieses Tickets: Ausführen des Skripts (macht der Mensch), CI
+
+### T-0004 – Test-Runner in Roblox Studio statt Lune
+- Agent: systems-programmer
+- Meilenstein: Konzept
+- Priorität: Muss
+- Status: erledigt, Studio-Lauf durch den Menschen offen; Übergabe `production/handoffs/T-0004.md`
+- Abhängig von: T-0002
+- Ziel: Logik-Tests laufen beim Druck auf „Run“ oder „Play“ in Studio und schreiben ein klares Ergebnis in den Output. Lune wird nicht mehr gebraucht (von der Windows-Anwendungssteuerung blockiert, D-0006).
+- Kontext lesen: `CLAUDE.md`, `default.project.json`, `tests/LevelParser.spec.luau`, `src/shared/LevelParser.luau`, `design/tech/architecture.md`
+- Ausgaben:
+  - `tests/` als ModuleScripts für Roblox: je Datei `<Name>.spec.luau`, gibt eine Tabelle `{ [Testname]: () -> () }` zurück; Module werden über `ReplicatedStorage.Shared` geladen (keine Lune-Pfade mehr). `LevelParser.spec.luau` umstellen, gleiche drei Fälle.
+  - Kleines Prüf-Modul für Tests (z. B. `tests/Expect.luau` oder `src/shared/TestKit.luau`) mit den nötigen Vergleichen – nur das Nötige.
+  - `src/server/TestRunner.server.luau`: läuft nur in Studio (`RunService:IsStudio()`), führt alle `*.spec`-Module aus, fängt Fehler je Test ab (`pcall`), gibt pro fehlgeschlagenem Test eine Zeile und am Ende eine Zusammenfassung „X bestanden, Y fehlgeschlagen“ aus (fehlgeschlagen als `warn`). Beeinflusst das Spiel nicht und blockiert den Welt-Aufbau nicht.
+  - `default.project.json`: `tests/` als Ordner `Tests` in `ServerScriptService` einhängen (nicht für Clients sichtbar).
+  - `design/tech/architecture.md`: Abschnitt Tests anpassen.
+- Akzeptanzkriterien:
+  - [ ] `stylua --check src tests` und `selene src tests` ohne Fehler (Werkzeuge liegen in `%USERPROFILE%\.rokit\bin`, ggf. in den PATH nehmen)
+  - [ ] `mkdir -p build && rojo build -o build/place.rbxl` ohne Fehler
+  - [ ] Kein Lune mehr im Code oder in den Tests; im veröffentlichten Spiel läuft der Runner nicht
+  - [ ] Übergabebericht beschreibt, was der Mensch im Output sehen soll
+- Nicht Teil dieses Tickets: `CLAUDE.md`, Agent-Dateien, `rokit.toml`, Installationsskript (macht der Teamlead)
+
+### T-0005 – Grundsysteme: Rassen, Basisklassen, Stats, Skills, Crafting, Markt, Klassen-Seltenheit
+- Agent: game-designer
+- Meilenstein: Konzept
+- Priorität: Muss
+- Status: erledigt (Entwurf); Übergabe `production/handoffs/T-0005.md`
+- Abhängig von: –
+- Ziel: Konkrete, eigene Spezifikationen der Grundsysteme aus R-0001, als Grundlage für den Gesamtplan.
+- Kontext lesen: `production/requests/R-0001-fantasywelt.md`, D-0007 in `production/DECISIONS.md`, `CLAUDE.md` (Abschnitt Recht & Inspiration)
+- Ausgaben (je Datei knapp, Tabellen statt Fließtext):
+  - `design/systems/races.md` – 12 Rassen: Name, Kurzbeschreibung, Attributboni, 1–2 Rassenmerkmale, empfohlene Klassen
+  - `design/systems/stats.md` – 6 Attribute, abgeleitete Werte (LP, Mana, Ausdauer, Trefferchance, Schaden, Rüstung), eigene Formeln, Level-Kurve (Stufenobergrenze vorschlagen), Statpunkte pro Level
+  - `design/systems/classes.md` – Basisklassen (8–12) mit Rolle und Skill-Zweig; Seltenheitssystem gewöhnlich→legendär: Erwerbswege je Stufe, Kombinationsregeln (Beispiel aus R-0001: Ritter + Priester = Templer, episch), Tabelle mit mindestens 12 Kombinationen, 5 legendäre Klassen mit ihrem Meilenstein; Weitergabe per Buch/Training mit Lernanteil je Qualität und Trainingsaufwand
+  - `design/systems/skills.md` – drei Zweige Nahkampf, Fernkampf, Magie: Aufbau (Skillpunkte, Ränge, Voraussetzungen), je Zweig 8 Beispiel-Skills, Steuerung auf Touch/Maus/Gamepad (max. Anzahl aktiver Slots)
+  - `design/systems/crafting.md` – Berufe, Rezeptaufbau, Qualitätsstufen, 2–3 Minispiel-Varianten (Ablauf, Eingabe auf allen Geräten, wie das Ergebnis die Qualität bestimmt, serverseitige Prüfung gegen Schummeln)
+  - `design/systems/market.md` – Händler-NPCs, Spielerhandel (Auktionshaus und/oder Direkthandel), Gebühren als Goldsenke, Preisbildung; Schnittstelle zur dynamischen Händler-Ware (Machbarkeit prüft T-0007)
+- Akzeptanzkriterien:
+  - [ ] Alle Zahlen eigen; keine regelwerkstypischen Namen oder Texte (D-0007)
+  - [ ] Jede Datei endet mit „Offene Fragen an den Menschen“
+  - [ ] Keine Monetarisierung festlegen (nur Mensch)
+- Nicht Teil dieses Tickets: Ebenen und Monster (T-0006), technische Machbarkeit (T-0007), Code
+
+### T-0006 – Weltplan: 100 Ebenen in 10 Themen mit Monstern
+- Agent: level-designer
+- Meilenstein: Konzept
+- Priorität: Muss
+- Status: erledigt; Übergabe `production/handoffs/T-0006.md`
+- Abhängig von: –
+- Ziel: Alle 100 Ebenen gelistet und konkretisiert; jede Ebene unterscheidet sich von den anderen ihres Themas in mindestens zwei Aspekten.
+- Kontext lesen: `production/requests/R-0001-fantasywelt.md`, D-0007 in `production/DECISIONS.md`
+- Ausgaben:
+  - `design/world/world-plan.md` – Überblick: 10 Themen in Reihenfolge (Wälder, Seen, Jungle, Sumpf, Berge, Schnee, Wüste & Ruinen, Höhlen, Himmel, Hölle – Reihenfolge darf begründet geändert werden), Stufenbereich je Thema (Ebene 1 → Stufe 1, Ebene 100 → Endgame), Lage von Städten (mind. eine pro Thema) und Übergängen
+  - `design/world/themes/<nr>-<thema>.md` (10 Dateien) – je Thema: Stimmung, Leitmonster-Familien; Tabelle der 10 Ebenen mit Spalten: Nr., Name, Unterscheidungsmerkmale (mind. 2 aus: Layout, Gefahr/Umweltmechanik, Tageszeit/Wetter, Ressourcen, Gegnermix, Ziel/Event), Gegner (3–5, davon ggf. Elite), Boss oder Hort/Brutstätte, Ressourcen fürs Crafting
+  - Jedes 10. Ebene eines Themas ist eine Boss-Ebene
+  - Monsterverzeichnis `design/world/bestiary.md`: alle Gegner mit Familie, Rolle (Nahkampf/Fernkampf/Magie/Unterstützer), Stufenbereich, Verhalten in einem Satz, ob er brütet/sich entwickelt (für Roaming, T-0007)
+- Akzeptanzkriterien:
+  - [ ] Genau 100 Ebenen, je 10 pro Thema
+  - [ ] Pro Thema keine zwei Ebenen, die sich nur in einem Aspekt unterscheiden
+  - [ ] Eigene Monsternamen; keine regelwerkstypischen Kreaturen unter ihrem Markennamen (D-0007)
+- Nicht Teil dieses Tickets: ASCII-Level-Dateien, Balancing-Zahlen
+
+### T-0007 – Machbarkeitsstudie: dynamischer Markt, Kartografie, Klassen-Seltenheit, Monster-Roaming
+- Agent: systems-programmer
+- Meilenstein: Konzept
+- Priorität: Muss
+- Status: erledigt (Grenzwerte noch live prüfen); Übergabe `production/handoffs/T-0007.md`
+- Abhängig von: –
+- Ziel: Für jedes der vier Systeme aus R-0001 eine begründete Bewertung der Umsetzbarkeit in Roblox.
+- Kontext lesen: `production/requests/R-0001-fantasywelt.md`, `CLAUDE.md`, `design/tech/architecture.md`
+- Ausgaben: `design/tech/feasibility.md` mit je System:
+  - Bewertung (umsetzbar / umsetzbar mit Einschränkungen / nicht sinnvoll) und Aufwand (S/M/L/XL in Personenwochen für das KI-Team plus Playtest-Zeit des Menschen)
+  - Technischer Ansatz in Roblox: Datenhaltung (DataStoreService, MemoryStoreService, MessagingService für serverübergreifenden Zustand), Grenzen und Kontingente (Request-Limits, Datensatzgröße, Server-Spielerzahl, Streaming), Server-Autorität, Anti-Exploit
+  - Risiken und wie man sie mindert; was bewusst vereinfacht werden sollte (MVP-Version vs. Vollversion)
+  - Speziell: (1) Händler-Bestand abhängig von verkauften Materialien + Tracking besonderer Items (eindeutige IDs, Eigentumskette, serverübergreifend, Duplikat-Schutz); (2) Fog of War, Karten als Items erstellen, verkaufen, fälschen (Datenformat einer Karte, Größe, wie Fälschungen erkennbar sind); (3) Klassen-Seltenheit, Kombination, Weitergabe per Buch/Training (Datenmodell, Lernfortschritt); (4) Monster-Roaming: Brutstätten, Entwicklung mit Stufen/Statpunkten, Gebietsansprüche, Stadtangriffe als Events, Gilden-Aufträge (Simulation wenn kein Spieler in der Nähe, Persistenz, Performance)
+  - Abschluss: übergreifende Architektur-Empfehlung (gemeinsame Bausteine wie Item-Registry, Welt-Zustand, Event-System) und empfohlene Umsetzungsreihenfolge
+- Akzeptanzkriterien:
+  - [ ] Jede Roblox-Grenze, auf die sich die Bewertung stützt, ist mit Wert und Quelle (Roblox Creator Docs) oder als „Annahme, prüfen“ gekennzeichnet
+  - [ ] Keine Code-Dateien
+- Nicht Teil dieses Tickets: Spieldesign-Zahlen (T-0005), Code
+
+### T-0008 – Specs und Weltplan an D-0008 anpassen
+- Agent: game-designer (Specs), danach level-designer (Weltplan)
+- Meilenstein: Konzept
+- Priorität: Muss
+- Status: erledigt
+- Abhängig von: T-0005, T-0006
+- Ziel: `design/systems/*.md` und `design/world/*` widersprechen D-0008 nicht mehr.
+- Kontext lesen: D-0008 in `production/DECISIONS.md`, `design/concept-brief.md`
+- Änderungen: Dörfer (2–3 je Thema) in Weltplan und Themen-Dateien; Portale nicht in Siedlungen außer Hauptstadt x1; globales Themen-Tor mit Boss-Respawn (Dauer vorschlagen), Boss-Skalierung nach Gruppengröße, Monsterkerne als Crafting-Material; Eroberung von Dörfern zum Boss-Hort und Fraktions-Entwicklung (bestiary, Roaming-Daten); legendäre Klassen weltweit einmalig (classes.md, Meilensteine anpassen); Regeln und Frist für inaktive Konten (market.md); Kontor je Stadt, Sperre bei Eroberung (market.md)
+- Akzeptanzkriterien:
+  - [x] Keine Datei widerspricht D-0008
+  - [x] Offene Fragen, die D-0008 beantwortet, sind entfernt
+
+### T-0009 – Balancing-Daten nach data/balance/
+- Agent: game-designer
+- Meilenstein: Konzept
+- Priorität: Soll
+- Status: erledigt
+- Abhängig von: T-0008
+- Ziel: Zahlen aus `design/systems/*.md` als `data/balance/bosses.json`, `classes.json`, `market.json`, `crafting.json` (AP-02)
+- Nicht Teil: Code
+
+### T-0010 – Machbarkeitsstudie an D-0008/D-0009 angleichen und Grenzwerte prüfen
+- Agent: systems-programmer
+- Meilenstein: Konzept
+- Priorität: Soll
+- Status: erledigt
+- Ziel: `design/tech/feasibility.md` widerspricht D-0008/D-0009 nicht mehr (offene Frage 4 beantwortet; Weltzustand für Themen-Tor, legendäre Klassen, Dörfer, Kontor je Siedlung); Roblox-Grenzwerte L1–L29 gegen die aktuelle Doku geprüft (AP-01)
+
+### T-0011 – Offene Klassen-, Skill- und Händlerdaten ergänzen
+- Agent: game-designer
+- Meilenstein: Konzept
+- Priorität: Soll
+- Status: erledigt
+- Abhängig von: T-0009
+- Ziel: Attribute und Affinität der 16 Kombinationsklassen (Vorschlag: Haupt von A, Zweit von B, Affinität beider), Zahlen der fehlenden Klassen-Skills, Händlerkapazität/-rezepte/Zielbestand und Gegenstandsdaten (`data/items/`); `boss_scaling.py` liest `bosses.json`. Details: offene Punkte in `production/handoffs/T-0009.md`. Zusätzlich die vier Annahmen aus `production/handoffs/T-0010.md` bestätigen oder ändern (Anwärterliste max. 100, Hort-Anführer wie Themen-Tor inkl. 15-min-Fenster, Inaktivitäts-Rückgabe nur Registry-Unikate, Kontor-Kategorien und Mindestabstand zwischen Dorf-Eroberungen)
+
+### T-0012 – Siedlungsdaten nach data/world/
+- Agent: level-designer
+- Meilenstein: Konzept
+- Priorität: Soll
+- Status: erledigt
+- Ziel: `data/world/settlements.json` aus `design/world/world-plan.md` (10 Hauptstädte, 25 Dörfer: ID, Name, Thema, Ebene, Dienste, eroberbar ja/nein)
+
+### T-0013 – Restabgleich nach T-0011
+- Agent: level-designer (Welt), systems-programmer (Technik), game-designer (Schreiber)
+- Meilenstein: Konzept
+- Priorität: Kann
+- Status: offen
+- Ziel: (a) `bestiary.md`: Hort-Anführer ohne Unikate (wie `stats.md`), Rohstoff-Namen je Thema, Versetzung von Spielern beim Fall eines Dorfs; (b) `feasibility.md` 5.3: Anwärterliste mit Verfall nach 60 Tagen und Wiedereintrag; (c) Zutaten und Preise für Schreiber-Bücher und Karten. Details: `production/handoffs/T-0011.md`

@@ -1,0 +1,661 @@
+[
+  {
+    "id": "lindenrast",
+    "name": "Lindenrast",
+    "theme": 1,
+    "level": 1,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Grundhandwerk"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "moosbruck",
+    "name": "Moosbruck",
+    "theme": 1,
+    "level": 3,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Kräuterhändler",
+      "Heilbett",
+      "Handwerksplatz (einfach)",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Pilzvolk (Sporling)",
+    "hordeLeader": "Sporenmutter Ilzwe"
+  },
+  {
+    "id": "eulenhalt",
+    "name": "Eulenhalt",
+    "theme": 1,
+    "level": 8,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Jägerhändler",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Waldtiere (Grauwolf)",
+    "hordeLeader": "Rudelherr Scharfzahn"
+  },
+  {
+    "id": "nebelsteg",
+    "name": "Nebelsteg",
+    "theme": 2,
+    "level": 11,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Hafenmarkt",
+      "Kartografenhaus"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "schilfhain",
+    "name": "Schilfhain",
+    "theme": 2,
+    "level": 13,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Fischhändler",
+      "Flickstube für Netze",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Fische (Tiefenaal)",
+    "hordeLeader": "Aalbaron Glitschmar"
+  },
+  {
+    "id": "lotushalt",
+    "name": "Lotushalt",
+    "theme": 2,
+    "level": 16,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Alchemist (Lotus)",
+      "Heilbett",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Quallen (Gifthaube)",
+    "hordeLeader": "Schirmkönig Pallowen"
+  },
+  {
+    "id": "mondsteg",
+    "name": "Mondsteg",
+    "theme": 2,
+    "level": 18,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Laternenbauer",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Wasservögel (Sirenenrabe)",
+    "hordeLeader": "Rufmeisterin Kreischhild"
+  },
+  {
+    "id": "schlingenwacht",
+    "name": "Schlingenwacht",
+    "theme": 3,
+    "level": 21,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Kräuter-/Gift-Alchemie"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "lianenrast",
+    "name": "Lianenrast",
+    "theme": 3,
+    "level": 22,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Kräuterhändler",
+      "Heilbett",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Insekten (Schneideameise)",
+    "hordeLeader": "Sägekönigin Ssirrka"
+  },
+  {
+    "id": "terrassenhalt",
+    "name": "Terrassenhalt",
+    "theme": 3,
+    "level": 24,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Jademetzger",
+      "Handwerksplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Affenvolk (Kreischaffe)",
+    "hordeLeader": "Affenhäuptling Brülltok"
+  },
+  {
+    "id": "bluetenwacht",
+    "name": "Blütenwacht",
+    "theme": 3,
+    "level": 26,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Blütenalchemist",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Spinnen (Webwitwe)",
+    "hordeLeader": "Fadenmutter Nixel"
+  },
+  {
+    "id": "pfahlmoor",
+    "name": "Pfahlmoor",
+    "theme": 4,
+    "level": 31,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Heilhaus gegen Seuchen"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "torfstieg",
+    "name": "Torfstieg",
+    "theme": 4,
+    "level": 32,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Torfhändler",
+      "Heilbett (Fieber)",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Würmer (Saugwurm)",
+    "hordeLeader": "Egelfürst Sauggrum"
+  },
+  {
+    "id": "reusenau",
+    "name": "Reusenau",
+    "theme": 4,
+    "level": 37,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Bootsbauer",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Reptilien (Schlammbeißer)",
+    "hordeLeader": "Panzerbeißer Grubbak"
+  },
+  {
+    "id": "hochgrat",
+    "name": "Hochgrat",
+    "theme": 5,
+    "level": 41,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Schmiede",
+      "Erzmarkt"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "steinwacht",
+    "name": "Steinwacht",
+    "theme": 5,
+    "level": 42,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Erzhändler",
+      "Heilbett",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Bergtiere (Eisenbär)",
+    "hordeLeader": "Bärenfürst Granitzahn"
+  },
+  {
+    "id": "windhalm",
+    "name": "Windhalm",
+    "theme": 5,
+    "level": 47,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Blitzglas-Händler",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Drachenartige (Sturmschwinge)",
+    "hordeLeader": "Sturmmutter Vilnara"
+  },
+  {
+    "id": "rauhfrost",
+    "name": "Rauhfrost",
+    "theme": 6,
+    "level": 51,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Kälteschutz-Ausrüster"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "rauchfang",
+    "name": "Rauchfang",
+    "theme": 6,
+    "level": 53,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Wärme-Ausrüster",
+      "Heilbett (Kälte)",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Frostwölfe (Rauhreifwolf)",
+    "hordeLeader": "Eiswölfin Skarrva"
+  },
+  {
+    "id": "tauspalt",
+    "name": "Tauspalt",
+    "theme": 6,
+    "level": 56,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Eisfischer",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Würmer (Eiswurm)",
+    "hordeLeader": "Wurmkönig Glatzmor"
+  },
+  {
+    "id": "sandspund",
+    "name": "Sandspund",
+    "theme": 7,
+    "level": 61,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Auktionshaus",
+      "Reliktforscher"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "dornbrunn",
+    "name": "Dornbrunn",
+    "theme": 7,
+    "level": 64,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Wasserhändler",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Wüstentiere (Gräberschakal)",
+    "hordeLeader": "Schakalkhan Rasrokh"
+  },
+  {
+    "id": "kupferhof",
+    "name": "Kupferhof",
+    "theme": 7,
+    "level": 67,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Messingschmied",
+      "Relikt-Händler",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Insekten (Glutstachler)",
+    "hordeLeader": "Stachelkönig Ssharak"
+  },
+  {
+    "id": "sonnenwacht",
+    "name": "Sonnenwacht",
+    "theme": 7,
+    "level": 69,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Spiegelschleifer",
+      "Heilbett",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Untote (Grabpriester)",
+    "hordeLeader": "Grabpriesterin Ommeth"
+  },
+  {
+    "id": "tiefenlicht",
+    "name": "Tiefenlicht",
+    "theme": 8,
+    "level": 71,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Edelsteinschleifer"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "tropfenheim",
+    "name": "Tropfenheim",
+    "theme": 8,
+    "level": 72,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Pilzhändler",
+      "Heilbett",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Fledertiere (Schreiflügler)",
+    "hordeLeader": "Schlotmatriarchin Kriichel"
+  },
+  {
+    "id": "steinschlund",
+    "name": "Steinschlund",
+    "theme": 8,
+    "level": 74,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Bootsbauer",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Amphibien (Blindmolch)",
+    "hordeLeader": "Molchfürst Blubbrok"
+  },
+  {
+    "id": "glimmerhain",
+    "name": "Glimmerhain",
+    "theme": 8,
+    "level": 77,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Kristallschleifer",
+      "Heilbett",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Schattenwesen (Schattenschleicher)",
+    "hordeLeader": "Dunkelvogt Ssevar"
+  },
+  {
+    "id": "wolkenzinne",
+    "name": "Wolkenzinne",
+    "theme": 9,
+    "level": 81,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Windschiffe"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "federsteig",
+    "name": "Federsteig",
+    "theme": 9,
+    "level": 82,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Federhändler",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Windvögel (Windschwinge)",
+    "hordeLeader": "Horstherr Kaldwing"
+  },
+  {
+    "id": "blitzwarte",
+    "name": "Blitzwarte",
+    "theme": 9,
+    "level": 84,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Donnerglas-Händler",
+      "Heilbett",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Gewitterwesen (Donnervogel)",
+    "hordeLeader": "Donnerkönigin Zerrelle"
+  },
+  {
+    "id": "sterngarten",
+    "name": "Sterngarten",
+    "theme": 9,
+    "level": 87,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Himmelskräuter-Alchemist",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Falter (Mondfalter)",
+    "hordeLeader": "Falterkaiserin Selvira"
+  },
+  {
+    "id": "letzterFunke",
+    "name": "Letzter Funke",
+    "theme": 10,
+    "level": 91,
+    "type": "capital",
+    "services": [
+      "Abenteurergilde",
+      "Händler",
+      "Handwerksplätze",
+      "Handelskontor",
+      "Endgame-Händler"
+    ],
+    "conquerable": false,
+    "hasPortal": true,
+    "hasWaystone": true,
+    "hasKontor": true
+  },
+  {
+    "id": "glutwacht",
+    "name": "Glutwacht",
+    "theme": 10,
+    "level": 93,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Hitzeschutz-Händler",
+      "Heilbett",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Teufelswesen (Funkenteufel)",
+    "hordeLeader": "Funkenbaron Zischkar"
+  },
+  {
+    "id": "kettenrast",
+    "name": "Kettenrast",
+    "theme": 10,
+    "level": 98,
+    "type": "village",
+    "services": [
+      "Gilden-Aushang",
+      "Rüstmeister",
+      "Rastplatz",
+      "Handelskontor"
+    ],
+    "conquerable": true,
+    "hasPortal": false,
+    "hasWaystone": false,
+    "hasKontor": true,
+    "conqueringFamily": "Teufelswesen (Kettenwärter)",
+    "hordeLeader": "Zuchtmeister Karrgoth"
+  }
+]

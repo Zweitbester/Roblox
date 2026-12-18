@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "source": "design/systems/items.md, stats.md (Heiltrank 35 %, 30 s), market.md",
+  "tiers": { "count": 10, "itemLevelFormula": "10 * tier - 5" },
+  "staleRule": { "levelGap": 10, "effectFactor": 0.5, "note": "Verbrauchsgut mit Stufe unter (Spielerstufe - 10) wirkt nur zur Haelfte" },
+  "potions": {
+    "healSmall": { "effect": "heal", "fractionOfMaxHp": 0.2, "cooldownSeconds": 30, "cooldownGroup": "heal", "valueFactor": 0.05, "inputs": { "herb": 1 } },
+    "heal": { "effect": "heal", "fractionOfMaxHp": 0.35, "cooldownSeconds": 30, "cooldownGroup": "heal", "valueFactor": 0.1, "inputs": { "herb": 2 } },
+    "healLarge": { "effect": "heal", "fractionOfMaxHp": 0.5, "cooldownSeconds": 45, "cooldownGroup": "heal", "valueFactor": 0.2, "inputs": { "herb": 3, "crystal": 1 } },
+    "manaSmall": { "effect": "mana", "fractionOfMaxMana": 0.25, "cooldownSeconds": 45, "cooldownGroup": "mana", "valueFactor": 0.05, "inputs": { "crystal": 1 } },
+    "mana": { "effect": "mana", "fractionOfMaxMana": 0.4, "cooldownSeconds": 45, "cooldownGroup": "mana", "valueFactor": 0.1, "inputs": { "crystal": 2 } },
+    "manaLarge": { "effect": "mana", "fractionOfMaxMana": 0.6, "cooldownSeconds": 45, "cooldownGroup": "mana", "valueFactor": 0.2, "inputs": { "crystal": 3, "herb": 1 } },
+    "stamina": { "effect": "stamina", "fractionOfMaxStamina": 0.5, "cooldownSeconds": 45, "cooldownGroup": "stamina", "valueFactor": 0.08, "inputs": { "herb": 1, "crystal": 1 } },
+    "antidote": { "effect": "cleanseDot", "cooldownSeconds": 20, "cooldownGroup": "antidote", "valueFactor": 0.05, "inputs": { "herb": 1 } }
+  },
+  "oils": {
+    "oilI": { "damageBonus": 0.05, "durationSeconds": 600, "valueFactor": 0.1, "inputs": { "herb": 2 } },
+    "oilII": { "damageBonus": 0.08, "durationSeconds": 600, "valueFactor": 0.2, "inputs": { "herb": 2, "crystal": 1 } },
+    "oilIII": { "damageBonus": 0.12, "durationSeconds": 600, "valueFactor": 0.35, "inputs": { "herb": 2, "crystal": 2 } }
+  },
+  "catalysts": {
+    "I": { "qualityBonus": 5, "valueFactor": 0.2, "inputs": { "herb": 2, "crystal": 1 } },
+    "II": { "qualityBonus": 10, "valueFactor": 0.5, "inputs": { "herb": 3, "crystal": 2 } },
+    "III": { "qualityBonus": 15, "valueFactor": 1.0, "inputs": { "herb": 4, "crystal": 3 }, "coreSplitters": 2 }
+  },
+  "ammo": {
+    "arrow": { "bundle": 25, "valueFactorPerPiece": 0.01, "profession": "bogner", "inputs": { "plank": 1 }, "usedBy": "bow" },
+    "bolt": { "bundle": 25, "valueFactorPerPiece": 0.01, "profession": "bogner", "inputs": { "plank": 1 }, "usedBy": "crossbow" },
+    "usePerSkill": 1,
+    "basicAttackFree": true
+  },
+  "spendEstimate": {
+    "assumedUsePerHourAveragePlayer": { "heal": 3, "ammoPieces": 10, "catalystI": 1, "oilI": 0.5 },
+    "targetShareOfIncome": 0.25,
+    "tolerance": 0.05,
+    "note": "Anteil Verbrauchsgueter an den Goldsenken bezogen auf Einnahmen/h (market.json economy.sinks.consumables = 25 %)"
+  }
+}

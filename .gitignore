@@ -11,6 +11,9 @@ Packages/
 ServerPackages/
 DevPackages/
 
+# Selene-Standardbibliothek, erzeugt durch "selene generate-roblox-std" (tools/setup/install_tools.ps1)
+/roblox.yml
+
 # Fremd-Tools (eigene Installation, nicht im Repo)
 tools/fluidsynth/
 *.exe

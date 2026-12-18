@@ -19,9 +19,9 @@ Du delegierst Fach-Arbeit an die Subagenten in `.claude/agents/`. Du schreibst s
   - `data/` → `ReplicatedStorage.Data` (JSON wird zu ModuleScript, `.txt` zu StringValue)
 - Dateinamen nach Rojo-Konvention: `Name.luau` (ModuleScript), `Name.server.luau` (Script), `Name.client.luau` (LocalScript), Ordner mit `init.luau`
 - Formatieren: `stylua src tests`; Linten: `selene src tests` (Konfiguration `stylua.toml`, `selene.toml`)
-- Tests: reine Logik-Module (ohne Roblox-Dienste) headless mit **Lune** (`lune run tests/<datei>`); alles mit Roblox-Diensten prüft der Mensch per Playtest in Studio
-- Build-Prüfung: `rojo build -o build/place.rbxl` muss fehlerfrei durchlaufen
-- Werkzeuge (Rojo, StyLua, Selene, Lune) werden mit Rokit installiert (`rokit.toml`)
+- Tests: Logik-Tests liegen als `tests/<Name>.spec.luau` und laufen in Roblox Studio beim Druck auf „Run“ oder „Play“ (`TestRunner`, Ergebnis im Output). Agenten können sie nicht selbst starten: Sie schreiben die Tests, der Mensch startet sie und meldet das Ergebnis (D-0006). Lune ist von der Windows-Anwendungssteuerung blockiert und wird nicht verwendet.
+- Build-Prüfung: `mkdir -p build && rojo build -o build/place.rbxl` muss fehlerfrei durchlaufen
+- Werkzeuge (Rojo, StyLua, Selene) werden mit Rokit installiert (`rokit.toml`), Einrichtung per `install_tools.cmd`; sie liegen in `%USERPROFILE%\.rokit\bin` (in Git Bash ggf. `export PATH="$HOME/.rokit/bin:$PATH"`)
 - 3D: Low-Poly-Modelle per Blender-Python-Skript (`bpy`) headless, Export als `.fbx` oder `.glb` nach `assets/models/`, Import über den 3D-Importer von Studio (Mensch)
 - 2D (UI, Icons, Decals, Thumbnails): Python/Pillow, SVG + Inkscape-CLI
 - Audio: Python (numpy) für SFX, MIDI (pretty_midi) + FluidSynth für Musik, SoX/ffmpeg zur Nachbearbeitung, Ausgabe OGG/MP3
@@ -30,7 +30,7 @@ Du delegierst Fach-Arbeit an die Subagenten in `.claude/agents/`. Du schreibst s
 ## Lokale Umgebung (Windows)
 - Projektwurzel: `C:\Users\TestUser\Roblox`
 - Python-Tools immer aus der Projekt-venv: `.venv/Scripts/python`
-- **Windows-Anwendungssteuerung ist aktiv:** Unsignierte `.exe`-Dateien können blockiert werden. Keine eigenen Programme kompilieren, Werkzeuge als Python-Skript bauen. Wird `rojo`, `stylua`, `selene` oder `lune` blockiert, ist das ein Blocker für den Teamlead (nicht umgehen).
+- **Windows-Anwendungssteuerung ist aktiv:** Unsignierte `.exe`-Dateien können blockiert werden. Keine eigenen Programme kompilieren, Werkzeuge als Python-Skript bauen. Wird `rojo`, `stylua` oder `selene` blockiert, ist das ein Blocker für den Teamlead (nicht umgehen).
 - Blender 5.3 im PATH als `blender`. Aufruf: `blender -b --factory-startup -P tools/art/blender/<skript>.py -- <parameter>`
 - FluidSynth im PATH als `fluidsynth`. SoundFont: `tools/audio/soundfonts/GeneralUser-GS.sf2` (GeneralUser GS v2.0.3)
 - Audio-Skripte weichen bei `ImportError` von `soundfile` auf das Standardmodul `wave` (16 Bit PCM) aus.
@@ -53,7 +53,7 @@ Du delegierst Fach-Arbeit an die Subagenten in `.claude/agents/`. Du schreibst s
 ```
 src/            Luau-Code: shared/, server/, client/
 data/           balance/, levels/ (ASCII-Level), items/, localization/
-tests/          Lune-Tests für reine Logik-Module
+tests/          Logik-Tests (*.spec.luau), laufen in Studio
 assets/         models/, images/, audio/sfx/, audio/music/ (Quelldateien für den Upload)
 design/         GDD.md, systems/, levels/, narrative/, art-style.md, audio-style.md, ui/
 tools/          Erzeugungs-Skripte: art/, audio/, level/, build/, qa/, hooks/
@@ -64,7 +64,7 @@ marketing/      Experience-Seite, Thumbnails-Shotlist, Devlogs, Social-Entwürfe
 ## Regeln für alle Agenten
 1. Arbeite nur an deinem Ticket und nur in deinem Bereich. Fremde Dateien nur mit Freigabe des Teamleads ändern.
 2. Assets werden per Skript in `tools/` erzeugt. Skript = Quelle, Asset = Ergebnis. Jedes Asset muss reproduzierbar sein.
-3. Vor jeder Übergabe von Code: `stylua`, `selene`, die betroffenen Lune-Tests und `rojo build` ausführen.
+3. Vor jeder Übergabe von Code: `stylua`, `selene` und `rojo build` ausführen; betroffene Studio-Tests schreiben bzw. anpassen und im Übergabebericht als Prüfschritt für den Menschen nennen.
 4. Jede Lieferung endet mit einem Übergabebericht nach `production/TEMPLATES.md` in `production/handoffs/`.
 5. Entscheidungen mit Tragweite werden in `production/DECISIONS.md` eingetragen (neueste oben).
 6. Unklarheiten: Annahme treffen und dokumentieren. Echte Blocker sofort an den Teamlead melden.

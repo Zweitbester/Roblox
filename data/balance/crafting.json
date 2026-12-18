@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "source": "design/systems/crafting.md",
+  "professions": {
+    "schmied": { "minigame": "taktschmieden", "station": "esseAmboss" },
+    "lederer": { "minigame": "taktschmieden", "station": "gerbtisch" },
+    "bogner": { "minigame": "taktschmieden", "station": "werkbank" },
+    "alchemist": { "minigame": "temperaturHalten", "station": "destille" },
+    "juwelier": { "minigame": "runenfolge", "station": "schleifstein" },
+    "schreiber": { "minigame": "runenfolge", "station": "schreibpult", "hasCoreRecipes": false }
+  },
+  "professionRules": {
+    "maxLevel": 50,
+    "maxMainProfessions": 2,
+    "nonMainLevelCap": 25,
+    "xpPerCraftPerRecipeLevel": 10,
+    "xpHalvedFromLevelsAbove": 10,
+    "xpZeroFromLevelsAbove": 20,
+    "xpToNextLevelPerLevel": 100,
+    "switchMainKeepsUpToLevel": 25
+  },
+  "quality": {
+    "formula": { "minigameWeight": 0.8, "professionBonusMax": 10 },
+    "catalystBonus": { "none": 0, "I": 5, "II": 10, "III": 15 },
+    "calmMode": { "minigameScore": 40, "durationSeconds": 3 },
+    "tiers": [
+      { "id": "poor", "minE": 0, "factor": 0.85 },
+      { "id": "common", "minE": 20, "factor": 1.0 },
+      { "id": "uncommon", "minE": 50, "factor": 1.1 },
+      { "id": "rare", "minE": 70, "factor": 1.22 },
+      { "id": "epic", "minE": 85, "factor": 1.36 },
+      { "id": "legendary", "minE": 98, "factor": 1.5 }
+    ],
+    "legendaryRequires": { "minE": 98, "minMinigameScore": 95, "mainProfessionLevel": 50, "minCatalystTier": "II", "coreRecipe": true, "fallbackWithoutCoreRecipe": "epic" }
+  },
+  "minigames": {
+    "taktschmieden": {
+      "strikes": 5,
+      "pendulumSeconds": { "atRecipeLevel1": 1.6, "atRecipeLevel50": 1.0 },
+      "zoneWidth": { "atRecipeLevel1": 0.22, "atRecipeLevel50": 0.12 },
+      "coreWidth": { "atRecipeLevel1": 0.06, "atRecipeLevel50": 0.03 },
+      "points": { "core": 20, "zone": 12, "near": 5, "miss": 0 },
+      "nearMarginOfBar": 0.05
+    },
+    "temperaturHalten": {
+      "durationSeconds": 12,
+      "range": { "min": 0, "max": 100 },
+      "heatPerSecond": 30,
+      "coolPerSecond": -25,
+      "shockMagnitude": 10,
+      "bandWidth": { "atRecipeLevel1": 20, "atRecipeLevel50": 10 },
+      "shocks": { "atRecipeLevel1": 2, "atRecipeLevel50": 5 }
+    },
+    "runenfolge": {
+      "rounds": 4,
+      "sequenceLengths": [4, 5, 6, 7],
+      "sequenceLengthsFromRecipeLevel30": [5, 6, 7, 8],
+      "highLengthRecipeLevel": 30,
+      "displaySecondsPerRune": { "atRecipeLevel1": 0.6, "atRecipeLevel50": 0.4 },
+      "inputSecondsPerRune": { "atRecipeLevel1": 1.2, "atRecipeLevel50": 0.8 },
+      "score": { "accuracyWeight": 0.8, "tempoWeight": 0.2 }
+    }
+  },
+  "session": {
+    "stationReachStuds": 12,
+    "minSecondsBetweenStarts": 2,
+    "expireSeconds": 60,
+    "maxInputsPerRound": 64,
+    "minReactionMilliseconds": 100,
+    "roundTimeTolerance": { "baseSeconds": 1, "pingMultiplier": 2 },
+    "anomalyStreakStrikesInCore": 20
+  },
+  "cores": {
+    "valueMultipliers": { "splitter": 1.5, "core": 15 },
+    "themeTiers": { "min": 1, "max": 10 },
+    "conversion": { "splittersPerCore": 10, "feeRawValueMultiplier": 5, "higherTierReplacesLowerOneToOne": true, "minigame": false },
+    "sources": {
+      "themeBoss": { "coresNumerator": 6, "coresMinimum": 2, "firstWinExtraCores": 1 },
+      "hortBoss": { "splittersPerParticipant": 3, "coreChance": 0.25, "coreAmount": 1 },
+      "elite": { "splitterChance": 0.02, "splitterAmount": 1 },
+      "defense": { "splittersPerContributor": 1, "topRanks": 3, "topRanksExtraSplitters": 2 }
+    },
+    "recipes": {
+      "minProfessionLevel": 20,
+      "coreTierFormula": "ceil(recipeLevel / 5)",
+      "coreTierDivisor": 5,
+      "coresBySlot": { "jewelry": 1, "gloves": 1, "boots": 1, "oneHandedWeapon": 2, "helmet": 2, "trousers": 2, "shield": 2, "twoHandedWeapon": 3, "staff": 3, "bow": 3, "chest": 3 },
+      "itemLevelBonus": 3,
+      "imprint": { "damageBonus": 0.1, "protectionBonus": 0.1 }
+    },
+    "catalystIIICost": { "splitters": 2 },
+    "economyTarget": { "kontorPriceMultipleMin": 1, "kontorPriceMultipleMax": 3, "reviewWeeks": 4 }
+  }
+}
