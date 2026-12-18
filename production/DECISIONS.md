@@ -12,6 +12,31 @@
 - Folgen:
 ```
 
+### D-0016 – Charakter-Regeln als reine Module, Charakter optional im Profil (T-0017, Logik)
+- Datum: 2026-12-18
+- Entschieden von: systems-programmer (Vorschlag an den Teamlead)
+- Kontext: T-0017. Rassen, Attribute, Stufen, XP und abgeleitete Werte brauchen einen testbaren Kern; Spielregeln laut `stats.md`/`races.md`.
+- Entscheidung:
+  1. Alle Regeln stehen in reinen Modulen unter `src/shared/` (`StatRules`, `Progression`, `RaceRules`, `ClassRules`, `DerivedStats`, `CharacterRules`) und lesen ausschließlich `data/balance/`. Jedes Modul prüft seine Daten beim Laden; ein Fehler bricht den Serverstart ab.
+  2. Der Charakter liegt als optionales Feld `character` im Profil (fehlt = Erstellung offen). Kein Profil-Versionssprung, weil ein fehlendes Feld als leer gilt und noch kein Live-Start war; Invariante (verteilte + freie Punkte = Punkte der Stufe) wird von `CharacterRules.validate` vor jeder Nutzung geprüft, beschädigte Datensätze werden nie verändert.
+  3. Erstellung = Rasse + Startklasse (nur Grundklassen). Stufe 1 hat 0 Statpunkte; verteilt wird erst nach Aufstiegen. `AllocateStats` sendet sechs Ganzzahlen (keine Tabelle, wegen Gateway-Regel D-0013 Punkt 3).
+  4. `races.json` bekommt `order` (Auswahlreihenfolge, JSON-Objekte haben keine feste Reihenfolge); Rassen-Zubehör als Datenhaken in `data/balance/raceAccessories.json` (Id, Art, Roblox-Attachment, Modell-Verweis leer), Zuordnung ist ein Platzhalter-Vorschlag.
+  5. Annahmen: Umverteil-Sperre (24 h) gilt nur für kostenpflichtiges Umverteilen (ab Stufe 11); XP-Überlauf auf Stufe 100 wird als `classPointsPending` vorgemerkt; Kampf-XP wird auf ganze Zahlen gerundet.
+- Verworfene Alternativen: Profilversion 3 mit leerer Migration (ohne Nutzen vor dem Live-Start); Tabelle als Client-Argument (verstößt gegen Gateway-Regel); Zahlen als Konstanten im Code (verstößt gegen CLAUDE.md).
+- Folgen: `design/tech/architecture.md` (Abschnitt „Charakter“, Remote-Liste), `production/handoffs/T-0017.md`. Nummer D-0016 ggf. umnummerieren, falls parallel doppelt vergeben.
+
+### D-0015 – Level-Pipeline: Legende erweitert, zwei Ausgangszeichen, Modular-Kit mit Platzhaltern (T-0020, T-0015 Teil b)
+- Datum: 2026-12-18
+- Entschieden von: systems-programmer (Vorschlag an den Teamlead; Legende mit Freigabe des Teamleads erweitert)
+- Kontext: AP-14. `R` und Ebenen-Ausgänge fehlten im Parser (T-0015 b, Weltplan Offener Punkt 6); der LevelBuilder baute nur graue Blöcke.
+- Entscheidung:
+  1. Neue Zeichen: `1` bis `9` (Blöcke), `~` Wasser, `R` Rückkehrpunkt, `W` Wegstein, `M` Monster-Spawnpunkt, `H` Hort-Bereich, `<` Ausgang nach n-1, `>` Ausgang nach n+1. Statt eines Ausgangszeichens zwei, weil die Richtung sonst unbekannt wäre.
+  2. Der Parser erzwingt: ein `P`, höchstens ein `R` und ein `W`, `H`, `<` und `>` je als eine zusammenhängende Gruppe (Kantenberührung). Die Pflicht-/Verbotstabelle je Ebenentyp (`normal`, `waystone`, `village`, `capital`, `boss`) liegt in `LevelParser.checkRules`; der Ebenentyp kommt später aus der Ebenenliste.
+  3. Modular-Kit: `KitMapping` (rein) ordnet Felder Bauteil-Namen zu, `KitImporter` klont Modelle aus `ReplicatedStorage.Kit` bzw. `ReplicatedStorage` oder baut Platzhalter in Sollgröße. Marker (`R`, `W`, `M`, `H`, `<`, `>`) tragen CollectionService-Tags; der Spielerstart bleibt immer eine `SpawnLocation`.
+  4. Wasser ist vorerst ein durchlässiger Platzhalter-Part über einem Bett (kein Terrain-Wasser); Schwimmen ist offen.
+- Verworfene Alternativen: ein Ausgangszeichen plus Richtungsdatei (zweite Datei je Level, leicht inkonsistent); Marker nur über Namen finden (brüchig); Wasser als Terrain (Entscheidung Terrain/Parts steht aus, `art-style.md` Abschnitt 9).
+- Folgen: `design/levels/legend.md`, `design/tech/architecture.md`, `data/balance/world.json` (6 neue Schlüssel), `data/levels/probewelt.txt`. Falls die Nummer D-0015 parallel doppelt vergeben wurde, bitte umnummerieren.
+
 ### D-0014 – Selene läuft in GitHub Actions
 - Datum: 2026-12-18
 - Entschieden von: Mensch (Weg B)

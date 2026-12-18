@@ -11,6 +11,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CharacterRules = require(ReplicatedStorage.Shared.CharacterRules)
 local ProfileMigrations = require(ReplicatedStorage.Shared.ProfileMigrations)
 
 export type ProfileData = {
@@ -29,6 +30,7 @@ export type ProfileData = {
 	cooldowns: { [string]: number }, -- v2: [aktion] = erlaubtAb (2.7)
 	legendary: string?, -- legendäre Klasse (Verweis, Wahrheit im Weltzustand, 5.3); fehlt = keine
 	presenceDay: number?, -- Tagesnummer UTC des letzten Presence-Eintrags (5.6)
+	character: CharacterRules.CharacterData?, -- Rasse, Startklasse, Stufe, Erfahrung, Statpunkte (T-0017); fehlt = noch nicht erstellt
 }
 
 local ProfileTemplate = {}

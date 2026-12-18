@@ -38,6 +38,21 @@ function Expect.contains(text: string?, part: string, label: string?): ()
 	end
 end
 
+-- Prüft |actual - expected| <= tolerance (für Gleitkommawerte).
+function Expect.near(actual: number, expected: number, tolerance: number, label: string?): ()
+	if not (math.abs(actual - expected) <= tolerance) then
+		fail(
+			label,
+			string.format(
+				"erwartet %s ± %s, ist %s",
+				tostring(expected),
+				tostring(tolerance),
+				tostring(actual)
+			)
+		)
+	end
+end
+
 -- Sucht den ersten Unterschied zwischen zwei Werten (Tabellen rekursiv). Rückgabe: Pfad + Werte oder nil.
 local function firstDifference(actual: any, expected: any, path: string): string?
 	if type(actual) == "table" and type(expected) == "table" then

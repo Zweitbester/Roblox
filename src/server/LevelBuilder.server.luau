@@ -3,38 +3,20 @@
 -- Quelle: ReplicatedStorage.Data.levels.<LEVEL_NAME> (StringValue aus data/levels/<name>.txt)
 -- Maße: ReplicatedStorage.Data.balance.world (aus data/balance/world.json)
 -- Koordinaten: Levelmitte = Weltursprung, Bodenoberkante bei Y = 0, Reihe nach unten = +Z.
--- Details: design/tech/architecture.md, Abschnitt „Level-Format und Aufbau“.
+-- Zeichen -> Bauteile: KitMapping; Bauen (Kit-Modell oder Platzhalter): KitImporter.
+-- Details: design/tech/architecture.md, Abschnitte „Level-Format und Aufbau“ und „Modular-Kit“.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
+local KitMapping = require(ReplicatedStorage.Shared.KitMapping)
 local LevelParser = require(ReplicatedStorage.Shared.LevelParser)
+local KitImporter = require(ServerScriptService.Server.KitImporter)
 
 local LEVEL_NAME = "testwelt"
 local LEVEL_FOLDER_NAME = "Level"
 local LOG_PREFIX = "[LevelBuilder]"
-
-type WorldConfig = {
-	cellSize: number,
-	floorThickness: number,
-	wallHeight: number,
-	stepHeight: number,
-}
-
-type PartStyle = {
-	color: BrickColor,
-	material: Enum.Material,
-}
-
-local WORLD_KEYS: { string } = { "cellSize", "floorThickness", "wallHeight", "stepHeight" }
-
--- Nur zur Unterscheidung im Test, kein Art-Style.
-local STYLE: { [string]: PartStyle } = {
-	floor = { color = BrickColor.new("Medium stone grey"), material = Enum.Material.Concrete },
-	spawn = { color = BrickColor.new("Bright green"), material = Enum.Material.SmoothPlastic },
-	wall = { color = BrickColor.new("Dark stone grey"), material = Enum.Material.Brick },
-	block = { color = BrickColor.new("Bright orange"), material = Enum.Material.Wood },
-}
 
 -- Fehlermeldung für error(..., 0): ohne Skriptpfad, mit Präfix und Hinweis.
 local function failure(message: string): string
@@ -49,28 +31,13 @@ local function findChildOfClass(parent: Instance, name: string, className: strin
 	return child
 end
 
-local function readWorldConfig(): WorldConfig
+local function readWorldConfig(): KitMapping.Config
 	local raw: any = require(ReplicatedStorage.Data.balance.world)
-	if typeof(raw) ~= "table" then
-		error(failure("data/balance/world.json enthält keine Tabelle."), 0)
+	local config, err = KitMapping.readConfig(raw)
+	if config == nil then
+		error(failure(err or "data/balance/world.json ist ungültig."), 0)
 	end
-	for _, key in WORLD_KEYS do
-		local value = raw[key]
-		if typeof(value) ~= "number" or value <= 0 then
-			local message = string.format(
-				"data/balance/world.json: %q muss eine Zahl größer 0 sein (ist %s).",
-				key,
-				tostring(value)
-			)
-			error(failure(message), 0)
-		end
-	end
-	return {
-		cellSize = raw.cellSize,
-		floorThickness = raw.floorThickness,
-		wallHeight = raw.wallHeight,
-		stepHeight = raw.stepHeight,
-	}
+	return config
 end
 
 local function readLevel(): LevelParser.Level
@@ -85,77 +52,11 @@ local function readLevel(): LevelParser.Level
 	return level
 end
 
-local function applyStyle(
-	part: BasePart,
-	style: PartStyle,
-	name: string,
-	size: Vector3,
-	position: Vector3
-)
-	part.Name = name
-	part.Anchored = true
-	part.Size = size
-	part.Position = position
-	part.BrickColor = style.color
-	part.Material = style.material
-end
-
-local function buildLevel(level: LevelParser.Level, world: WorldConfig): Folder
-	local folder = Instance.new("Folder")
-	folder.Name = LEVEL_FOLDER_NAME
-
-	-- Mitte des Rasters liegt im Ursprung.
-	local centerColumn = (level.width + 1) / 2
-	local centerRow = (level.height + 1) / 2
-	local floorSize = Vector3.new(world.cellSize, world.floorThickness, world.cellSize)
-
-	for _, cell in level.cells do
-		local x = (cell.column - centerColumn) * world.cellSize
-		local z = (cell.row - centerRow) * world.cellSize
-		local cellName = string.format("%d_%d", cell.column, cell.row)
-		local floorPosition = Vector3.new(x, -world.floorThickness / 2, z)
-
-		-- Jedes Feld hat Boden; der Spielerstart ist selbst die Bodenplatte.
-		if cell.kind == "spawn" then
-			local spawnLocation = Instance.new("SpawnLocation")
-			applyStyle(spawnLocation, STYLE.spawn, "Spawn_" .. cellName, floorSize, floorPosition)
-			spawnLocation.Neutral = true
-			spawnLocation.Parent = folder
-		else
-			local floor = Instance.new("Part")
-			applyStyle(floor, STYLE.floor, "Floor_" .. cellName, floorSize, floorPosition)
-			floor.Parent = folder
-		end
-
-		-- Aufbauten stehen auf der Bodenoberkante (Y = 0).
-		local height = 0
-		local style = STYLE.floor
-		local prefix = ""
-		if cell.kind == "wall" then
-			height = world.wallHeight
-			style = STYLE.wall
-			prefix = "Wall_"
-		elseif cell.kind == "block" then
-			height = cell.steps * world.stepHeight
-			style = STYLE.block
-			prefix = "Block_"
-		end
-		if height > 0 then
-			local part = Instance.new("Part")
-			local size = Vector3.new(world.cellSize, height, world.cellSize)
-			applyStyle(part, style, prefix .. cellName, size, Vector3.new(x, height / 2, z))
-			part.Parent = folder
-		end
-	end
-
-	return folder
-end
-
 -- Erst alles prüfen und vollständig aufbauen, dann in einem Schritt einhängen:
 -- Bei einem Fehler entsteht keine halbe Welt.
 local world = readWorldConfig()
 local level = readLevel()
-local folder = buildLevel(level, world)
+local folder, stats = KitImporter.build(level, world, KitImporter.defaultRoots(), LEVEL_FOLDER_NAME)
 
 local oldFolder = Workspace:FindFirstChild(LEVEL_FOLDER_NAME)
 if oldFolder ~= nil then
@@ -164,11 +65,13 @@ end
 folder.Parent = Workspace
 
 local summary = string.format(
-	"%s Level %q gebaut: %d x %d Felder, %d Parts.",
+	"%s Level %q gebaut: %d x %d Felder, %d Bauteile (%d aus dem Kit, %d Platzhalter).",
 	LOG_PREFIX,
 	LEVEL_NAME,
 	level.width,
 	level.height,
-	#folder:GetChildren()
+	stats.parts,
+	stats.fromKit,
+	stats.placeholders
 )
 print(summary)

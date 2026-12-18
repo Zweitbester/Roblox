@@ -1,5 +1,6 @@
 --!strict
--- Tests für ReplicatedStorage.Shared.LevelParser (T-0002).
+-- Tests für ReplicatedStorage.Shared.LevelParser (T-0002, erweitert in T-0020: Zeichen für Höhen, Wasser,
+-- Spawns, Horte, Wegsteine, Rückkehrpunkt, Ausgänge und die Regeln je Ebenentyp).
 -- Läuft in Studio über ServerScriptService.Server.TestRunner (Run oder Play).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,6 +43,210 @@ tests["fehlendes oder doppeltes P wird gemeldet"] = function()
 	local doubleLevel, doubleErr = LevelParser.parse("####\n#PP#\n####")
 	Expect.isNil(doubleLevel, "Level mit zwei P")
 	Expect.truthy(doubleErr, "Fehlermeldung mit zwei P")
+end
+
+local function parseOk(text: string): LevelParser.Level
+	local level, err = LevelParser.parse(text)
+	assert(level, "Level ungültig: " .. tostring(err))
+	return level
+end
+
+local function cellAt(level: LevelParser.Level, column: number, row: number): LevelParser.Cell
+	for _, cell in level.cells do
+		if cell.column == column and cell.row == row then
+			return cell
+		end
+	end
+	error(string.format("kein Feld in Reihe %d, Spalte %d", row, column))
+end
+
+local function readDataLevel(name: string): string
+	local levels = ReplicatedStorage.Data.levels
+	local source = levels:FindFirstChild(name)
+	assert(source and source:IsA("StringValue"), "Datei data/levels/" .. name .. ".txt fehlt")
+	return source.Value
+end
+
+tests["alle neuen Zeichen werden als Feldart erkannt"] = function()
+	local level = parseOk("#########\n#P.R~MHW#\n#<>123.#\n#456789.#\n#########")
+	Expect.equal(#level.cells, 44, "Anzahl Felder")
+	Expect.equal(cellAt(level, 4, 2).kind, "returnPoint", "R")
+	Expect.equal(cellAt(level, 5, 2).kind, "water", "~")
+	Expect.equal(cellAt(level, 6, 2).kind, "monsterSpawn", "M")
+	Expect.equal(cellAt(level, 7, 2).kind, "hort", "H")
+	Expect.equal(cellAt(level, 8, 2).kind, "waystone", "W")
+	Expect.equal(cellAt(level, 2, 3).kind, "exitDown", "<")
+	Expect.equal(cellAt(level, 3, 3).kind, "exitUp", ">")
+	Expect.equal(level.returnPoint, cellAt(level, 4, 2), "Level.returnPoint")
+	Expect.equal(level.waystone, cellAt(level, 8, 2), "Level.waystone")
+	Expect.equal(#level.monsterSpawns, 1, "Monster-Spawns")
+	Expect.equal(#level.hortCells, 1, "Hort-Felder")
+	Expect.equal(#level.exitsDown, 1, "Ausgänge nach unten")
+	Expect.equal(#level.exitsUp, 1, "Ausgänge nach oben")
+end
+
+tests["Blöcke von 1 bis 9 Stufen"] = function()
+	local level = parseOk("P123456789")
+	for steps = 1, 9 do
+		local cell = cellAt(level, steps + 1, 1)
+		Expect.equal(cell.kind, "block", "Art bei " .. steps)
+		Expect.equal(cell.steps, steps, "Stufen bei " .. steps)
+	end
+	local _, err = LevelParser.parse("P0")
+	Expect.contains(err, "Reihe 1, Spalte 2", "0 ist kein Zeichen")
+end
+
+tests["unbekanntes Zeichen nennt die erlaubten Zeichen"] = function()
+	local level, err = LevelParser.parse("P.x")
+	Expect.isNil(level, "Level")
+	Expect.contains(err, "Reihe 1, Spalte 3", "Position")
+	for _, char in { "R", "M", "H", "W", "~", "<", ">" } do
+		Expect.contains(err, '"' .. char .. '"', "erlaubtes Zeichen " .. char)
+	end
+end
+
+tests["ohne neue Zeichen sind die neuen Felder leer"] = function()
+	local level = parseOk("#P.#")
+	Expect.isNil(level.returnPoint, "returnPoint")
+	Expect.isNil(level.waystone, "waystone")
+	Expect.equal(#level.monsterSpawns, 0, "monsterSpawns")
+	Expect.equal(#level.hortCells, 0, "hortCells")
+	Expect.equal(#level.exitsDown, 0, "exitsDown")
+	Expect.equal(#level.exitsUp, 0, "exitsUp")
+end
+
+tests["mehr als ein R oder W wird mit Positionen gemeldet"] = function()
+	local rLevel, rErr = LevelParser.parse("PR\n.R")
+	Expect.isNil(rLevel, "Level mit zwei R")
+	Expect.contains(rErr, "Reihe 1, Spalte 2", "erstes R")
+	Expect.contains(rErr, "Reihe 2, Spalte 2", "zweites R")
+	Expect.contains(rErr, '"R"', "Zeichen")
+
+	local wLevel, wErr = LevelParser.parse("PWW")
+	Expect.isNil(wLevel, "Level mit zwei W")
+	Expect.contains(wErr, "Wegsteine", "Bezeichnung")
+	Expect.contains(wErr, "Spalte 3", "Position")
+end
+
+tests["Hort-Bereich muss zusammenhängen"] = function()
+	local ok = parseOk("PHH\n..H")
+	Expect.equal(#ok.hortCells, 3, "zusammenhängender Hort")
+
+	local split, err = LevelParser.parse("PH.H")
+	Expect.isNil(split, "getrennter Hort")
+	Expect.contains(err, "2 getrennte Gruppen", "Anzahl Gruppen")
+	Expect.contains(err, "Spalte 2", "erste Gruppe")
+	Expect.contains(err, "Spalte 4", "zweite Gruppe")
+
+	local diagonal, diagonalErr = LevelParser.parse("PH.\n..H")
+	Expect.isNil(diagonal, "diagonal ist nicht zusammenhängend")
+	Expect.truthy(diagonalErr, "Meldung bei diagonalem Hort")
+end
+
+tests["Ausgänge sind je Richtung eine zusammenhängende Gruppe"] = function()
+	local ok = parseOk("P<<\n.<>\n.>>")
+	Expect.equal(#ok.exitsDown, 3, "Felder von <")
+	Expect.equal(#ok.exitsUp, 3, "Felder von >")
+
+	local downLevel, downErr = LevelParser.parse("P<.<")
+	Expect.isNil(downLevel, "getrennte <")
+	Expect.contains(downErr, '"<"', "Zeichen <")
+	Expect.contains(downErr, "2 getrennte Gruppen", "Anzahl")
+
+	local upLevel, upErr = LevelParser.parse("P>.>")
+	Expect.isNil(upLevel, "getrennte >")
+	Expect.contains(upErr, '">"', "Zeichen >")
+end
+
+tests["Testwelt und Probewelt lassen sich lesen"] = function()
+	local testwelt = parseOk(readDataLevel("testwelt"))
+	Expect.equal(testwelt.width, 24, "Testwelt Breite")
+	Expect.equal(testwelt.height, 12, "Testwelt Höhe")
+	Expect.isNil(testwelt.returnPoint, "Testwelt ohne R")
+	Expect.equal(#testwelt.exitsUp, 0, "Testwelt ohne Ausgänge")
+
+	local probe = parseOk(readDataLevel("probewelt"))
+	Expect.equal(probe.width, 24, "Probewelt Breite")
+	Expect.equal(probe.height, 14, "Probewelt Höhe")
+	Expect.truthy(probe.returnPoint, "Probewelt hat R")
+	Expect.truthy(probe.waystone, "Probewelt hat W")
+	Expect.equal(#probe.monsterSpawns, 3, "Probewelt Monster-Spawns")
+	Expect.equal(#probe.hortCells, 9, "Probewelt Hort-Felder")
+	Expect.equal(#probe.exitsDown, 2, "Probewelt Ausgang <")
+	Expect.equal(#probe.exitsUp, 2, "Probewelt Ausgang >")
+end
+
+-- Gültige Beispiele je Ebenentyp (P ist in jedem Level nötig).
+local VALID_LAYERS: { [string]: string } = {
+	normal = "#P<>#",
+	waystone = "#PW<>#",
+	village = "#PR<>#",
+	capital = "#PW>#",
+	boss = "#PR<#",
+}
+
+tests["checkRules: je Ebenentyp ein gültiges Level"] = function()
+	for layerKind, text in VALID_LAYERS do
+		local ok, err = LevelParser.checkRules(parseOk(text), layerKind)
+		Expect.equal(ok, true, layerKind .. " gültig")
+		Expect.isNil(err, layerKind .. " Meldung")
+	end
+end
+
+tests["checkRules: Verstöße werden benannt"] = function()
+	local cases: { { kind: string, text: string, expected: string } } = {
+		{
+			kind = "normal",
+			text = "#PR<>#",
+			expected = 'Rückkehrpunkt "R" ist hier nicht erlaubt',
+		},
+		{ kind = "normal", text = "#PW<>#", expected = 'Wegstein "W" ist hier nicht erlaubt' },
+		{ kind = "normal", text = "#P>#", expected = 'Ausgang zur niedrigeren Ebene "<" fehlt' },
+		{ kind = "waystone", text = "#P<>#", expected = 'Wegstein "W" fehlt' },
+		{ kind = "village", text = "#P<>#", expected = 'Rückkehrpunkt "R" fehlt' },
+		{ kind = "village", text = "#PRW<>#", expected = 'Wegstein "W" ist hier nicht erlaubt' },
+		{
+			kind = "capital",
+			text = "#PWR>#",
+			expected = 'Rückkehrpunkt "R" ist hier nicht erlaubt',
+		},
+		{ kind = "capital", text = "#PW<#", expected = 'Ausgang zur höheren Ebene ">" fehlt' },
+		{ kind = "capital", text = "#PW>H#", expected = 'Hort-Bereich "H" ist hier nicht erlaubt' },
+		{
+			kind = "boss",
+			text = "#PR<>#",
+			expected = 'Ausgang zur höheren Ebene ">" ist hier nicht erlaubt',
+		},
+		{ kind = "boss", text = "#P<#", expected = 'Rückkehrpunkt "R" fehlt' },
+	}
+	for _, case in cases do
+		local ok, err = LevelParser.checkRules(parseOk(case.text), case.kind)
+		local label = case.kind .. " " .. case.text
+		Expect.equal(ok, false, label)
+		Expect.contains(err, case.expected, label)
+	end
+end
+
+tests["checkRules: Hort ist auf normalen Ebenen und im Dorf erlaubt, mehrere Verstöße in einer Meldung"] = function()
+	Expect.equal(
+		LevelParser.checkRules(parseOk("#P<>H#"), "normal"),
+		true,
+		"Hort auf normaler Ebene"
+	)
+	Expect.equal(LevelParser.checkRules(parseOk("#PR<>H#"), "village"), true, "Hort im Dorf")
+
+	local ok, err = LevelParser.checkRules(parseOk("#PW#"), "village")
+	Expect.equal(ok, false, "mehrere Verstöße")
+	Expect.contains(err, 'Rückkehrpunkt "R" fehlt', "erster Verstoß")
+	Expect.contains(err, 'Wegstein "W" ist hier nicht erlaubt', "zweiter Verstoß")
+	Expect.contains(err, 'Ausgang zur höheren Ebene ">" fehlt', "dritter Verstoß")
+end
+
+tests["checkRules: unbekannter Ebenentyp"] = function()
+	local ok, err = LevelParser.checkRules(parseOk("#P#"), "dungeon")
+	Expect.equal(ok, false, "Ergebnis")
+	Expect.contains(err, "dungeon", "genannter Typ")
+	Expect.contains(err, "village", "Liste der Typen")
 end
 
 return tests

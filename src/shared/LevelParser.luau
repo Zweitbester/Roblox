@@ -1,15 +1,26 @@
 --!strict
--- LevelParser: wandelt ASCII-Level-Text in eine Liste von Feldern um.
+-- LevelParser: wandelt ASCII-Level-Text in eine Liste von Feldern um und prüft die Ebenenregeln.
 -- Rein: keine Roblox-Dienste; Tests in tests/LevelParser.spec.luau (Studio-TestRunner).
--- Format und Legende: design/tech/architecture.md, Abschnitt „Level-Format“.
+-- Format und Legende: design/levels/legend.md und design/tech/architecture.md, Abschnitt „Level-Format“.
 
-export type CellKind = "floor" | "wall" | "spawn" | "block"
+export type CellKind =
+	"floor"
+	| "wall"
+	| "spawn"
+	| "block"
+	| "water"
+	| "returnPoint"
+	| "waystone"
+	| "monsterSpawn"
+	| "hort"
+	| "exitDown"
+	| "exitUp"
 
 export type Cell = {
 	column: number, -- 1-basiert, von links
 	row: number, -- 1-basiert, von oben
 	kind: CellKind,
-	steps: number, -- Stufen eines Blocks (1 bis 3), sonst 0
+	steps: number, -- Stufen eines Blocks (1 bis 9), sonst 0
 }
 
 export type Level = {
@@ -17,7 +28,22 @@ export type Level = {
 	width: number, -- größte Spalte mit einem Feld
 	height: number, -- größte Reihe mit einem Feld
 	spawn: Cell, -- das einzige Feld mit „P“
+	returnPoint: Cell?, -- das Feld mit „R“ (höchstens eines)
+	waystone: Cell?, -- das Feld mit „W“ (höchstens eines)
+	monsterSpawns: { Cell }, -- alle Felder mit „M“
+	hortCells: { Cell }, -- alle Felder mit „H“ (ein zusammenhängender Bereich)
+	exitsDown: { Cell }, -- alle Felder mit „<“ (Ausgang zur Ebene n-1, eine Gruppe)
+	exitsUp: { Cell }, -- alle Felder mit „>“ (Ausgang zur Ebene n+1, eine Gruppe)
 }
+
+-- Ebenentypen für checkRules (design/levels/legend.md, Abschnitt „Regeln je Ebenentyp“).
+export type LayerKind = "normal" | "waystone" | "village" | "capital" | "boss"
+
+type Need = "required" | "forbidden" | "optional"
+
+type Feature = "returnPoint" | "waystone" | "exitDown" | "exitUp" | "hort"
+
+type LayerRules = { [Feature]: Need }
 
 type LegendEntry = {
 	kind: CellKind,
@@ -26,16 +52,89 @@ type LegendEntry = {
 
 local EMPTY_CHAR = " "
 local UTF8_BOM = "\u{FEFF}"
-local ALLOWED_CHARS = 'Leerzeichen, ".", "#", "P", "1", "2", "3"'
+local MAX_BLOCK_STEPS = 9
+local ALLOWED_CHARS = 'Leerzeichen, ".", "#", "P", "R", "M", "H", "W", "~", "<", ">", "1" bis "9"'
+
+-- Nachbarschaft für „zusammenhängend“: nur über Kanten, nicht diagonal.
+local NEIGHBOURS = {
+	{ dx = 1, dy = 0 },
+	{ dx = -1, dy = 0 },
+	{ dx = 0, dy = 1 },
+	{ dx = 0, dy = -1 },
+}
+-- Schlüssel eines Feldes = Reihe * Faktor + Spalte; der Faktor liegt über jeder möglichen Spalte.
+local CELL_KEY_STRIDE = 1000000
 
 local LEGEND: { [string]: LegendEntry } = {
 	["."] = { kind = "floor", steps = 0 },
 	["#"] = { kind = "wall", steps = 0 },
 	["P"] = { kind = "spawn", steps = 0 },
-	["1"] = { kind = "block", steps = 1 },
-	["2"] = { kind = "block", steps = 2 },
-	["3"] = { kind = "block", steps = 3 },
+	["R"] = { kind = "returnPoint", steps = 0 },
+	["M"] = { kind = "monsterSpawn", steps = 0 },
+	["H"] = { kind = "hort", steps = 0 },
+	["W"] = { kind = "waystone", steps = 0 },
+	["~"] = { kind = "water", steps = 0 },
+	["<"] = { kind = "exitDown", steps = 0 },
+	[">"] = { kind = "exitUp", steps = 0 },
 }
+for steps = 1, MAX_BLOCK_STEPS do
+	LEGEND[tostring(steps)] = { kind = "block", steps = steps }
+end
+
+local FEATURE_ORDER: { Feature } = { "returnPoint", "waystone", "exitDown", "exitUp", "hort" }
+
+local FEATURE_LABELS: { [Feature]: string } = {
+	returnPoint = 'Rückkehrpunkt "R"',
+	waystone = 'Wegstein "W"',
+	exitDown = 'Ausgang zur niedrigeren Ebene "<"',
+	exitUp = 'Ausgang zur höheren Ebene ">"',
+	hort = 'Hort-Bereich "H"',
+}
+
+-- Regeln je Ebenentyp (Quelle: design/levels/legend.md und design/world/world-plan.md).
+local LAYER_RULES: { [string]: LayerRules } = {
+	normal = {
+		returnPoint = "forbidden",
+		waystone = "forbidden",
+		exitDown = "required",
+		exitUp = "required",
+		hort = "optional",
+	},
+	-- Ebenen 5, 15 ... 95
+	waystone = {
+		returnPoint = "forbidden",
+		waystone = "required",
+		exitDown = "required",
+		exitUp = "required",
+		hort = "optional",
+	},
+	-- Dorf-Ebene; der Hort-Bereich ist die Zone, die das Dorf bei Eroberung belegt.
+	village = {
+		returnPoint = "required",
+		waystone = "forbidden",
+		exitDown = "required",
+		exitUp = "required",
+		hort = "optional",
+	},
+	-- Hauptstadt x1: Zugang von unten über das Themen-Tor bzw. Portal, daher "<" optional.
+	capital = {
+		returnPoint = "forbidden",
+		waystone = "required",
+		exitDown = "optional",
+		exitUp = "required",
+		hort = "forbidden",
+	},
+	-- Boss-Ebene x0: kein Ausgang nach oben (Themen-Tor liegt hinter der Arena).
+	boss = {
+		returnPoint = "required",
+		waystone = "forbidden",
+		exitDown = "required",
+		exitUp = "forbidden",
+		hort = "forbidden",
+	},
+}
+
+local LAYER_KIND_NAMES = "normal, waystone, village, capital, boss"
 
 local LevelParser = {}
 
@@ -47,6 +146,73 @@ local function describeCells(cells: { Cell }): string
 	return table.concat(parts, "; ")
 end
 
+local function cellKey(column: number, row: number): number
+	return row * CELL_KEY_STRIDE + column
+end
+
+-- Zerlegt die Felder in über Kanten zusammenhängende Gruppen. Rückgabe: je Gruppe das erste Feld
+-- in Lesereihenfolge.
+local function groupStarts(cells: { Cell }): { Cell }
+	local lookup: { [number]: Cell } = {}
+	for _, cell in cells do
+		lookup[cellKey(cell.column, cell.row)] = cell
+	end
+
+	local seen: { [number]: boolean } = {}
+	local starts: { Cell } = {}
+	for _, cell in cells do
+		local key = cellKey(cell.column, cell.row)
+		if not seen[key] then
+			seen[key] = true
+			table.insert(starts, cell)
+			local stack: { Cell } = { cell }
+			while #stack > 0 do
+				local current = table.remove(stack) :: Cell
+				for _, offset in NEIGHBOURS do
+					local neighbourKey =
+						cellKey(current.column + offset.dx, current.row + offset.dy)
+					local neighbour = lookup[neighbourKey]
+					if neighbour ~= nil and not seen[neighbourKey] then
+						seen[neighbourKey] = true
+						table.insert(stack, neighbour)
+					end
+				end
+			end
+		end
+	end
+	return starts
+end
+
+-- Meldung, wenn die Felder mehr als eine zusammenhängende Gruppe bilden, sonst nil.
+local function splitGroupsMessage(cells: { Cell }, label: string, hint: string): string?
+	local starts = groupStarts(cells)
+	if #starts <= 1 then
+		return nil
+	end
+	return string.format(
+		"%s bildet %d getrennte Gruppen (jeweils beginnend bei %s). %s",
+		label,
+		#starts,
+		describeCells(starts),
+		hint
+	)
+end
+
+-- Meldung, wenn ein Einzelzeichen öfter als einmal vorkommt, sonst nil.
+local function duplicateMessage(cells: { Cell }, char: string, meaning: string): string?
+	if #cells <= 1 then
+		return nil
+	end
+	return string.format(
+		'%d Mal %s "%s" gefunden (%s). Höchstens ein "%s" je Level.',
+		#cells,
+		meaning,
+		char,
+		describeCells(cells),
+		char
+	)
+end
+
 -- Liest einen Level-Text. Gibt bei Erfolg (level, nil) zurück, sonst (nil, Fehlermeldung).
 -- Zeilenenden LF oder CRLF; eine führende UTF-8-BOM wird ignoriert.
 function LevelParser.parse(text: string): (Level?, string?)
@@ -56,7 +222,15 @@ function LevelParser.parse(text: string): (Level?, string?)
 	end
 
 	local cells: { Cell } = {}
-	local spawns: { Cell } = {}
+	local byKind: { [CellKind]: { Cell } } = {
+		spawn = {},
+		returnPoint = {},
+		waystone = {},
+		monsterSpawn = {},
+		hort = {},
+		exitDown = {},
+		exitUp = {},
+	}
 	local width = 0
 	local height = 0
 
@@ -84,8 +258,9 @@ function LevelParser.parse(text: string): (Level?, string?)
 					steps = entry.steps,
 				}
 				table.insert(cells, cell)
-				if entry.kind == "spawn" then
-					table.insert(spawns, cell)
+				local list = byKind[entry.kind]
+				if list ~= nil then
+					table.insert(list, cell)
 				end
 				width = math.max(width, column)
 				height = math.max(height, row)
@@ -93,6 +268,7 @@ function LevelParser.parse(text: string): (Level?, string?)
 		end
 	end
 
+	local spawns = byKind.spawn
 	if #spawns == 0 then
 		return nil, 'Kein Spielerstart "P" gefunden. Genau ein "P" ist nötig.'
 	end
@@ -105,13 +281,83 @@ function LevelParser.parse(text: string): (Level?, string?)
 		return nil, message
 	end
 
+	local duplicate = duplicateMessage(byKind.returnPoint, "R", "Rückkehrpunkte")
+		or duplicateMessage(byKind.waystone, "W", "Wegsteine")
+	if duplicate ~= nil then
+		return nil, duplicate
+	end
+
+	local split = splitGroupsMessage(
+		byKind.hort,
+		'Hort-Bereich "H"',
+		"Ein Hort ist ein zusammenhängender Bereich (Felder berühren sich an den Kanten)."
+	) or splitGroupsMessage(
+		byKind.exitDown,
+		'Ausgang "<"',
+		"Ein Ausgang ist eine zusammenhängende Gruppe von Feldern (Tor, Treppe)."
+	) or splitGroupsMessage(
+		byKind.exitUp,
+		'Ausgang ">"',
+		"Ein Ausgang ist eine zusammenhängende Gruppe von Feldern (Tor, Treppe)."
+	)
+	if split ~= nil then
+		return nil, split
+	end
+
 	local level: Level = {
 		cells = cells,
 		width = width,
 		height = height,
 		spawn = spawns[1],
+		returnPoint = byKind.returnPoint[1],
+		waystone = byKind.waystone[1],
+		monsterSpawns = byKind.monsterSpawn,
+		hortCells = byKind.hort,
+		exitsDown = byKind.exitDown,
+		exitsUp = byKind.exitUp,
 	}
 	return level, nil
+end
+
+-- Prüft ein gelesenes Level gegen die Regeln seines Ebenentyps (normal, waystone, village, capital,
+-- boss). Gibt (true, nil) oder (false, Meldung mit allen Verstößen) zurück.
+function LevelParser.checkRules(level: Level, layerKind: string): (boolean, string?)
+	local rules = LAYER_RULES[layerKind]
+	if rules == nil then
+		local message = string.format(
+			"Unbekannter Ebenentyp %q. Erlaubt: %s.",
+			tostring(layerKind),
+			LAYER_KIND_NAMES
+		)
+		return false, message
+	end
+
+	local present: { [Feature]: boolean } = {
+		returnPoint = level.returnPoint ~= nil,
+		waystone = level.waystone ~= nil,
+		exitDown = #level.exitsDown > 0,
+		exitUp = #level.exitsUp > 0,
+		hort = #level.hortCells > 0,
+	}
+
+	local problems: { string } = {}
+	for _, feature in FEATURE_ORDER do
+		local need = rules[feature]
+		if need == "required" and not present[feature] then
+			table.insert(problems, string.format("%s fehlt.", FEATURE_LABELS[feature]))
+		elseif need == "forbidden" and present[feature] then
+			table.insert(
+				problems,
+				string.format("%s ist hier nicht erlaubt.", FEATURE_LABELS[feature])
+			)
+		end
+	end
+
+	if #problems > 0 then
+		local message = string.format('Ebenentyp "%s": %s', layerKind, table.concat(problems, " "))
+		return false, message
+	end
+	return true, nil
 end
 
 return LevelParser

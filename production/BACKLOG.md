@@ -231,7 +231,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: Prüfung offen (Selene blockiert, Studio-Tests durch Mensch)
+- Status: erledigt (CI grün, Studio: 51 bestanden)
 - Abhängig von: D-0012 (ProfileStore freigegeben, Download durch Agent erlaubt)
 - Kontext lesen: `design/tech/architecture.md`, `design/tech/feasibility.md` Abschnitt 6, D-0010
 - Ziel: PlayerData über ProfileStore (Session-Sperre, Version, Migration v1→v2 laut architecture.md), Remote-Gateway mit zentraler Prüfung (Typ, Bereich, Rate), Item-Registry (Unikate, `UpdateAsync`), Regionen-Raster, Place-Struktur (Hub + Themen-Places in `default.project.json`)
@@ -245,7 +245,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer (Logik), danach gameplay-programmer und ui-ux-designer (Charaktererstellung)
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: offen
+- Status: in Arbeit (Logik)
 - Abhängig von: T-0016
 - Kontext lesen: `design/systems/races.md`, `stats.md`, `data/balance/races.json`, `stats.json`, `progression.json`
 - Ziel: Rassen (Zubehör am Avatar), Attribute, Stufen und XP, abgeleitete Werte, Charaktererstellung (UI für Touch, Maus/Tastatur, Gamepad); alle Zahlen aus `data/balance/`
@@ -275,7 +275,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer, level-designer
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: offen
+- Status: in Arbeit
 - Abhängig von: T-0016 (Regionen-Raster), T-0015 Teil b
 - Kontext lesen: `design/levels/legend.md`, `design/world/world-plan.md`, `src/shared/LevelParser.luau`
 - Ziel: ASCII-Format erweitern (Höhen, Wasser, Spawns, Horte, Wegsteine, `R`, Ebenen-Ausgänge), Modular-Kit-Importer statt grauer Blöcke
@@ -293,9 +293,9 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: release-engineer
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: in Arbeit
+- Status: erledigt (erster Lauf grün, Run 50361314147)
 - Ziel: `.github/workflows/ci.yml` auf `ubuntu-latest`, bei Push und Pull Request auf `main`: Rokit-Werkzeuge aus `rokit.toml` installieren, `stylua --check src tests`, `selene generate-roblox-std` + `selene src tests`, `mkdir -p build && rojo build -o build/place.rbxl`, Place-Datei als Artefakt
 - Akzeptanzkriterien:
-  - [ ] Nur offizielle GitHub-Actions (`actions/*`) oder Installation über die offiziellen Releases; Fremd-Actions nur mit fester Commit-SHA und Begründung
-  - [ ] Keine Secrets nötig, minimale Rechte (`permissions: contents: read`)
-  - [ ] Ergebnis per `gh run list` lesbar
+  - [x] Nur offizielle GitHub-Actions (`actions/*`) oder Installation über die offiziellen Releases; Fremd-Actions nur mit fester Commit-SHA und Begründung
+  - [x] Keine Secrets nötig, minimale Rechte (`permissions: contents: read`)
+  - [x] Ergebnis per `gh run list` lesbar

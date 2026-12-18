@@ -16,10 +16,58 @@
 -- 	rate = { burst = 5, perSecond = 2 },
 -- },
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local RemoteValidator = require(script.Parent.RemoteValidator)
 
+-- Obergrenze und Anzahl der Attribute stammen aus den Balancing-Daten (data/balance/stats.json).
+local statsModule = ReplicatedStorage:WaitForChild("Data")
+	:WaitForChild("balance")
+	:WaitForChild("stats") :: ModuleScript
+local statsData: any = require(statsModule)
+
+local ID_MAX_LENGTH = 32 -- Bytes; Rassen- und Klassen-Ids (T-0017)
+
+-- AllocateStats: je Attribut (Reihenfolge wie stats.json) die zusätzlichen Punkte, 0 bis Obergrenze.
+local allocateParams: { RemoteValidator.ParamSpec } = {}
+for _ = 1, #statsData.attributes do
+	table.insert(allocateParams, {
+		kind = "integer",
+		min = 0,
+		max = statsData.attributeCapWithoutEquipment,
+	})
+end
+
 local definitions: { RemoteValidator.RemoteDefinition } = {
-	-- Noch keine Remotes: T-0016 liefert nur das Gerüst. Die Feature-Tickets tragen ihre Remotes hier ein.
+	-- T-0017 Charakter. Antworten (RemoteFunction): (ok: boolean, code: string); Codes in architecture.md.
+	{
+		name = "CreateCharacter",
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- raceId
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- classId (Startklasse)
+		},
+		rate = { burst = 2, perSecond = 0.5 },
+	},
+	{
+		name = "AllocateStats",
+		kind = "function",
+		params = allocateParams,
+		rate = { burst = 2, perSecond = 2 },
+	},
+	{
+		name = "GetCharacter",
+		kind = "function",
+		params = {},
+		rate = { burst = 3, perSecond = 1 },
+	},
+	-- Server -> Client: Charakter hat sich geändert (Argument: Ansicht des Charakters). Der Client sendet nie.
+	{
+		name = "CharacterChanged",
+		kind = "event",
+		params = {},
+		rate = { burst = 1, perSecond = 1 },
+	},
 }
 
 return definitions

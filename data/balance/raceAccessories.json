@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "source": "design/systems/races.md (Regel 6: Rasse als Zubehör am eigenen Avatar)",
+  "note": "Datenhaken für die Rassen-Darstellung (T-0017). Keine Modelle: model = leer, bis art/3D-Agenten Assets liefern. Die Zuordnung ist ein Platzhalter-Vorschlag und wird vom Art-Team bestätigt oder ersetzt. Rassen-Zubehör hat an seinem Befestigungspunkt Vorrang; was nicht passt, wird ausgeblendet, nie entfernt. Alles Zubehör ist ausblendbar (nur Aussehen, Boni bleiben). Zubehör ändert nie Größe, Proportionen oder Trefferfläche.",
+  "attachments": [
+    "HatAttachment",
+    "HairAttachment",
+    "FaceFrontAttachment",
+    "FaceCenterAttachment",
+    "NeckAttachment",
+    "BodyFrontAttachment",
+    "BodyBackAttachment",
+    "WaistBackAttachment",
+    "LeftShoulderAttachment",
+    "RightShoulderAttachment"
+  ],
+  "kinds": ["ears", "horns", "scales", "skinPattern", "eyes", "tail", "face", "shoulders"],
+  "accessories": {
+    "elfOhren": { "kind": "ears", "attachment": "HatAttachment", "model": "" },
+    "zwergBart": { "kind": "face", "attachment": "FaceFrontAttachment", "model": "" },
+    "halblingOhren": { "kind": "ears", "attachment": "HatAttachment", "model": "" },
+    "gnomNase": { "kind": "face", "attachment": "FaceCenterAttachment", "model": "" },
+    "orkHauer": { "kind": "face", "attachment": "FaceFrontAttachment", "model": "" },
+    "halbelfOhren": { "kind": "ears", "attachment": "HatAttachment", "model": "" },
+    "sarnSchuppen": { "kind": "scales", "attachment": "BodyBackAttachment", "model": "" },
+    "sarnHoerner": { "kind": "horns", "attachment": "HatAttachment", "model": "" },
+    "aschAdern": { "kind": "skinPattern", "attachment": "BodyFrontAttachment", "model": "" },
+    "lumariAugen": { "kind": "eyes", "attachment": "FaceFrontAttachment", "model": "" },
+    "steinSchultern": { "kind": "shoulders", "attachment": "LeftShoulderAttachment", "model": "" },
+    "felariOhren": { "kind": "ears", "attachment": "HatAttachment", "model": "" },
+    "felariSchwanz": { "kind": "tail", "attachment": "WaistBackAttachment", "model": "" }
+  },
+  "byRace": {
+    "mensch": [],
+    "elf": ["elfOhren"],
+    "zwerg": ["zwergBart"],
+    "halbling": ["halblingOhren"],
+    "gnom": ["gnomNase"],
+    "ork": ["orkHauer"],
+    "halbelf": ["halbelfOhren"],
+    "sarn": ["sarnSchuppen", "sarnHoerner"],
+    "aschgeborene": ["aschAdern"],
+    "lumari": ["lumariAugen"],
+    "steinhuenen": ["steinSchultern"],
+    "felari": ["felariOhren", "felariSchwanz"]
+  }
+}

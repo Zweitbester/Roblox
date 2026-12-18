@@ -4,5 +4,11 @@
   "wallHeight": 12,
   "stepHeight": 3,
   "mapGridSize": 64,
-  "regionCells": 16
+  "regionCells": 16,
+  "waterDepth": 3,
+  "waterSurfaceDrop": 0.5,
+  "markerHeight": 0.4,
+  "markerFootprint": 0.75,
+  "waystoneHeight": 6,
+  "waystoneFootprint": 0.5
 }

@@ -1,6 +1,6 @@
 # Architektur
 
-> Verantwortlich: systems-programmer. Wird mit jedem Kernsystem ergänzt. Stand T-0016: Testwelt (T-0002) und gemeinsame Bausteine (Spielerprofil, Remotes, Item-Registry, Regionen-Raster, Places).
+> Verantwortlich: systems-programmer. Wird mit jedem Kernsystem ergänzt. Stand T-0020: Testwelt (T-0002), gemeinsame Bausteine (Spielerprofil, Remotes, Item-Registry, Regionen-Raster, Places) Level-Pipeline mit Modular-Kit und Charakter-Regeln (T-0017).
 
 ## Überblick
 
@@ -14,7 +14,7 @@
 
 Grundsätze: Server ist Autorität. Logik ohne Roblox-Dienste liegt in reinen Modulen und wird in Studio mit dem TestRunner getestet (`tests/`, Abschnitt „Tests“). Werte für Balancing und Maße kommen aus `data/balance/`.
 
-Remotes: zentrale Liste mit Prüfregeln, derzeit leer (Abschnitt „Remotes“). DataStores: `PlayerData` (über ProfileStore, Abschnitt „Spielerprofil“), `UniqueItems` (Abschnitt „Item-Registry“).
+Remotes: zentrale Liste mit Prüfregeln (Abschnitt „Remotes“), derzeit nur die Charakter-Remotes. DataStores: `PlayerData` (über ProfileStore, Abschnitt „Spielerprofil“), `UniqueItems` (Abschnitt „Item-Registry“).
 
 Startreihenfolge auf dem Server: `Bootstrap.server.luau` bestimmt die Place-Rolle, legt die Remotes an und startet PlayerData. `LevelBuilder.server.luau` baut die Testwelt, `TestRunner.server.luau` läuft nur in Studio.
 
@@ -22,10 +22,14 @@ Startreihenfolge auf dem Server: `Bootstrap.server.luau` bestimmt die Place-Roll
 |---|---|---|---|
 | `ProfileMigrations` | `src/shared/` | ja | `ProfileMigrations.spec` |
 | `RemoteValidator`, `RateLimiter`, `RemoteDefinitions` | `src/shared/` | ja | `RemoteValidator.spec`, `RateLimiter.spec` |
+| `LevelParser`, `KitMapping` | `src/shared/` | ja | `LevelParser.spec`, `KitMapping.spec` |
+| `KitImporter` | `src/server/` | Instanzen ohne Welt (Studio) | `KitImporter.spec` |
 | `RegionGrid` | `src/shared/` | ja | `RegionGrid.spec` |
 | `PlaceRules` | `src/shared/` | ja | `PlaceRules.spec` |
 | `UniqueItemRules` | `src/server/` | ja | `UniqueItemRules.spec` |
 | `UniqueItems` | `src/server/` | mit `FakeDataStore` | `UniqueItems.spec` |
+| `StatRules`, `Progression`, `RaceRules`, `ClassRules`, `DerivedStats`, `CharacterRules` | `src/shared/` | ja | `StatRules.spec`, `Progression.spec`, `RaceRules.spec`, `ClassRules.spec`, `DerivedStats.spec`, `CharacterRules.spec`, `CharacterRemotes.spec` |
+| `CharacterService` | `src/server/` | nein (Regeln sind rein; Handler im Playtest) | – |
 | `PlayerData`, `ProfileTemplate`, `ServerText` | `src/server/` | nein (Playtest) | – |
 | `RemoteGateway` | `src/server/` | nein (Prüfteile sind rein) | – |
 | `Packages/ProfileStore` | `src/server/Packages/` | Fremdcode (D-0012) | – |
@@ -37,15 +41,21 @@ Geplante Weltarchitektur (noch nicht gebaut): `design/tech/feasibility.md`. Verb
 ### Format (`data/levels/<name>.txt`)
 - Eine Zeile = eine Rasterreihe (von oben nach unten), ein Zeichen = ein Feld (von links nach rechts). Zeilen dürfen unterschiedlich lang sein, fehlende Felder sind leer.
 - Zeilenenden LF oder CRLF; eine UTF-8-BOM am Anfang wird ignoriert.
-- Legende (verbindlich, siehe auch `design/levels/legend.md`):
+- Legende (verbindlich, ausführlich mit Regeln: `design/levels/legend.md`):
 
-| Zeichen | Bedeutung |
-|---|---|
-| ` ` (Leerzeichen) | nichts |
-| `.` | Boden |
-| `#` | Boden mit Wand in voller Höhe (`wallHeight`) |
-| `P` | Boden mit Spielerstart (`SpawnLocation`), genau einmal pro Level |
-| `1`, `2`, `3` | Boden mit Block, so viele Stufen hoch wie die Ziffer (`stepHeight` je Stufe) |
+| Zeichen | Bedeutung | Anzahl |
+|---|---|---|
+| ` ` (Leerzeichen) | nichts | beliebig |
+| `.` | Boden | beliebig |
+| `#` | Boden mit Wand in voller Höhe (`wallHeight`) | beliebig |
+| `1` bis `9` | Boden mit Block, so viele Stufen hoch wie die Ziffer (`stepHeight` je Stufe) | beliebig |
+| `~` | Wasser (Bett statt Boden) | beliebig |
+| `P` | Spielerstart (`SpawnLocation`) | genau 1 |
+| `R` | Rückkehrpunkt | höchstens 1 |
+| `W` | Wegstein | höchstens 1 |
+| `M` | Monster-Spawnpunkt (Markierung) | beliebig |
+| `H` | Hort-Bereich | beliebig, ein zusammenhängender Bereich |
+| `<` / `>` | Ebenen-Ausgang nach n-1 / n+1 | je Zeichen eine zusammenhängende Gruppe |
 
 ### Weltwerte (`data/balance/world.json`)
 
@@ -57,8 +67,14 @@ Geplante Weltarchitektur (noch nicht gebaut): `design/tech/feasibility.md`. Verb
 | `stepHeight` | Höhe einer Block-Stufe in Studs | 3 |
 | `mapGridSize` | Kartenraster: Felder je Seite einer Ebene (RegionGrid, durch 4 teilbar) | 64 |
 | `regionCells` | Felder je Regionsseite (RegionGrid, teilt `mapGridSize`) | 16 |
+| `waterDepth` | Tiefe des Wasserbetts unter der Bodenoberkante | 3 |
+| `waterSurfaceDrop` | Wasseroberfläche liegt so tief unter der Bodenoberkante (0 bis unter `waterDepth`) | 0.5 |
+| `markerHeight` | Höhe der Markierungsplatten (`R`, `M`, `H`, `<`, `>`) | 0.4 |
+| `markerFootprint` | Anteil der Feldkante, den eine Markierungsplatte belegt (über 0 bis 1) | 0.75 |
+| `waystoneHeight` | Höhe des Wegstein-Platzhalters | 6 |
+| `waystoneFootprint` | Anteil der Feldkante für den Wegstein (über 0 bis 1) | 0.5 |
 
-Die vier Maße des LevelBuilders müssen Zahlen größer 0 sein, sonst bricht der Aufbau mit Fehlermeldung ab. `mapGridSize` und `regionCells` prüft `RegionGrid.new`.
+`KitMapping.readConfig` prüft die Werte (Zahl, endlich, größer 0; `waterSurfaceDrop` von 0 bis unter `waterDepth`), sonst bricht der Aufbau mit Meldung ab. `mapGridSize` und `regionCells` prüft `RegionGrid.new`.
 
 ### Parser: `ReplicatedStorage.Shared.LevelParser` (`src/shared/LevelParser.luau`)
 Rein (kein `game`, keine Dienste), getestet in `tests/LevelParser.spec.luau`.
@@ -66,27 +82,45 @@ Rein (kein `game`, keine Dienste), getestet in `tests/LevelParser.spec.luau`.
 ```lua
 LevelParser.parse(text: string): (Level?, string?)
 -- Erfolg: (level, nil); Fehler: (nil, Fehlermeldung mit Reihe und Spalte)
+LevelParser.checkRules(level: Level, layerKind: string): (boolean, string?)
+-- layerKind: "normal" | "waystone" | "village" | "capital" | "boss"; Fehler: alle Verstöße in einer Meldung
 
+type CellKind = "floor" | "wall" | "spawn" | "block" | "water" | "returnPoint" | "waystone"
+	| "monsterSpawn" | "hort" | "exitDown" | "exitUp"
 type Cell = { column: number, row: number, kind: CellKind, steps: number }
--- column/row 1-basiert; kind: "floor" | "wall" | "spawn" | "block"; steps 1–3 bei Blöcken, sonst 0
-type Level = { cells: { Cell }, width: number, height: number, spawn: Cell }
+-- column/row 1-basiert; steps 1–9 bei Blöcken, sonst 0
+type Level = {
+	cells: { Cell }, width: number, height: number, spawn: Cell,
+	returnPoint: Cell?, waystone: Cell?,
+	monsterSpawns: { Cell }, hortCells: { Cell }, exitsDown: { Cell }, exitsUp: { Cell },
+}
 -- cells ohne Leerzeichen; width/height = größte belegte Spalte/Reihe
 ```
 
-Fehlerfälle: unbekanntes Zeichen (erstes gefundenes, mit Position), kein `P`, mehr als ein `P` (mit allen Positionen).
+Fehlerfälle von `parse` (jeweils mit Reihe und Spalte): unbekanntes Zeichen (erstes gefundenes, mit Liste der erlaubten), kein `P`, mehr als ein `P`, mehr als ein `R` oder `W` (mit allen Positionen), `H`, `<` oder `>` in mehreren getrennten Gruppen (mit Anfangsfeld jeder Gruppe; zusammenhängend = Kantenberührung, nicht diagonal). `checkRules` prüft die Pflicht- und Verbotstabelle je Ebenentyp (`design/levels/legend.md`); der Ebenentyp kommt später aus der Ebenenliste, der LevelBuilder ruft `checkRules` noch nicht auf (Testwelt hat keinen Ebenentyp).
 
 ### Aufbau: `ServerScriptService.Server.LevelBuilder` (`src/server/LevelBuilder.server.luau`)
 - Läuft einmal beim Serverstart. Liest `ReplicatedStorage.Data.levels.testwelt` (Levelname als Konstante `LEVEL_NAME` im Skript) und `ReplicatedStorage.Data.balance.world`.
 - Erst alles prüfen und komplett in einem nicht eingehängten Ordner bauen, dann als `Workspace.Level` einhängen (ein vorhandener alter Ordner wird ersetzt). Bei jedem Fehler: rote Meldung `[LevelBuilder] … Die Welt wurde nicht gebaut.` im Output, keine halbe Welt.
 - Koordinaten: Mitte des Rasters = Weltursprung (X/Z). Spalte nach rechts = +X, Reihe nach unten = +Z. Oberkante des Bodens bei Y = 0.
-- Pro Feld eine verankerte Bodenplatte `cellSize × floorThickness × cellSize`. Beim `P` ist die Bodenplatte selbst die `SpawnLocation` (neutral).
-- Wand: zusätzlicher Part `cellSize × wallHeight × cellSize` auf dem Boden. Block: Part `cellSize × (Stufen × stepHeight) × cellSize` auf dem Boden.
-- Part-Namen: `Floor_<Spalte>_<Reihe>`, `Spawn_…`, `Wall_…`, `Block_…`.
-- Farben/Materialien sind nur Unterscheidungshilfen für Tests, kein Art-Style.
+- Die Bauteile je Feld bestimmt `KitMapping`, gebaut werden sie vom `KitImporter` (nächster Abschnitt). Der Output meldet `Level "…" gebaut: B x H Felder, N Bauteile (K aus dem Kit, P Platzhalter).`
 - Steuerung der Figur: Roblox-Standard (keine eigene Steuerung).
 
+### Modular-Kit (T-0020)
+**Zuordnung (`ReplicatedStorage.Shared.KitMapping`, rein):** `KitMapping.piecesFor(cell, config)` liefert je Feld die Bauteile von unten nach oben als `Piece`: `kitName` (Name im Kit), `partName` (Name der Instanz, z. B. `Wall_3_4`), `role` (`floor`, `structure`, `water`, `marker`, `spawn`), `style` (Platzhalter-Aussehen), `tag` (CollectionService-Tag, nur Markierungen), `bottom` (Y der Unterkante, Bodenoberkante = 0), `height`, `footprint` (Anteil der Feldkante). `KitMapping.kitNames()` liefert alle 20 Bauteil-Namen sortiert (Bestellliste für den 3d-artist): `Floor`, `Wall`, `Block1` bis `Block9`, `PlayerSpawn`, `Water`, `WaterBed`, `ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`. Zeichen-zu-Bauteil-Tabelle: `design/levels/legend.md`.
+
+**Bauen (`ServerScriptService.Server.KitImporter`):** `KitImporter.build(level, config, roots, folderName): (Folder, Stats)` baut in einen nicht eingehängten Ordner. `KitImporter.defaultRoots()` = `ReplicatedStorage.Kit` (falls vorhanden, Vorrang), dann `ReplicatedStorage` selbst. `KitImporter.findKitModel(roots, kitName)` nimmt je Wurzel das erste Kind mit dem Namen, das ein `Model` oder `BasePart` ist (Ordner, Skripte usw. zählen nicht). Gibt es ein Modell, wird es geklont, auf `Anchored = true` gesetzt und platziert; sonst entsteht ein Platzhalter-`Part` mit der Größe des Bauteils (Farben nur zur Unterscheidung, Signalfarben aus `design/art-style.md` Abschnitt 6 für Markierungen). `Stats` zählt `parts`, `fromKit`, `placeholders` und je Bauteil-Name `kitNamesUsed` bzw. `placeholderNames`.
+
+**Regeln für Kit-Modelle (Auftrag an den 3d-artist):**
+- Name = Bauteil-Name aus der Liste, Typ `Model` (Pivot/`PrimaryPart` in der Mitte der Unterkante) oder `MeshPart`/`Part` (Unterkante wird auf `bottom` gesetzt). Der Importer skaliert nichts: Maße wie der Platzhalter (Feld 8 × 8 Studs, `Wall` 12 hoch, `BlockN` N × 3 hoch, `Floor` 1 dick, `Water` 2,5 hoch, Markierungen siehe `world.json`).
+- `Floor` und `WaterBed` liegen mit der Oberkante bei Y = 0 bzw. -`waterDepth`; ihre Unterkante (`bottom`) liegt `floorThickness` darunter.
+- Der Importer verankert alles. Kollision der Modelle bestimmt der Artist (Dekoration ohne Kollision, `design/art-style.md` Abschnitt 2).
+- `PlayerSpawn` ist nur Dekoration: Die Spiellogik bleibt eine unsichtbare `SpawnLocation` (neutral) mit der Größe des Platzhalters.
+- Markierungen (`ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`) bekommen den gleichnamigen CollectionService-Tag auf die Wurzel-Instanz; Spielcode sucht sie mit `CollectionService:GetTagged`. Hort-Felder tragen den Tag je Feld.
+- Wo `ReplicatedStorage.Kit` entsteht (Studio-Datei oder Rojo-Pfad für `.rbxm` unter `assets/`), legen 3d-artist und Teamlead fest; bis dahin gibt es nur Platzhalter.
+
 ### Grenzen und Ausbau
-- Ein Part pro Feld und Aufbau: bei 24 × 24 Feldern höchstens etwa 1150 Parts – für Tests unkritisch. Für große, prozedurale Welten später Felder zu größeren Parts zusammenfassen oder Modelle aus einem Kit verwenden.
+- Ein bis zwei Instanzen je Feld (Boden plus Aufbau): bei 24 × 24 Feldern höchstens etwa 1150 – für Tests unkritisch. Ein volles Raster von 64 × 64 Feldern (4096) mit Wänden liegt über dem Instanzbudget aus `design/art-style.md` Abschnitt 8 (Ziel 5000, Grenze 8000): Beim Einsatz echter Ebenen müssen Böden zu größeren Teilen zusammengefasst oder Kit-Module mit mehreren Feldern gebaut werden (Folgearbeit, Messung im Playtest).
 - Das Level wird nur beim Serverstart gebaut, nicht bei Rojo-Live-Sync neu.
 
 ## Spielerprofil (PlayerData, T-0016)
@@ -130,6 +164,7 @@ PlayerData.onLoaded(listener: (Player, ProfileData) -> ()): () -> ()  -- auch f�
 | `cooldowns` | `{ [aktion] = erlaubtAb }` (v2) | 2.7 |
 | `legendary` | optional, Klassen-Id | 5.3 |
 | `presenceDay` | optional, Tagesnummer UTC | 5.6 |
+| `character` | optional, Rasse/Startklasse/Stufe/XP/Statpunkte, Abschnitt „Charakter“ | stats.md, races.md (T-0017) |
 
 Formregeln (ProfileStore/DataStore): nur Zahlen, Texte, Wahrheitswerte, `buffer`, Tabellen; Listen ohne Lücken oder nur Text-Schlüssel, nie gemischt (Ebenen-Schlüssel deshalb als Text); kein `nan`/`inf` (L27); Texte gültiges UTF-8.
 
@@ -183,7 +218,10 @@ Jeder Parameter kann `optional = true` haben (fehlt = erlaubt). Tabellen und Ins
 
 | Name | Art | Parameter | Rate | Handler / Ticket |
 |---|---|---|---|---|
-| – | – | noch keine | – | – |
+| `CreateCharacter` | function | `raceId` string 1–32 Bytes, `classId` string 1–32 Bytes | 2 sofort, dann 0,5/s | `CharacterService.create`, T-0017 |
+| `AllocateStats` | function | 6 × integer 0–150 (zusätzliche Punkte je Attribut, Reihenfolge wie `attributes` in `stats.json`) | 2 sofort, dann 2/s | `CharacterService.allocate`, T-0017 |
+| `GetCharacter` | function | keine | 3 sofort, dann 1/s | `CharacterService.getView`, T-0017 |
+| `CharacterChanged` | event (Server → Client) | Ansicht des Charakters (`CharacterView`) | – | `CharacterService` sendet nach jeder Änderung und nach dem Laden |
 
 ## Item-Registry (UniqueItems, T-0016)
 
@@ -245,6 +283,59 @@ PlaceRules.placeForLevel(placeTable, level): PlaceInfo?
 - `Workspace.StreamingEnabled = true` im Projekt (feasibility 0, L22): Client-Code muss `WaitForChild` nutzen.
 - Mehrere Place-Dateien sind derzeit nicht nötig. Braucht ein Place später eigenen Studio-Inhalt, bekommt er eine eigene Projektdatei `places/<id>.project.json` (gleiche `$path`-Einträge mit `../`, plus Place-Ordner) und wird mit `rojo build places/<id>.project.json -o build/<id>.rbxl` gebaut.
 
+## Charakter (T-0017, Logik-Teil)
+
+Quellen: `design/systems/stats.md`, `races.md`, `classes.md`. Alle Zahlen stehen in `data/balance/` (`stats.json`, `progression.json`, `races.json`, `raceAccessories.json`, `classes.json`); die Module enthalten keine Balancing-Zahlen. Die UI zur Charaktererstellung folgt im selben Ticket durch gameplay-programmer und ui-ux-designer.
+
+**Reine Module (`ReplicatedStorage.Shared`, Server und Client; der Client rechnet nur Vorschauen):**
+
+| Modul | Aufgabe | Wichtigste Funktionen |
+|---|---|---|
+| `StatRules` | Attribute, Statpunkte, Obergrenze, Umverteilen | `load`, `startAttributes`, `totalPointsAtLevel`, `pointsGainedAtLevel`, `allocate`, `respecCost`, `respecCooldownSeconds` |
+| `Progression` | XP-Kurve, Aufstieg, Stufenunterschied | `load`, `xpToNext`, `xpCumulative`, `totalXpToReach`, `levelFromTotal`, `addXp`, `levelDifferenceFactor`, `xpForKill`, `starterFactor`, `xpPerMinute` |
+| `RaceRules` | 12 Rassen, Boni, Merkmale, Zubehör-Haken | `load`, `ids`, `get`, `attributeBonus`, `accessories`, `traitValue` |
+| `ClassRules` | Startklassen, Hauptattribut, LP-Faktor | `load`, `starterIds`, `isStarter`, `stats` |
+| `DerivedStats` | alle Formeln aus „Abgeleitete Werte“ und „Gegner-Referenz“ | `hp`, `mana`, `manaRegen`, `stamina`, `weaponDamage`, `hitDamage`, `healing`, `protection`, `magicProtection`, `accuracy`, `evasion`, `hitChance`, `critChance`, `merchantDiscount`, `carryCapacity`, `monsterHp`, `monsterDamage` |
+| `CharacterRules` | Charakter-Datensatz, verbindet alles | `load`, `create`, `validate`, `attributes`, `allocate`, `addXp`, `respec`, `summary` |
+
+Jedes `load` prüft seine JSON-Datei und liefert `(Config?, Fehlertext?)`; `CharacterRules.load` fasst alle zusammen. Alle Funktionen verändern ihre Eingaben nie und liefern neue Tabellen. Zeit (`now`) kommt als Argument.
+
+**Charakter-Datensatz (`ProfileData.character`, fehlt = Erstellung offen; kein Profil-Versionssprung, weil ein fehlendes Feld als leer gilt und das Feld vor dem ersten Live-Start entsteht):**
+```
+{ race, startClass, level, xp, freePoints, allocated = { [attributId] = n },
+  classPointsPending, createdAt, lastRespecAt? }
+```
+- `xp` = Erfahrung innerhalb der Stufe (Überschuss bleibt); die Stufe ist aus der Gesamterfahrung ableitbar (`levelFromTotal`).
+- Invariante (von `validate` geprüft): `Summe(allocated) + freePoints = totalPointsAtLevel(level)`; Startwert + `allocated` höchstens 150 je Attribut; `xp` kleiner als `xpToNext`. Ein beschädigter Datensatz wird vom Server nie verändert (Antwort `corrupt`, Warnung im Log).
+- Startwerte: 10 + Rassenbonus + 2 auf das Hauptattribut der Startklasse (`stats.json`). Statpunkte: 2 je Aufstieg, +3 auf Stufe 10, 20 … 100; Summe bis Stufe 100 = 228. Stufe 1 hat 0 Punkte, bei der Erstellung wird nichts verteilt.
+- Startklassen: Grundklassen der Seltenheit „gewöhnlich“ (10 Stück, `ClassRules.starterIds`, alphabetisch). `startClass` legt nur den Startbonus fest; die aktive Hauptklasse verwaltet später das Klassen-System in `profile.classes`.
+- `classPointsPending`: Überlauf auf Stufe 100 (1 je 5 000 XP) wartet auf das Klassen-System.
+- Umverteilen (`respec`): bis Stufe 10 kostenlos und unbegrenzt; danach `50 × Stufe` Gold, höchstens einmal je 24 h (Annahme: die Sperre gilt nur für das kostenpflichtige Umverteilen). Es setzt alle Punkte zurück; Gold zieht der Aufrufer (`CharacterService.respec`) ab.
+
+**Rassen-Zubehör (Datenhaken):** `raceAccessories.json` ordnet jeder Rasse Zubehör-Ids zu; ein Eintrag hat `kind`, `attachment` (Roblox-Attachment am Avatar, z. B. `HatAttachment`) und `model` (leer, bis das Art-Team Assets liefert). `RaceRules.accessories(config, raceId)` und `CharacterService.accessories(player)` liefern Kopien. Regeln: Rassen-Zubehör hat Vorrang an seinem Befestigungspunkt (zwei Teile einer Rasse dürfen keinen Punkt teilen, sonst lehnt `load` ab), ist ausblendbar (nur Aussehen) und ändert nie Größe oder Trefferfläche. Die Zuordnung ist ein Platzhalter-Vorschlag. Anwenden am Avatar ist Aufgabe der Charaktererstellungs-UI/des Art-Teams.
+
+**Rassenmerkmale:** `RaceRules.load` lehnt Merkmale ab, deren Wertnamen Sprunghöhe, Grundtempo oder Trefferfläche/Größe betreffen (Regel 3, Schlüsselwörter in `RaceRules`). Von den Merkmalen wirken in diesem Ticket nur Boni auf Attribute und die Traglast (`carryCapacityBonus`); alle anderen (Gift, Fall, Sicht, Heilung, Rassen-Skill …) setzen die jeweiligen Kampf-/Skill-/Welt-Tickets um und lesen sie über `RaceRules.traitValue`.
+
+**Server (`ServerScriptService.Server.CharacterService`, gestartet in `Bootstrap` nach `RemoteGateway` und `PlayerData`):**
+```lua
+CharacterService.start(): ()                                  -- lädt/prüft Daten (Fehler = Serverstart bricht ab), registriert Handler
+CharacterService.get(player): CharacterData?                  -- nil: nicht geladen, nicht erstellt oder beschädigt
+CharacterService.getView(player): CharacterView?
+CharacterService.summary(player): Summary?                    -- abgeleitete Werte ohne Ausrüstung
+CharacterService.accessories(player): { Accessory }
+CharacterService.create(player, raceId, classId): (boolean, string)
+CharacterService.allocate(player, request: { [attributId]: number }): (boolean, string)
+CharacterService.grantXp(player, amount): (AddXpResult?, string?)   -- nur Server-intern (Kampf, Aufgaben, Bosse)
+CharacterService.respec(player): (boolean, string)            -- noch an keine Bedienung angeschlossen
+```
+`create` speichert sofort (Rasse und Klasse sind endgültig), `grantXp` bei Aufstieg, `respec` immer; sonst gilt der Autosave von ProfileStore. Jede Änderung geht per `CharacterChanged` an den Client.
+
+**Remote-Antworten** (`CreateCharacter`, `AllocateStats` als `(ok: boolean, code: string)`): `ok`; `notLoaded` (Profil noch nicht da); `noCharacter`; `alreadyCreated`; `corrupt`; `unknownRace`; `unknownClass` (nur Startklassen); `invalidRequest`; `nothingToAllocate`; `noPoints` (Summe größer als freie Punkte); `cap` (150 überschritten). `GetCharacter` antwortet mit `CharacterView` oder `nil` (nicht geladen, keine Erstellung, abgelehnt). Das Gateway prüft vorher Rate, Anzahl, Ganzzahl und 0–150 je Attribut; Punktesumme, Obergrenze, Zustand „Erstellung“ prüft der Handler. Der Client bekommt Texte aus der Lokalisierungstabelle anhand des Codes.
+
+`CharacterView`: `race, startClass, level, xp, xpToNext?, freePoints, allocated, attributes, classPointsPending, accessories`.
+
+**Nicht Teil von T-0017 (Logik):** Boss-Skalierung und Belohnungen, Rassenwechsel (Regel 5), Merkmals-Wirkungen im Kampf, Klassenränge/Klassenpunkte, Ausrüstung in den Formeln, Charaktererstellungs-UI, Ausblend-Einstellung fürs Zubehör, Lokalisierungstexte.
+
 ## Fremdcode
 
 `src/server/Packages/` enthält unveränderten Fremdcode (derzeit nur ProfileStore, D-0012). Lizenz, Stand und Prüfung: `design/licenses.md`. Ausgenommen von StyLua (`.styluaignore`), Selene (`selene.toml`, `exclude`) und Editor-Bereinigung (`.editorconfig`). `.gitignore` ignoriert `Packages/` nur im Wurzelordner (Wally).
@@ -268,6 +359,7 @@ Expect.equal(actual: any, expected: any, label: string?): () -- actual == expect
 Expect.isNil(value: any, label: string?): ()
 Expect.contains(text: string?, part: string, label: string?): () -- wörtlicher Teilstring
 Expect.deepEqual(actual: any, expected: any, label: string?): () -- Tabellen rekursiv gleich
+Expect.near(actual: number, expected: number, tolerance: number, label: string?): () -- |actual - expected| <= tolerance (Gleitkomma)
 ```
 
 Bei Fehlschlag wirft jede Hilfe einen Fehler mit `label`, erwartetem und tatsächlichem Wert; der Fehlerort ist die Zeile im Test. `assert(x, "…")` geht ebenfalls (auch zum Verfeinern von Typen).

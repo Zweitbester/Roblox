@@ -4,6 +4,7 @@
   "attributeBonusSum": 5,
   "attributeBonusSumHuman": 6,
   "raceChange": { "freeUntilLevel": 10 },
+  "order": ["mensch", "elf", "zwerg", "halbling", "gnom", "ork", "halbelf", "sarn", "aschgeborene", "lumari", "steinhuenen", "felari"],
   "races": {
     "mensch": {
       "attributeBonus": {
