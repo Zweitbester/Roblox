@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "source": "design/systems/skills.md (Basisangriff, Server prüft) und stats.md (Trefferchance, Krit, Streiftreffer); alle Werte ohne Vorgabe in den Specs sind Platzhalter (T-0018) und im Playtest zu prüfen",
+  "basicAttack": {
+    "skillFactor": 1.0,
+    "cooldownSeconds": 0.6,
+    "cooldownToleranceSeconds": 0.1,
+    "rangeToleranceStuds": 4,
+    "rangeByAttribute": {
+      "strength": 8,
+      "dexterity": 36,
+      "intelligence": 36,
+      "wisdom": 28,
+      "charisma": 16
+    },
+    "weaponItemLevelPerCharacterLevel": 1
+  },
+  "targeting": { "coneDegrees": 60 },
+  "limits": { "maxTargetId": 1000000 },
+  "monster": {
+    "aggroRange": 20,
+    "attackRange": 6,
+    "leashDistance": 45,
+    "attackIntervalSeconds": 1.5,
+    "moveSpeed": 12,
+    "bodyRadius": 2,
+    "returnReachedDistance": 3,
+    "thinkIntervalSeconds": 0.25,
+    "respawnSeconds": 6,
+    "dexterity": 10,
+    "attribute": 0,
+    "armor": 0,
+    "critChance": 0,
+    "baseXp": 10,
+    "eliteXpFactor": 3,
+    "bodyHeight": 5,
+    "bodyWidth": 3
+  },
+  "dummies": [
+    { "x": -36, "z": -20, "level": 1, "elite": false },
+    { "x": -36, "z": 0, "level": 1, "elite": false },
+    { "x": -52, "z": 16, "level": 2, "elite": false },
+    { "x": -36, "z": 24, "level": 3, "elite": true }
+  ]
+}

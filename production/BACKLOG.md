@@ -245,7 +245,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer (Logik), danach gameplay-programmer und ui-ux-designer (Charaktererstellung)
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: Logik fertig, CI grün; Studio-Tests durch Mensch offen; danach UI
+- Status: Logik erledigt (CI grün, Studio: 155 bestanden); UI Studio: 190 bestanden, CI offen
 - Abhängig von: T-0016
 - Kontext lesen: `design/systems/races.md`, `stats.md`, `data/balance/races.json`, `stats.json`, `progression.json`
 - Ziel: Rassen (Zubehör am Avatar), Attribute, Stufen und XP, abgeleitete Werte, Charaktererstellung (UI für Touch, Maus/Tastatur, Gamepad); alle Zahlen aus `data/balance/`
@@ -255,7 +255,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 190 bestanden, CI offen
 - Abhängig von: T-0017
 - Kontext lesen: `design/systems/stats.md` (Kampf, Gegner-Referenz, Bosse), `skills.md` (Steuerung)
 - Ziel: Treffer, Schaden, Streiftreffer, Krit, Schutz; Gegner-KI-Grundgerüst (Zustandsmaschine, Server-Physik); Steuerung für alle Geräte; Server prüft jeden Treffer (Reichweite, Sichtlinie, Abklingzeit)
@@ -275,7 +275,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer, level-designer
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: CI grün; Studio-Tests durch Mensch offen
+- Status: erledigt (CI grün, Studio: 155 bestanden)
 - Abhängig von: T-0016 (Regionen-Raster), T-0015 Teil b
 - Kontext lesen: `design/levels/legend.md`, `design/world/world-plan.md`, `src/shared/LevelParser.luau`
 - Ziel: ASCII-Format erweitern (Höhen, Wasser, Spawns, Horte, Wegsteine, `R`, Ebenen-Ausgänge), Modular-Kit-Importer statt grauer Blöcke

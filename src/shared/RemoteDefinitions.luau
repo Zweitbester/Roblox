@@ -26,6 +26,11 @@ local statsModule = ReplicatedStorage:WaitForChild("Data")
 	:WaitForChild("stats") :: ModuleScript
 local statsData: any = require(statsModule)
 
+-- Obergrenze der Ziel-Ids im Kampf (T-0018, data/balance/combat.json).
+local combatData: any = require(
+	ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("combat") :: ModuleScript
+)
+
 local ID_MAX_LENGTH = 32 -- Bytes; Rassen- und Klassen-Ids (T-0017)
 
 -- AllocateStats: je Attribut (Reihenfolge wie stats.json) die zusätzlichen Punkte, 0 bis Obergrenze.
@@ -64,6 +69,25 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 	-- Server -> Client: Charakter hat sich geändert (Argument: Ansicht des Charakters). Der Client sendet nie.
 	{
 		name = "CharacterChanged",
+		kind = "event",
+		params = {},
+		rate = { burst = 1, perSecond = 1 },
+	},
+	-- T-0018 Kampf. Client -> Server: Absicht „Basisangriff auf Ziel“ (Ziel-Id aus dem Attribut CombatId
+	-- des Gegner-Modells). Der Server prüft Charakter, Abklingzeit, Reichweite, Sichtlinie; keine Antwort.
+	{
+		name = "AttackIntent",
+		kind = "event",
+		params = {
+			{ kind = "integer", min = 1, max = combatData.limits.maxTargetId }, -- targetId
+		},
+		rate = { burst = 5, perSecond = 10 },
+	},
+	-- Server -> Client: Kampf-Rückmeldung (eventName: string, targetId: number, amount: number,
+	-- outcome: string). eventName: HitLanded (outcome hit/graze/crit), TargetDied, PlayerHurt (targetId 0),
+	-- PlayerDied, AttackRejected (outcome = Grund). Der Client sendet nie.
+	{
+		name = "CombatFeedback",
 		kind = "event",
 		params = {},
 		rate = { burst = 1, perSecond = 1 },

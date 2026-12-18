@@ -222,6 +222,8 @@ Jeder Parameter kann `optional = true` haben (fehlt = erlaubt). Tabellen und Ins
 | `AllocateStats` | function | 6 × integer 0–150 (zusätzliche Punkte je Attribut, Reihenfolge wie `attributes` in `stats.json`) | 2 sofort, dann 2/s | `CharacterService.allocate`, T-0017 |
 | `GetCharacter` | function | keine | 3 sofort, dann 1/s | `CharacterService.getView`, T-0017 |
 | `CharacterChanged` | event (Server → Client) | Ansicht des Charakters (`CharacterView`) | – | `CharacterService` sendet nach jeder Änderung und nach dem Laden |
+| `AttackIntent` | event | `targetId` integer 1–`limits.maxTargetId` (combat.json) | 5 sofort, dann 10/s | `CombatService`, T-0018 |
+| `CombatFeedback` | event (Server → Client) | `eventName`, `targetId`, `amount`, `outcome` (siehe „Kampf“) | – | `CombatService` |
 
 ## Item-Registry (UniqueItems, T-0016)
 
@@ -335,6 +337,25 @@ CharacterService.respec(player): (boolean, string)            -- noch an keine B
 `CharacterView`: `race, startClass, level, xp, xpToNext?, freePoints, allocated, attributes, classPointsPending, accessories`.
 
 **Nicht Teil von T-0017 (Logik):** Boss-Skalierung und Belohnungen, Rassenwechsel (Regel 5), Merkmals-Wirkungen im Kampf, Klassenränge/Klassenpunkte, Ausrüstung in den Formeln, Charaktererstellungs-UI, Ausblend-Einstellung fürs Zubehör, Lokalisierungstexte.
+
+## Kampf (T-0018, Basisangriff)
+
+Der Client sendet nur die Absicht (`AttackIntent(targetId)`); der Server entscheidet alles. Werte: `data/balance/combat.json` (Platzhalter, wo keine Spec Zahlen nennt), Formeln: `DerivedStats`.
+
+| Modul | Aufgabe |
+|---|---|
+| `Shared.CombatRules` (rein) | `load`, `attackRange`, `checkAttack` (Codes `ok`, `dead`, `noTarget`, `cooldown`, `outOfRange`, `blocked`), `resolveHit` (Würfe als Argument: Treffer/Streiftreffer/Krit, Schutz, Rundung), `playerAttacker`/`playerDefender`, `monsterAttacker`/`monsterDefender`, `monsterXp` |
+| `Shared.MonsterAI` (rein) | Zustandsautomat `idle → chase → attack`, `return → idle`; Eingabe Abstände und Zeit, Ausgabe Zustand und Aktion |
+| `Shared.CombatTargeting` (rein) | Zielhilfe: nächster Gegner im 60°-Kegel in Reichweite (nur Vorschlag des Clients) |
+| `Server.CombatService` | Handler `AttackIntent`, Platzhalter-Gegner (Humanoid, Server-Physik), Lebenspunkte-Abgleich des Spielers, `onEvent`-Hooks |
+| `Client.CombatInput` / `CombatNumbers` | ContextActionService (Linksklick, RT, Touch-Knopf), Schadenszahlen |
+
+- Prüfung auf dem Server in dieser Reihenfolge: Charakter vorhanden, Figur lebt, Ziel existiert und lebt, Abklingzeit (Serverzeit, 0,1 s Toleranz), Reichweite (+4 Studs), Sichtlinie (Raycast gegen `Workspace.Level`). Abgelehnte Absichten ändern nichts; außer bei `cooldown` bekommt der Client `AttackRejected`.
+- Trefferwurf: unter der Trefferchance = Treffer (Kritwurf gegen die Kritchance), sonst Streiftreffer (30 %, nie Krit). Schaden wird auf ganze Zahlen gerundet (mindestens 1).
+- Gegner stehen als Modelle unter `Workspace.Monsters` mit den Attributen `CombatId`, `Level`, `Elite`, `NameKey`. Am Spieler setzt der Server das Attribut `AttackRange` (Zielhilfe des Clients).
+- `CombatFeedback(eventName, targetId, amount, outcome)`: `HitLanded` (outcome `hit`/`graze`/`crit`), `TargetDied`, `PlayerHurt` (targetId 0), `PlayerDied`, `AttackRejected` (outcome = Grund). Dieselben Ereignisse (plus `LevelUp`) gehen an `CombatService.onEvent(listener)` als Hooks für Effekte, Sound und UI.
+- Erfahrung: `CharacterService.grantXp` mit `CombatRules.monsterXp`; bei Aufstieg wird der Spieler voll geheilt.
+- Annahmen (game-designer prüft): Reichweite des Basisangriffs je Hauptattribut, Abklingzeit 0,6 s, Waffen-Platzhalter mit Gegenstandsstufe = Charakterstufe, Gegner-Grund-XP 10, Aggro-/Leinenwerte. Skills (T-0019) bauen auf `resolveHit` und `checkAttack` auf.
 
 ## Fremdcode
 

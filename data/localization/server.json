@@ -10,5 +10,9 @@
   "PlayerData.SessionEnded": {
     "de": "Dein Spielstand wurde auf einem anderen Server geöffnet.",
     "en": "Your progress was opened on another server."
+  },
+  "Combat.DummyName": {
+    "de": "Übungspuppe",
+    "en": "Training Dummy"
   }
 }

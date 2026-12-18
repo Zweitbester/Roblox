@@ -1,0 +1,486 @@
+{
+  "ui.char.title": {
+    "de": "Charakter erschaffen",
+    "en": "Create your character"
+  },
+  "ui.char.loading": {
+    "de": "Lade deinen Charakter ...",
+    "en": "Loading your character ..."
+  },
+  "ui.char.step1": {
+    "de": "1  Rasse",
+    "en": "1  Race"
+  },
+  "ui.char.step2": {
+    "de": "2  Klasse",
+    "en": "2  Class"
+  },
+  "ui.char.step3": {
+    "de": "3  Bestätigen",
+    "en": "3  Confirm"
+  },
+  "ui.char.stepHeader.race": {
+    "de": "Wähle deine Rasse",
+    "en": "Choose your race"
+  },
+  "ui.char.stepHeader.class": {
+    "de": "Wähle deine Startklasse",
+    "en": "Choose your starting class"
+  },
+  "ui.char.stepHeader.confirm": {
+    "de": "Bereit?",
+    "en": "Ready?"
+  },
+  "ui.char.next": {
+    "de": "Weiter",
+    "en": "Next"
+  },
+  "ui.char.back": {
+    "de": "Zurück",
+    "en": "Back"
+  },
+  "ui.char.confirm": {
+    "de": "Charakter erschaffen",
+    "en": "Create character"
+  },
+  "ui.char.retry": {
+    "de": "Erneut versuchen",
+    "en": "Try again"
+  },
+  "ui.char.working": {
+    "de": "Wird erstellt ...",
+    "en": "Creating ..."
+  },
+  "ui.char.selected": {
+    "de": "Gewählt",
+    "en": "Selected"
+  },
+  "ui.char.traits": {
+    "de": "Merkmale",
+    "en": "Traits"
+  },
+  "ui.char.bonuses": {
+    "de": "Attributboni",
+    "en": "Attribute bonuses"
+  },
+  "ui.char.attributes": {
+    "de": "Attribute",
+    "en": "Attributes"
+  },
+  "ui.char.derived": {
+    "de": "Werte",
+    "en": "Stats"
+  },
+  "ui.char.summaryLine": {
+    "de": "{race} · {class}",
+    "en": "{race} · {class}"
+  },
+  "ui.char.hintGamepad": {
+    "de": "A: wählen   B: zurück",
+    "en": "A: select   B: back"
+  },
+  "ui.char.hintSkillNote": {
+    "de": "Du kannst später jede Klasse lernen.",
+    "en": "You can learn any class later."
+  },
+  "ui.char.statsNote": {
+    "de": "Startwerte auf Stufe 1. Weitere Punkte bekommst du mit jedem Aufstieg.",
+    "en": "Starting values at level 1. You earn more points with every level up."
+  },
+  "attr.strength": {
+    "de": "Stärke",
+    "en": "Strength"
+  },
+  "attr.dexterity": {
+    "de": "Geschick",
+    "en": "Dexterity"
+  },
+  "attr.constitution": {
+    "de": "Konstitution",
+    "en": "Constitution"
+  },
+  "attr.intelligence": {
+    "de": "Intelligenz",
+    "en": "Intelligence"
+  },
+  "attr.wisdom": {
+    "de": "Weisheit",
+    "en": "Wisdom"
+  },
+  "attr.charisma": {
+    "de": "Charisma",
+    "en": "Charisma"
+  },
+  "derived.hp": {
+    "de": "Lebenspunkte",
+    "en": "Health"
+  },
+  "derived.mana": {
+    "de": "Mana",
+    "en": "Mana"
+  },
+  "derived.manaRegen": {
+    "de": "Mana-Regeneration",
+    "en": "Mana regeneration"
+  },
+  "derived.stamina": {
+    "de": "Ausdauer",
+    "en": "Stamina"
+  },
+  "derived.accuracy": {
+    "de": "Präzision",
+    "en": "Accuracy"
+  },
+  "derived.evasion": {
+    "de": "Ausweichen",
+    "en": "Evasion"
+  },
+  "derived.critChance": {
+    "de": "Kritische Treffer",
+    "en": "Critical hits"
+  },
+  "derived.merchantDiscount": {
+    "de": "Händlerrabatt",
+    "en": "Merchant discount"
+  },
+  "derived.carryCapacity": {
+    "de": "Traglast",
+    "en": "Carry capacity"
+  },
+  "ui.char.error.ok": {
+    "de": "Dein Charakter ist erstellt.",
+    "en": "Your character has been created."
+  },
+  "ui.char.error.notLoaded": {
+    "de": "Dein Spielstand ist noch nicht geladen. Bitte warte kurz und versuche es erneut.",
+    "en": "Your progress is not loaded yet. Please wait a moment and try again."
+  },
+  "ui.char.error.alreadyCreated": {
+    "de": "Du hast schon einen Charakter.",
+    "en": "You already have a character."
+  },
+  "ui.char.error.corrupt": {
+    "de": "Dein Charakter konnte nicht gelesen werden. Bitte melde dich beim Support.",
+    "en": "Your character could not be read. Please contact support."
+  },
+  "ui.char.error.unknownRace": {
+    "de": "Diese Rasse gibt es nicht. Wähle eine andere.",
+    "en": "That race does not exist. Pick another one."
+  },
+  "ui.char.error.unknownClass": {
+    "de": "Diese Klasse kannst du nicht als Start wählen. Wähle eine andere.",
+    "en": "You cannot start with that class. Pick another one."
+  },
+  "ui.char.error.invalidRequest": {
+    "de": "Die Auswahl war ungültig. Bitte wähle noch einmal.",
+    "en": "That choice was not valid. Please choose again."
+  },
+  "ui.char.error.noResponse": {
+    "de": "Keine Antwort vom Server. Bitte versuche es gleich noch einmal.",
+    "en": "No answer from the server. Please try again in a moment."
+  },
+  "ui.char.error.unknown": {
+    "de": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
+    "en": "Something went wrong. Please try again."
+  },
+  "ui.char.fatal": {
+    "de": "Die Charaktererstellung konnte nicht geladen werden.",
+    "en": "Character creation could not be loaded."
+  },
+  "race.mensch.name": {
+    "de": "Mensch",
+    "en": "Human"
+  },
+  "race.mensch.desc": {
+    "de": "Anpassungsfähig, in allen Städten zu Hause.",
+    "en": "Adaptable and at home in every city."
+  },
+  "race.elf.name": {
+    "de": "Elf",
+    "en": "Elf"
+  },
+  "race.elf.desc": {
+    "de": "Schlank, langlebig, mit feinen Sinnen.",
+    "en": "Slender, long-lived, with keen senses."
+  },
+  "race.zwerg.name": {
+    "de": "Zwerg",
+    "en": "Dwarf"
+  },
+  "race.zwerg.desc": {
+    "de": "Stämmiges Bergvolk, Meister von Erz und Stein.",
+    "en": "Sturdy mountain folk, masters of ore and stone."
+  },
+  "race.halbling.name": {
+    "de": "Halbling",
+    "en": "Halfling"
+  },
+  "race.halbling.desc": {
+    "de": "Klein, flink, mit erstaunlichem Glück.",
+    "en": "Small, nimble, and remarkably lucky."
+  },
+  "race.gnom.name": {
+    "de": "Gnom",
+    "en": "Gnome"
+  },
+  "race.gnom.desc": {
+    "de": "Neugierige Tüftler mit wachem Verstand.",
+    "en": "Curious tinkerers with sharp minds."
+  },
+  "race.ork.name": {
+    "de": "Ork",
+    "en": "Orc"
+  },
+  "race.ork.desc": {
+    "de": "Kräftiges Kriegervolk mit eisernem Willen.",
+    "en": "Mighty warrior folk with an iron will."
+  },
+  "race.halbelf.name": {
+    "de": "Halbelf",
+    "en": "Half-elf"
+  },
+  "race.halbelf.desc": {
+    "de": "Zwischen zwei Völkern, geschickt im Umgang mit beiden.",
+    "en": "Between two peoples, skilled with both."
+  },
+  "race.sarn.name": {
+    "de": "Sarn",
+    "en": "Sarn"
+  },
+  "race.sarn.desc": {
+    "de": "Geschupptes Volk aus den Glutbergen, stolz und standhaft.",
+    "en": "Scaled folk of the ember mountains, proud and steadfast."
+  },
+  "race.aschgeborene.name": {
+    "de": "Aschgeborene",
+    "en": "Ashborn"
+  },
+  "race.aschgeborene.desc": {
+    "de": "Menschenähnlich, Haut mit glimmenden Adern, Erbe eines alten Feuerpakts.",
+    "en": "Human-like, with glowing veins, heirs of an old fire pact."
+  },
+  "race.lumari.name": {
+    "de": "Lumari",
+    "en": "Lumari"
+  },
+  "race.lumari.desc": {
+    "de": "Ruhiges Volk mit leuchtenden Augen, dem Himmel verbunden.",
+    "en": "Calm folk with shining eyes, bound to the sky."
+  },
+  "race.steinhuenen.name": {
+    "de": "Steinhünen",
+    "en": "Stone giants"
+  },
+  "race.steinhuenen.desc": {
+    "de": "Hünenhafte Bergbewohner, ruhig und unerschütterlich.",
+    "en": "Towering mountain dwellers, calm and unshakable."
+  },
+  "race.felari.name": {
+    "de": "Felari",
+    "en": "Felari"
+  },
+  "race.felari.desc": {
+    "de": "Katzenhaftes Volk, wendig und neugierig.",
+    "en": "Cat-like folk, agile and curious."
+  },
+  "race.mensch.trait.vielseitig": {
+    "de": "Vielseitig: +1 Skillpunkt je 20 Stufen (max. +5)",
+    "en": "Versatile: +1 skill point every 20 levels (max. +5)"
+  },
+  "race.mensch.trait.lernwillig": {
+    "de": "Lernwillig: Klassen und Skills lernst du 10 % schneller",
+    "en": "Eager learner: you learn classes and skills 10% faster"
+  },
+  "race.elf.trait.feineSinne": {
+    "de": "Feine Sinne: Aufdeckradius im Nebel +20 %",
+    "en": "Keen senses: +20% reveal radius in fog"
+  },
+  "race.elf.trait.leiserSchritt": {
+    "de": "Leiser Schritt: Gegner bemerken dich 15 % später",
+    "en": "Light steps: enemies notice you 15% less far away"
+  },
+  "race.zwerg.trait.zaeh": {
+    "de": "Zäh: Giftschaden -25 %",
+    "en": "Tough: -25% poison damage"
+  },
+  "race.zwerg.trait.erzgespuer": {
+    "de": "Erzgespür: 15 % Chance auf +1 Erz beim Abbau",
+    "en": "Ore sense: 15% chance for +1 ore when mining"
+  },
+  "race.halbling.trait.glueckspilz": {
+    "de": "Glückspilz: alle 300 s wird ein Treffer zum Streiftreffer",
+    "en": "Lucky: every 300 s one hit becomes a graze"
+  },
+  "race.halbling.trait.genuegsam": {
+    "de": "Genügsam: Nahrung und Tränke wirken 30 % länger",
+    "en": "Frugal: food and potions last 30% longer"
+  },
+  "race.gnom.trait.tueftler": {
+    "de": "Tüftler: Trefferzonen beim Handwerken +10 % breiter",
+    "en": "Tinkerer: crafting hit zones are 10% wider"
+  },
+  "race.gnom.trait.zauberfest": {
+    "de": "Zauberfest: magischer Schaden -10 %",
+    "en": "Spell-proof: -10% magic damage taken"
+  },
+  "race.ork.trait.unbeugsam": {
+    "de": "Unbeugsam: überlebe alle 180 s einen tödlichen Treffer mit 1 LP",
+    "en": "Unbowed: survive a deadly hit with 1 HP every 180 s"
+  },
+  "race.ork.trait.kampfrausch": {
+    "de": "Kampfrausch: +10 % Schaden unter 30 % LP",
+    "en": "Battle rage: +10% damage below 30% HP"
+  },
+  "race.halbelf.trait.zweiWege": {
+    "de": "Zwei Wege: Passivwirkung der Nebenklasse 60 % statt 50 %",
+    "en": "Two paths: sub-class passive at 60% instead of 50%"
+  },
+  "race.halbelf.trait.vermittler": {
+    "de": "Vermittler: Ruf bei Städten und Gilden +10 %",
+    "en": "Mediator: +10% reputation with cities and guilds"
+  },
+  "race.sarn.trait.glutatem": {
+    "de": "Glutatem: Feuerkegel, Abklingzeit 60 s (Rassen-Skill)",
+    "en": "Ember breath: fire cone, 60 s cooldown (race skill)"
+  },
+  "race.sarn.trait.schuppenhaut": {
+    "de": "Schuppenhaut: Rüstung +10 %",
+    "en": "Scaled skin: +10% armor"
+  },
+  "race.aschgeborene.trait.feuerfest": {
+    "de": "Feuerfest: Feuerschaden -30 %",
+    "en": "Fireproof: -30% fire damage"
+  },
+  "race.aschgeborene.trait.glutblick": {
+    "de": "Glutblick: Sicht im Dunkeln +50 %",
+    "en": "Ember sight: +50% vision in darkness"
+  },
+  "race.lumari.trait.lichtbringer": {
+    "de": "Lichtbringer: Heilung auf andere +10 %",
+    "en": "Light bringer: +10% healing on others"
+  },
+  "race.lumari.trait.sanfterFall": {
+    "de": "Sanfter Fall: Fallschaden -50 %",
+    "en": "Soft landing: -50% fall damage"
+  },
+  "race.steinhuenen.trait.bergblut": {
+    "de": "Bergblut: Kälteschaden -30 %, immun gegen Höhenkälte",
+    "en": "Mountain blood: -30% cold damage, immune to altitude cold"
+  },
+  "race.steinhuenen.trait.lasttraeger": {
+    "de": "Lastträger: Traglast +25 %",
+    "en": "Pack bearer: +25% carry capacity"
+  },
+  "race.felari.trait.katzenlandung": {
+    "de": "Katzenlandung: kein Fallschaden bis zur doppelten Normalhöhe",
+    "en": "Cat landing: no fall damage up to twice the normal height"
+  },
+  "race.felari.trait.spurt": {
+    "de": "Spurt: alle 20 s für 3 s +30 % Lauftempo beim Sprinten",
+    "en": "Burst: every 20 s, +30% run speed for 3 s while sprinting"
+  },
+  "class.krieger.name": {
+    "de": "Krieger",
+    "en": "Warrior"
+  },
+  "class.krieger.desc": {
+    "de": "Frontkämpfer, hält Gegner auf sich.",
+    "en": "Front-liner who holds enemies' attention."
+  },
+  "class.berserker.name": {
+    "de": "Berserker",
+    "en": "Berserker"
+  },
+  "class.berserker.desc": {
+    "de": "Hoher Nahkampfschaden, wird mit Treffern stärker.",
+    "en": "High melee damage that grows with every hit taken."
+  },
+  "class.faustkaempfer.name": {
+    "de": "Faustkämpfer",
+    "en": "Brawler"
+  },
+  "class.faustkaempfer.desc": {
+    "de": "Wendiger Nahkampf ohne Waffe.",
+    "en": "Agile unarmed melee fighter."
+  },
+  "class.schurke.name": {
+    "de": "Schurke",
+    "en": "Rogue"
+  },
+  "class.schurke.desc": {
+    "de": "Überraschungsschaden und Fallen.",
+    "en": "Surprise damage and traps."
+  },
+  "class.jaeger.name": {
+    "de": "Jäger",
+    "en": "Hunter"
+  },
+  "class.jaeger.desc": {
+    "de": "Fernkampf mit dem Bogen, findet Fährten.",
+    "en": "Ranged fighter with a bow who tracks trails."
+  },
+  "class.bolzenschuetze.name": {
+    "de": "Bolzenschütze",
+    "en": "Bolt shooter"
+  },
+  "class.bolzenschuetze.desc": {
+    "de": "Fernkampf mit der Armbrust, Kontrolle.",
+    "en": "Ranged fighter with a crossbow, crowd control."
+  },
+  "class.magier.name": {
+    "de": "Magier",
+    "en": "Mage"
+  },
+  "class.magier.desc": {
+    "de": "Elementarschaden auf Distanz.",
+    "en": "Elemental damage from a distance."
+  },
+  "class.kleriker.name": {
+    "de": "Kleriker",
+    "en": "Cleric"
+  },
+  "class.kleriker.desc": {
+    "de": "Heilt und schützt die Gruppe.",
+    "en": "Heals and protects the group."
+  },
+  "class.druide.name": {
+    "de": "Druide",
+    "en": "Druid"
+  },
+  "class.druide.desc": {
+    "de": "Natur, Kontrolle und Heilung.",
+    "en": "Nature, control, and healing."
+  },
+  "class.barde.name": {
+    "de": "Barde",
+    "en": "Bard"
+  },
+  "class.barde.desc": {
+    "de": "Stärkt Freunde, schwächt Gegner.",
+    "en": "Strengthens friends, weakens foes."
+  },
+  "ui.char.fromRace": {
+    "de": "+{n} Rasse",
+    "en": "+{n} race"
+  },
+  "ui.char.fromClass": {
+    "de": "+{n} Klasse",
+    "en": "+{n} class"
+  },
+  "ui.char.bonusEntry": {
+    "de": "{attr} +{n}",
+    "en": "{attr} +{n}"
+  },
+  "ui.char.mainAttr": {
+    "de": "Hauptattribut: {attr}",
+    "en": "Main attribute: {attr}"
+  },
+  "ui.char.secondAttr": {
+    "de": "Zweitattribut: {attr}",
+    "en": "Secondary attribute: {attr}"
+  },
+  "ui.char.recommended": {
+    "de": "Empfohlen: {classes}",
+    "en": "Recommended: {classes}"
+  }
+}
