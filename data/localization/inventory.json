@@ -1,0 +1,570 @@
+{
+  "inv.title": {
+    "de": "Inventar",
+    "en": "Inventory"
+  },
+  "inv.open": {
+    "de": "Inventar",
+    "en": "Inventory"
+  },
+  "inv.close": {
+    "de": "Schließen",
+    "en": "Close"
+  },
+  "inv.gold": {
+    "de": "Gold: {gold}",
+    "en": "Gold: {gold}"
+  },
+  "inv.slots": {
+    "de": "Plätze {used}/{total}",
+    "en": "Slots {used}/{total}"
+  },
+  "inv.section.equipment": {
+    "de": "Ausrüstung",
+    "en": "Equipment"
+  },
+  "inv.section.items": {
+    "de": "Gegenstände",
+    "en": "Items"
+  },
+  "inv.section.stacks": {
+    "de": "Vorrat",
+    "en": "Supplies"
+  },
+  "inv.empty": {
+    "de": "Nichts da.",
+    "en": "Nothing here."
+  },
+  "inv.slotEmpty": {
+    "de": "leer",
+    "en": "empty"
+  },
+  "inv.equip": {
+    "de": "Ausrüsten",
+    "en": "Equip"
+  },
+  "inv.unequip": {
+    "de": "Ablegen",
+    "en": "Unequip"
+  },
+  "inv.read": {
+    "de": "Lesen",
+    "en": "Read"
+  },
+  "inv.hint.keys": {
+    "de": "Taste {key}",
+    "en": "Key {key}"
+  },
+  "inv.hint.pad": {
+    "de": "Steuerkreuz links",
+    "en": "D-pad left"
+  },
+  "inv.amount": {
+    "de": "{name} x{amount}",
+    "en": "{name} x{amount}"
+  },
+  "inv.detail.item": {
+    "de": "Stufe {level} · {quality}",
+    "en": "Level {level} · {quality}"
+  },
+  "inv.detail.tool": {
+    "de": "Stufe {tier} · Haltbarkeit {durability}",
+    "en": "Tier {tier} · Durability {durability}"
+  },
+  "inv.detail.needLevel": {
+    "de": "Benötigt Stufe {level}",
+    "en": "Requires level {level}"
+  },
+  "inv.detail.unique": {
+    "de": "Einzelstück",
+    "en": "Unique item"
+  },
+  "inv.compare.better": {
+    "de": "▲ besser als angelegt",
+    "en": "▲ better than equipped"
+  },
+  "inv.compare.worse": {
+    "de": "▼ schlechter als angelegt",
+    "en": "▼ worse than equipped"
+  },
+  "inv.compare.same": {
+    "de": "= gleichwertig",
+    "en": "= equal"
+  },
+  "inv.compare.new": {
+    "de": "Platz ist frei",
+    "en": "Slot is free"
+  },
+  "inv.slot.mainHand": {
+    "de": "Haupthand",
+    "en": "Main hand"
+  },
+  "inv.slot.offHand": {
+    "de": "Nebenhand",
+    "en": "Off hand"
+  },
+  "inv.slot.head": {
+    "de": "Kopf",
+    "en": "Head"
+  },
+  "inv.slot.chest": {
+    "de": "Brust",
+    "en": "Chest"
+  },
+  "inv.slot.legs": {
+    "de": "Beine",
+    "en": "Legs"
+  },
+  "inv.slot.hands": {
+    "de": "Hände",
+    "en": "Hands"
+  },
+  "inv.slot.feet": {
+    "de": "Füße",
+    "en": "Feet"
+  },
+  "inv.slot.ring1": {
+    "de": "Ring 1",
+    "en": "Ring 1"
+  },
+  "inv.slot.ring2": {
+    "de": "Ring 2",
+    "en": "Ring 2"
+  },
+  "inv.slot.neck": {
+    "de": "Hals",
+    "en": "Neck"
+  },
+  "inv.name.equip.oneHandedWeapon": {
+    "de": "Einhandwaffe",
+    "en": "One-handed weapon"
+  },
+  "inv.name.equip.twoHandedWeapon": {
+    "de": "Zweihandwaffe",
+    "en": "Two-handed weapon"
+  },
+  "inv.name.equip.staff": {
+    "de": "Stab",
+    "en": "Staff"
+  },
+  "inv.name.equip.bow": {
+    "de": "Bogen",
+    "en": "Bow"
+  },
+  "inv.name.equip.crossbow": {
+    "de": "Armbrust",
+    "en": "Crossbow"
+  },
+  "inv.name.equip.shield": {
+    "de": "Schild",
+    "en": "Shield"
+  },
+  "inv.name.equip.helmet": {
+    "de": "Helm",
+    "en": "Helmet"
+  },
+  "inv.name.equip.chest": {
+    "de": "Brustpanzer",
+    "en": "Chestpiece"
+  },
+  "inv.name.equip.legs": {
+    "de": "Beinschutz",
+    "en": "Leg guards"
+  },
+  "inv.name.equip.gloves": {
+    "de": "Handschuhe",
+    "en": "Gloves"
+  },
+  "inv.name.equip.boots": {
+    "de": "Stiefel",
+    "en": "Boots"
+  },
+  "inv.name.equip.ring": {
+    "de": "Ring",
+    "en": "Ring"
+  },
+  "inv.name.equip.amulet": {
+    "de": "Amulett",
+    "en": "Amulet"
+  },
+  "inv.name.armor": {
+    "de": "{slot} ({armor})",
+    "en": "{slot} ({armor})"
+  },
+  "inv.armorClass.cloth": {
+    "de": "Stoff",
+    "en": "cloth"
+  },
+  "inv.armorClass.light": {
+    "de": "leicht",
+    "en": "light"
+  },
+  "inv.armorClass.medium": {
+    "de": "mittel",
+    "en": "medium"
+  },
+  "inv.armorClass.heavy": {
+    "de": "schwer",
+    "en": "heavy"
+  },
+  "inv.quality.poor": {
+    "de": "Mangelhaft",
+    "en": "Poor"
+  },
+  "inv.quality.common": {
+    "de": "Gewöhnlich",
+    "en": "Common"
+  },
+  "inv.quality.uncommon": {
+    "de": "Ungewöhnlich",
+    "en": "Uncommon"
+  },
+  "inv.quality.rare": {
+    "de": "Selten",
+    "en": "Rare"
+  },
+  "inv.quality.epic": {
+    "de": "Episch",
+    "en": "Epic"
+  },
+  "inv.quality.legendary": {
+    "de": "Legendär",
+    "en": "Legendary"
+  },
+  "inv.name.raw": {
+    "de": "{name}",
+    "en": "{name}"
+  },
+  "inv.name.mid": {
+    "de": "{raw}-{part}",
+    "en": "{raw} {part}"
+  },
+  "inv.part.bar": {
+    "de": "Barren",
+    "en": "Ingot"
+  },
+  "inv.part.plank": {
+    "de": "Brett",
+    "en": "Plank"
+  },
+  "inv.part.fiber": {
+    "de": "Faser",
+    "en": "Fiber"
+  },
+  "inv.part.leather": {
+    "de": "Leder",
+    "en": "Leather"
+  },
+  "inv.part.gem": {
+    "de": "Schliffstein",
+    "en": "Cut gem"
+  },
+  "inv.name.potion.healSmall": {
+    "de": "Kleiner Heiltrank",
+    "en": "Small healing potion"
+  },
+  "inv.name.potion.heal": {
+    "de": "Heiltrank",
+    "en": "Healing potion"
+  },
+  "inv.name.potion.healLarge": {
+    "de": "Großer Heiltrank",
+    "en": "Large healing potion"
+  },
+  "inv.name.potion.manaSmall": {
+    "de": "Kleiner Manatrank",
+    "en": "Small mana potion"
+  },
+  "inv.name.potion.mana": {
+    "de": "Manatrank",
+    "en": "Mana potion"
+  },
+  "inv.name.potion.manaLarge": {
+    "de": "Großer Manatrank",
+    "en": "Large mana potion"
+  },
+  "inv.name.potion.stamina": {
+    "de": "Ausdauertrank",
+    "en": "Stamina potion"
+  },
+  "inv.name.potion.antidote": {
+    "de": "Gegengift",
+    "en": "Antidote"
+  },
+  "inv.name.oil.oilI": {
+    "de": "Waffenöl I",
+    "en": "Weapon oil I"
+  },
+  "inv.name.oil.oilII": {
+    "de": "Waffenöl II",
+    "en": "Weapon oil II"
+  },
+  "inv.name.oil.oilIII": {
+    "de": "Waffenöl III",
+    "en": "Weapon oil III"
+  },
+  "inv.name.catalyst.I": {
+    "de": "Katalysator I",
+    "en": "Catalyst I"
+  },
+  "inv.name.catalyst.II": {
+    "de": "Katalysator II",
+    "en": "Catalyst II"
+  },
+  "inv.name.catalyst.III": {
+    "de": "Katalysator III",
+    "en": "Catalyst III"
+  },
+  "inv.name.ammo.arrow": {
+    "de": "Pfeile",
+    "en": "Arrows"
+  },
+  "inv.name.ammo.bolt": {
+    "de": "Bolzen",
+    "en": "Bolts"
+  },
+  "inv.name.tool.pickaxe": {
+    "de": "Spitzhacke",
+    "en": "Pickaxe"
+  },
+  "inv.name.tool.axe": {
+    "de": "Axt",
+    "en": "Axe"
+  },
+  "inv.name.tool.sickle": {
+    "de": "Sichel",
+    "en": "Sickle"
+  },
+  "inv.name.tool.skinningKnife": {
+    "de": "Häutemesser",
+    "en": "Skinning knife"
+  },
+  "inv.name.tool.crystalPick": {
+    "de": "Kristallpicke",
+    "en": "Crystal pick"
+  },
+  "inv.name.tool": {
+    "de": "{name} (Stufe {tier})",
+    "en": "{name} (tier {tier})"
+  },
+  "inv.name.bookClass": {
+    "de": "Klassenbuch: {name} ({quality})",
+    "en": "Class book: {name} ({quality})"
+  },
+  "inv.name.bookSkill": {
+    "de": "Skillbuch: {name} ({quality})",
+    "en": "Skill book: {name} ({quality})"
+  },
+  "inv.name.core.attunementStone": {
+    "de": "Einklangsstein",
+    "en": "Attunement stone"
+  },
+  "inv.name.core.coreSplitter": {
+    "de": "Kernsplitter",
+    "en": "Core splinter"
+  },
+  "inv.name.unique": {
+    "de": "Einzelstück: {slot}",
+    "en": "Unique: {slot}"
+  },
+  "inv.answer.ok": {
+    "de": "Erledigt.",
+    "en": "Done."
+  },
+  "inv.answer.notLoaded": {
+    "de": "Dein Profil lädt noch.",
+    "en": "Your profile is still loading."
+  },
+  "inv.answer.noCharacter": {
+    "de": "Erstelle zuerst einen Charakter.",
+    "en": "Create a character first."
+  },
+  "inv.answer.invalidAmount": {
+    "de": "Diese Menge geht nicht.",
+    "en": "That amount is not possible."
+  },
+  "inv.answer.unknownItem": {
+    "de": "Diesen Gegenstand gibt es nicht.",
+    "en": "That item does not exist."
+  },
+  "inv.answer.noSpace": {
+    "de": "Dein Inventar ist voll.",
+    "en": "Your inventory is full."
+  },
+  "inv.answer.notEnough": {
+    "de": "So viel hast du nicht.",
+    "en": "You do not have that many."
+  },
+  "inv.answer.noGold": {
+    "de": "Dafür fehlt dir Gold.",
+    "en": "You need more gold for that."
+  },
+  "inv.answer.goldCap": {
+    "de": "Du kannst nicht noch mehr Gold tragen.",
+    "en": "You cannot carry more gold."
+  },
+  "inv.answer.notFound": {
+    "de": "Das hast du nicht.",
+    "en": "You do not have that."
+  },
+  "inv.answer.notEquippable": {
+    "de": "Das kann man nicht anlegen.",
+    "en": "That cannot be equipped."
+  },
+  "inv.answer.tooLowLevel": {
+    "de": "Deine Stufe ist dafür zu niedrig.",
+    "en": "Your level is too low for that."
+  },
+  "inv.answer.armorTooHeavy": {
+    "de": "Deine Klasse darf so schwere Rüstung nicht tragen.",
+    "en": "Your class cannot wear armor that heavy."
+  },
+  "inv.answer.twoHanded": {
+    "de": "Eine Zweihandwaffe lässt kein Schild zu.",
+    "en": "A two-handed weapon leaves no hand for a shield."
+  },
+  "inv.answer.emptySlot": {
+    "de": "Dieser Platz ist leer.",
+    "en": "That slot is empty."
+  },
+  "inv.answer.unknownVendor": {
+    "de": "Diesen Händler gibt es nicht.",
+    "en": "That merchant does not exist."
+  },
+  "inv.answer.noVendor": {
+    "de": "Diesen Händler gibt es nicht.",
+    "en": "That merchant does not exist."
+  },
+  "inv.answer.unknownListing": {
+    "de": "Dieses Angebot gibt es nicht.",
+    "en": "That offer does not exist."
+  },
+  "inv.answer.notSellable": {
+    "de": "Das nimmt der Händler nicht an.",
+    "en": "The merchant does not buy that."
+  },
+  "inv.answer.worthless": {
+    "de": "Dafür gibt es kein Gold.",
+    "en": "That is not worth any gold."
+  },
+  "inv.answer.isUnique": {
+    "de": "Einzelstücke verkaufst du einzeln.",
+    "en": "Unique items are sold one at a time."
+  },
+  "inv.answer.tooFar": {
+    "de": "Geh näher an den Händler heran.",
+    "en": "Move closer to the merchant."
+  },
+  "inv.answer.notListed": {
+    "de": "Dieses Stück ist nicht mehr im Regal.",
+    "en": "That piece is no longer on the shelf."
+  },
+  "inv.answer.soldOut": {
+    "de": "Leider schon verkauft.",
+    "en": "Sorry, already sold."
+  },
+  "inv.answer.shelfFull": {
+    "de": "Das Regal des Händlers ist voll.",
+    "en": "The merchant's shelf is full."
+  },
+  "inv.answer.unavailable": {
+    "de": "Gerade nicht erreichbar, versuche es gleich noch einmal.",
+    "en": "Not available right now, try again in a moment."
+  },
+  "inv.answer.busy": {
+    "de": "Einen Moment, ein anderer Handel läuft noch.",
+    "en": "One moment, another trade is still running."
+  },
+  "inv.answer.notOwner": {
+    "de": "Das Stück gehört dir nicht mehr.",
+    "en": "You no longer own that piece."
+  },
+  "inv.answer.invalid": {
+    "de": "Das hat nicht geklappt.",
+    "en": "That did not work."
+  },
+  "inv.answer.noResponse": {
+    "de": "Keine Antwort vom Server.",
+    "en": "No answer from the server."
+  },
+  "vendor.title": {
+    "de": "Händler: {name}",
+    "en": "Merchant: {name}"
+  },
+  "vendor.tab.buy": {
+    "de": "Kaufen",
+    "en": "Buy"
+  },
+  "vendor.tab.special": {
+    "de": "Besondere Ware",
+    "en": "Special wares"
+  },
+  "vendor.tab.sell": {
+    "de": "Verkaufen",
+    "en": "Sell"
+  },
+  "vendor.price": {
+    "de": "{gold} Gold",
+    "en": "{gold} gold"
+  },
+  "vendor.buy": {
+    "de": "Kaufen",
+    "en": "Buy"
+  },
+  "vendor.buyMany": {
+    "de": "{n} kaufen",
+    "en": "Buy {n}"
+  },
+  "vendor.holdToBuy": {
+    "de": "Halten zum Kaufen",
+    "en": "Hold to buy"
+  },
+  "vendor.confirmAgain": {
+    "de": "Nochmal drücken",
+    "en": "Press again"
+  },
+  "vendor.sell": {
+    "de": "Verkaufen",
+    "en": "Sell"
+  },
+  "vendor.sellAll": {
+    "de": "Alle verkaufen",
+    "en": "Sell all"
+  },
+  "vendor.sellValue": {
+    "de": "Ankauf: {gold} Gold",
+    "en": "Offer: {gold} gold"
+  },
+  "vendor.notSellable": {
+    "de": "Nicht verkäuflich",
+    "en": "Not for sale"
+  },
+  "vendor.pieces": {
+    "de": "{n} Stück",
+    "en": "{n} pieces"
+  },
+  "vendor.unique": {
+    "de": "Einzelstück",
+    "en": "Unique item"
+  },
+  "vendor.discount": {
+    "de": "Rabatt: {percent} %",
+    "en": "Discount: {percent} %"
+  },
+  "vendor.noStock": {
+    "de": "Nichts im Angebot.",
+    "en": "Nothing on offer."
+  },
+  "vendor.prompt": {
+    "de": "Handeln",
+    "en": "Trade"
+  },
+  "vendor.close": {
+    "de": "Tschüss",
+    "en": "Goodbye"
+  },
+  "vendor.loading": {
+    "de": "Einen Moment ...",
+    "en": "One moment ..."
+  }
+}

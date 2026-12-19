@@ -36,6 +36,7 @@ export type MonsterConfig = {
 	baseXp: number, -- Grundwert für Stufe 1
 	xpLevelExponent: number, -- XP wachsen mit Gegnerstufe^Exponent
 	eliteXpFactor: number,
+	interruptLockSeconds: number, -- unterbrochene Fähigkeit ist so lange gesperrt (T-0027)
 	bodyHeight: number,
 	bodyWidth: number,
 }
@@ -130,6 +131,7 @@ local MONSTER_POSITIVE = {
 	"baseXp",
 	"xpLevelExponent",
 	"eliteXpFactor",
+	"interruptLockSeconds",
 	"bodyHeight",
 	"bodyWidth",
 }

@@ -6,6 +6,7 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 
+local ClassUi = require(script.Parent.ui.ClassUi)
 local SkillBarView = require(script.Parent.ui.SkillBarView)
 local SkillFormat = require(script.Parent.ui.SkillFormat)
 local SkillTreeView = require(script.Parent.ui.SkillTreeView)
@@ -14,20 +15,34 @@ local TOGGLE_ACTION = "SkillTreeToggle"
 local KEYBOARD_KEY = Enum.KeyCode.K
 local GAMEPAD_KEY = Enum.KeyCode.DPadUp
 
-local tree = SkillTreeView.new()
+local CLASS_KEYBOARD_KEY = Enum.KeyCode.C -- Taste des Klassenfensters (Classes.client)
+local CLASS_GAMEPAD_KEY = Enum.KeyCode.DPadDown
 
-SkillBarView.new(function()
+local tree = SkillTreeView.new()
+ClassUi.registerOther(tree.hide)
+
+-- Skillbaum und Klassenfenster schließen einander (T-0034).
+local function toggleTree()
+	ClassUi.hide()
 	tree.toggle()
-end, {
+end
+
+SkillBarView.new(toggleTree, {
 	keyboard = SkillFormat.keyLabel(KEYBOARD_KEY.Name),
 	gamepad = SkillFormat.keyLabel(GAMEPAD_KEY.Name),
+}, {
+	onOpen = ClassUi.toggle,
+	keys = {
+		keyboard = SkillFormat.keyLabel(CLASS_KEYBOARD_KEY.Name),
+		gamepad = SkillFormat.keyLabel(CLASS_GAMEPAD_KEY.Name),
+	},
 })
 
 ContextActionService:BindAction(
 	TOGGLE_ACTION,
 	function(_actionName: string, state: Enum.UserInputState, _input: InputObject)
 		if state == Enum.UserInputState.Begin then
-			tree.toggle()
+			toggleTree()
 		end
 		return Enum.ContextActionResult.Sink
 	end,

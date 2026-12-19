@@ -1,0 +1,939 @@
+{
+  "bosses/Knorrmahd": {
+    "tris": 2836,
+    "sizeStuds": [
+      19.71,
+      27.11,
+      10.59
+    ],
+    "minY": -0.006,
+    "bones": 16,
+    "budget": 4000,
+    "bonesList": [
+      "Root",
+      "Hips",
+      "Chest",
+      "Head",
+      "Crown",
+      "Beard",
+      "ArmUp_R",
+      "ArmLow_R",
+      "LegUp_R",
+      "LegLow_R",
+      "ArmUp_L",
+      "ArmLow_L",
+      "LegUp_L",
+      "LegLow_L",
+      "Tendril_R",
+      "Tendril_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 90,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 36,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 70,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 75,
+        "fps": 30,
+        "loop": false
+      },
+      "phasenwechsel": {
+        "frames": 90,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "bosses/knorrmahd/Knorrmahd.fbx",
+      "bosses/knorrmahd/Knorrmahd_idle.fbx",
+      "bosses/knorrmahd/Knorrmahd_laufen.fbx",
+      "bosses/knorrmahd/Knorrmahd_angreifen.fbx",
+      "bosses/knorrmahd/Knorrmahd_sterben.fbx",
+      "bosses/knorrmahd/Knorrmahd_phasenwechsel.fbx"
+    ]
+  },
+  "enemies/Baumhexe": {
+    "tris": 532,
+    "sizeStuds": [
+      3.15,
+      7.27,
+      3.18
+    ],
+    "minY": -0.021,
+    "bones": 7,
+    "budget": 800,
+    "bonesList": [
+      "Root",
+      "Hips",
+      "Torso",
+      "Head",
+      "Hair",
+      "Arm_R",
+      "Arm_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 28,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 30,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 46,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/baumhexe/Baumhexe.fbx",
+      "enemies/baumhexe/Baumhexe_idle.fbx",
+      "enemies/baumhexe/Baumhexe_laufen.fbx",
+      "enemies/baumhexe/Baumhexe_angreifen.fbx",
+      "enemies/baumhexe/Baumhexe_sterben.fbx"
+    ]
+  },
+  "enemies/Dornenhase": {
+    "tris": 376,
+    "sizeStuds": [
+      1.4,
+      2.64,
+      3.04
+    ],
+    "minY": 0.0,
+    "bones": 8,
+    "budget": 800,
+    "bonesList": [
+      "Root",
+      "Body",
+      "Head",
+      "Tail",
+      "Leg_F_R",
+      "Leg_B_R",
+      "Leg_F_L",
+      "Leg_B_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 24,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 24,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 40,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/dornenhase/Dornenhase.fbx",
+      "enemies/dornenhase/Dornenhase_idle.fbx",
+      "enemies/dornenhase/Dornenhase_laufen.fbx",
+      "enemies/dornenhase/Dornenhase_angreifen.fbx",
+      "enemies/dornenhase/Dornenhase_sterben.fbx"
+    ]
+  },
+  "enemies/Gluehwisp": {
+    "tris": 252,
+    "sizeStuds": [
+      3.12,
+      2.46,
+      2.97
+    ],
+    "minY": 1.84,
+    "bones": 5,
+    "budget": 800,
+    "bonesList": [
+      "Root",
+      "Core",
+      "Ring",
+      "Tail1",
+      "Tail2"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 40,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 20,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 22,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 32,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/gluehwisp/Gluehwisp.fbx",
+      "enemies/gluehwisp/Gluehwisp_idle.fbx",
+      "enemies/gluehwisp/Gluehwisp_laufen.fbx",
+      "enemies/gluehwisp/Gluehwisp_angreifen.fbx",
+      "enemies/gluehwisp/Gluehwisp_sterben.fbx"
+    ]
+  },
+  "enemies/Grauwolf": {
+    "tris": 412,
+    "sizeStuds": [
+      1.86,
+      3.66,
+      5.78
+    ],
+    "minY": -0.005,
+    "bones": 9,
+    "budget": 800,
+    "bonesList": [
+      "Root",
+      "Body",
+      "Head",
+      "Jaw",
+      "Tail",
+      "Leg_F_R",
+      "Leg_B_R",
+      "Leg_F_L",
+      "Leg_B_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 24,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 24,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 40,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/grauwolf/Grauwolf.fbx",
+      "enemies/grauwolf/Grauwolf_idle.fbx",
+      "enemies/grauwolf/Grauwolf_laufen.fbx",
+      "enemies/grauwolf/Grauwolf_angreifen.fbx",
+      "enemies/grauwolf/Grauwolf_sterben.fbx"
+    ]
+  },
+  "enemies/Hornkeiler": {
+    "tris": 616,
+    "sizeStuds": [
+      4.06,
+      4.46,
+      7.3
+    ],
+    "minY": -0.03,
+    "bones": 9,
+    "budget": 1200,
+    "bonesList": [
+      "Root",
+      "Body",
+      "Head",
+      "Jaw",
+      "Tail",
+      "Leg_F_R",
+      "Leg_B_R",
+      "Leg_F_L",
+      "Leg_B_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 24,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 24,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 40,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/hornkeiler/Hornkeiler.fbx",
+      "enemies/hornkeiler/Hornkeiler_idle.fbx",
+      "enemies/hornkeiler/Hornkeiler_laufen.fbx",
+      "enemies/hornkeiler/Hornkeiler_angreifen.fbx",
+      "enemies/hornkeiler/Hornkeiler_sterben.fbx"
+    ]
+  },
+  "enemies/Nachtkauz": {
+    "tris": 384,
+    "sizeStuds": [
+      7.7,
+      3.36,
+      3.13
+    ],
+    "minY": 1.818,
+    "bones": 6,
+    "budget": 800,
+    "bonesList": [
+      "Root",
+      "Body",
+      "Head",
+      "Tail",
+      "Wing_R",
+      "Wing_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 40,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 16,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 22,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 36,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/nachtkauz/Nachtkauz.fbx",
+      "enemies/nachtkauz/Nachtkauz_idle.fbx",
+      "enemies/nachtkauz/Nachtkauz_laufen.fbx",
+      "enemies/nachtkauz/Nachtkauz_angreifen.fbx",
+      "enemies/nachtkauz/Nachtkauz_sterben.fbx"
+    ]
+  },
+  "enemies/Rindenwaechter": {
+    "tris": 372,
+    "sizeStuds": [
+      6.56,
+      8.8,
+      2.55
+    ],
+    "minY": 0.0,
+    "bones": 8,
+    "budget": 800,
+    "bonesList": [
+      "Root",
+      "Hips",
+      "Torso",
+      "Head",
+      "Arm_R",
+      "Arm_L",
+      "Leg_R",
+      "Leg_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 24,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 34,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 44,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/rindenwaechter/Rindenwaechter.fbx",
+      "enemies/rindenwaechter/Rindenwaechter_idle.fbx",
+      "enemies/rindenwaechter/Rindenwaechter_laufen.fbx",
+      "enemies/rindenwaechter/Rindenwaechter_angreifen.fbx",
+      "enemies/rindenwaechter/Rindenwaechter_sterben.fbx"
+    ]
+  },
+  "enemies/Sporling": {
+    "tris": 408,
+    "sizeStuds": [
+      3.94,
+      3.35,
+      3.88
+    ],
+    "minY": 0.0,
+    "bones": 7,
+    "budget": 800,
+    "bonesList": [
+      "Root",
+      "Body",
+      "Cap",
+      "Arm_R",
+      "Leg_R",
+      "Arm_L",
+      "Leg_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 22,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 26,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 28,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/sporling/Sporling.fbx",
+      "enemies/sporling/Sporling_idle.fbx",
+      "enemies/sporling/Sporling_laufen.fbx",
+      "enemies/sporling/Sporling_angreifen.fbx",
+      "enemies/sporling/Sporling_sterben.fbx"
+    ]
+  },
+  "enemies/Waldraeuber": {
+    "tris": 280,
+    "sizeStuds": [
+      2.34,
+      5.91,
+      1.72
+    ],
+    "minY": 0.0,
+    "bones": 8,
+    "budget": 800,
+    "bonesList": [
+      "Root",
+      "Hips",
+      "Torso",
+      "Head",
+      "Arm_R",
+      "Arm_L",
+      "Leg_R",
+      "Leg_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 24,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 28,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 44,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/waldraeuber/Waldraeuber.fbx",
+      "enemies/waldraeuber/Waldraeuber_idle.fbx",
+      "enemies/waldraeuber/Waldraeuber_laufen.fbx",
+      "enemies/waldraeuber/Waldraeuber_angreifen.fbx",
+      "enemies/waldraeuber/Waldraeuber_sterben.fbx"
+    ]
+  },
+  "enemies/Wurzelkriecher": {
+    "tris": 404,
+    "sizeStuds": [
+      4.68,
+      2.46,
+      3.1
+    ],
+    "minY": -0.024,
+    "bones": 9,
+    "budget": 800,
+    "bonesList": [
+      "Root",
+      "Body",
+      "Bud",
+      "Leg_1_R",
+      "Leg_1_L",
+      "Leg_2_R",
+      "Leg_2_L",
+      "Leg_3_R",
+      "Leg_3_L"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      "laufen": {
+        "frames": 20,
+        "fps": 30,
+        "loop": true
+      },
+      "angreifen": {
+        "frames": 22,
+        "fps": 30,
+        "loop": false
+      },
+      "sterben": {
+        "frames": 28,
+        "fps": 30,
+        "loop": false
+      }
+    },
+    "files": [
+      "enemies/wurzelkriecher/Wurzelkriecher.fbx",
+      "enemies/wurzelkriecher/Wurzelkriecher_idle.fbx",
+      "enemies/wurzelkriecher/Wurzelkriecher_laufen.fbx",
+      "enemies/wurzelkriecher/Wurzelkriecher_angreifen.fbx",
+      "enemies/wurzelkriecher/Wurzelkriecher_sterben.fbx"
+    ]
+  },
+  "kit/Bush1": {
+    "tris": 120,
+    "sizeStuds": [
+      3.76,
+      2.16,
+      2.83
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 150,
+    "parts": [
+      "Bush1"
+    ],
+    "files": [
+      "kit/Bush1.fbx"
+    ]
+  },
+  "kit/Bush2": {
+    "tris": 120,
+    "sizeStuds": [
+      3.13,
+      1.88,
+      2.17
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 150,
+    "parts": [
+      "Bush2"
+    ],
+    "files": [
+      "kit/Bush2.fbx"
+    ]
+  },
+  "kit/ExitDown": {
+    "tris": 56,
+    "sizeStuds": [
+      6.0,
+      0.4,
+      6.0
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 300,
+    "parts": [
+      "ExitDown"
+    ],
+    "files": [
+      "kit/ExitDown.fbx"
+    ]
+  },
+  "kit/ExitUp": {
+    "tris": 72,
+    "sizeStuds": [
+      6.0,
+      1.36,
+      6.0
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 300,
+    "parts": [
+      "ExitUp"
+    ],
+    "files": [
+      "kit/ExitUp.fbx"
+    ]
+  },
+  "kit/FallenLog": {
+    "tris": 80,
+    "sizeStuds": [
+      5.34,
+      2.03,
+      2.28
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 150,
+    "parts": [
+      "FallenLog"
+    ],
+    "files": [
+      "kit/FallenLog.fbx"
+    ]
+  },
+  "kit/FloorEdgeStrip": {
+    "tris": 60,
+    "sizeStuds": [
+      8.0,
+      0.5,
+      1.44
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 300,
+    "parts": [
+      "FloorEdgeStrip"
+    ],
+    "files": [
+      "kit/FloorEdgeStrip.fbx"
+    ]
+  },
+  "kit/GrassTuft": {
+    "tris": 56,
+    "sizeStuds": [
+      1.24,
+      1.69,
+      1.48
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 150,
+    "parts": [
+      "GrassTuft"
+    ],
+    "files": [
+      "kit/GrassTuft.fbx"
+    ]
+  },
+  "kit/Hort": {
+    "tris": 256,
+    "sizeStuds": [
+      5.69,
+      2.99,
+      5.69
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 300,
+    "parts": [
+      "Hort"
+    ],
+    "files": [
+      "kit/Hort.fbx"
+    ]
+  },
+  "kit/MonsterSpawn": {
+    "tris": 128,
+    "sizeStuds": [
+      5.2,
+      1.2,
+      5.2
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 300,
+    "parts": [
+      "MonsterSpawn"
+    ],
+    "files": [
+      "kit/MonsterSpawn.fbx"
+    ]
+  },
+  "kit/Mushrooms": {
+    "tris": 144,
+    "sizeStuds": [
+      3.19,
+      1.84,
+      2.08
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 150,
+    "parts": [
+      "Mushrooms"
+    ],
+    "files": [
+      "kit/Mushrooms.fbx"
+    ]
+  },
+  "kit/PlayerSpawn": {
+    "tris": 76,
+    "sizeStuds": [
+      8.0,
+      1.0,
+      8.0
+    ],
+    "minY": -1.0,
+    "bones": 0,
+    "budget": 300,
+    "parts": [
+      "PlayerSpawn"
+    ],
+    "files": [
+      "kit/PlayerSpawn.fbx"
+    ]
+  },
+  "kit/Portal": {
+    "tris": 240,
+    "sizeStuds": [
+      6.05,
+      10.2,
+      2.2
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 1500,
+    "parts": [
+      "Portal",
+      "Portal_Glow"
+    ],
+    "files": [
+      "kit/Portal.fbx"
+    ]
+  },
+  "kit/ReturnPoint": {
+    "tris": 116,
+    "sizeStuds": [
+      6.0,
+      2.2,
+      6.0
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 300,
+    "parts": [
+      "ReturnPoint"
+    ],
+    "files": [
+      "kit/ReturnPoint.fbx"
+    ]
+  },
+  "kit/Rock1": {
+    "tris": 80,
+    "sizeStuds": [
+      3.28,
+      2.06,
+      3.01
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 150,
+    "parts": [
+      "Rock1"
+    ],
+    "files": [
+      "kit/Rock1.fbx"
+    ]
+  },
+  "kit/Rock2": {
+    "tris": 80,
+    "sizeStuds": [
+      3.67,
+      2.8,
+      3.42
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 150,
+    "parts": [
+      "Rock2"
+    ],
+    "files": [
+      "kit/Rock2.fbx"
+    ]
+  },
+  "kit/Stump": {
+    "tris": 112,
+    "sizeStuds": [
+      2.59,
+      1.59,
+      2.73
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 150,
+    "parts": [
+      "Stump"
+    ],
+    "files": [
+      "kit/Stump.fbx"
+    ]
+  },
+  "kit/ThemeGate": {
+    "tris": 332,
+    "sizeStuds": [
+      8.0,
+      12.0,
+      2.9
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 1500,
+    "parts": [
+      "ThemeGate",
+      "ThemeGate_Glow"
+    ],
+    "files": [
+      "kit/ThemeGate.fbx"
+    ]
+  },
+  "kit/TreeOak1": {
+    "tris": 196,
+    "sizeStuds": [
+      6.63,
+      8.86,
+      6.07
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 400,
+    "parts": [
+      "TreeOak1"
+    ],
+    "files": [
+      "kit/TreeOak1.fbx"
+    ]
+  },
+  "kit/TreeOak2": {
+    "tris": 180,
+    "sizeStuds": [
+      5.01,
+      11.0,
+      6.34
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 400,
+    "parts": [
+      "TreeOak2"
+    ],
+    "files": [
+      "kit/TreeOak2.fbx"
+    ]
+  },
+  "kit/TreePine": {
+    "tris": 88,
+    "sizeStuds": [
+      5.89,
+      8.87,
+      5.8
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 400,
+    "parts": [
+      "TreePine"
+    ],
+    "files": [
+      "kit/TreePine.fbx"
+    ]
+  },
+  "kit/WallMossStrip": {
+    "tris": 60,
+    "sizeStuds": [
+      8.0,
+      0.8,
+      1.6
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 300,
+    "parts": [
+      "WallMossStrip"
+    ],
+    "files": [
+      "kit/WallMossStrip.fbx"
+    ]
+  },
+  "kit/Waystone": {
+    "tris": 112,
+    "sizeStuds": [
+      4.0,
+      5.95,
+      4.0
+    ],
+    "minY": 0.0,
+    "bones": 0,
+    "budget": 1500,
+    "parts": [
+      "Waystone",
+      "Waystone_Glow"
+    ],
+    "files": [
+      "kit/Waystone.fbx"
+    ]
+  }
+}

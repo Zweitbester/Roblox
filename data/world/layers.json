@@ -1,7 +1,18 @@
 {
   "version": 1,
-  "source": "T-0024; Typen folgen dem Weltplan (design/world/world-plan.md), Ebenen mit Dorf aus settlements.json. Die Level-Dateien liegen in data/levels/<level>.txt. buildLayer 0 = devLevel bauen (ohne Ebenenregeln), sonst die Ebene aus layers.",
+  "source": "T-0024/T-0025; Typen folgen dem Weltplan (design/world/world-plan.md), Ebenen mit Dorf aus settlements.json. Die Level-Dateien liegen in data/levels/<level>.txt (erzeugt von tools/level/make_waldebenen.py). buildLayer 0 = devLevel bauen (ohne Ebenenregeln), sonst die Ebene aus layers.",
   "devLevel": "testwelt",
   "buildLayer": 0,
-  "layers": []
+  "layers": [
+    { "layer": 1, "kind": "capital", "level": "wald01_lindenrast" },
+    { "layer": 2, "kind": "normal", "level": "wald02_birkenallee" },
+    { "layer": 3, "kind": "village", "level": "wald03_pilzgrund" },
+    { "layer": 4, "kind": "normal", "level": "wald04_raeuberschlucht" },
+    { "layer": 5, "kind": "waystone", "level": "wald05_dornenhecken" },
+    { "layer": 6, "kind": "normal", "level": "wald06_nachtforst" },
+    { "layer": 7, "kind": "normal", "level": "wald07_keilersuhle" },
+    { "layer": 8, "kind": "village", "level": "wald08_hexenhain" },
+    { "layer": 9, "kind": "normal", "level": "wald09_wipfelweg" },
+    { "layer": 10, "kind": "boss", "level": "wald10_eichenthron" }
+  ]
 }

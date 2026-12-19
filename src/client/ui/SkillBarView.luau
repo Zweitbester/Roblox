@@ -25,6 +25,9 @@ export type View = {
 -- Kurzname der Taste/des Knopfs, die den Skillbaum öffnen (nur für die Beschriftung des Knopfs).
 export type TreeKeys = { keyboard: string, gamepad: string }
 
+-- Knopf "Klassen" neben dem Skillbaum-Knopf (T-0034): Rückruf zum Öffnen und Tastenhinweise.
+export type ClassesButton = { onOpen: () -> (), keys: TreeKeys }
+
 local GUI_NAME = "SkillBar"
 local DISPLAY_ORDER = 5 -- unter Skillbaum (20) und Charaktererstellung (10)
 local ATTACK_ACTION = "CombatBasicAttack" -- Name der Aktion in CombatInput.client.luau
@@ -99,7 +102,11 @@ local function branchColor(branch: string?): Color3
 	return colors.textMuted
 end
 
-function SkillBarView.new(onOpenTree: () -> (), treeKeys: TreeKeys): View
+function SkillBarView.new(
+	onOpenTree: () -> (),
+	treeKeys: TreeKeys,
+	classesButtonInfo: ClassesButton?
+): View
 	local config = SkillClient.getConfig()
 	local keyboardKeys = config.cast.input.keyboard
 	local padBase = config.cast.input.gamepad.base
@@ -208,6 +215,17 @@ function SkillBarView.new(onOpenTree: () -> (), treeKeys: TreeKeys): View
 	treeButton.Selectable = false
 	treeButton.Text = UiText.get("ui.skill.open")
 	treeButton.Activated:Connect(onOpenTree)
+
+	-- Klassen-Knopf (links neben dem Skillbaum-Knopf, gleiche Größe)
+	local classesButton: TextButton? = nil
+	if classesButtonInfo then
+		local created = UiKit.button("OpenClasses", gui)
+		created.Size = UDim2.fromOffset(TREE_BUTTON_WIDTH, TREE_BUTTON_HEIGHT)
+		created.Selectable = false
+		created.Text = UiText.get("ui.class.open")
+		created.Activated:Connect(classesButtonInfo.onOpen)
+		classesButton = created
+	end
 
 	-- Slots ----------------------------------------------------------------------------------------
 	local slots: { SlotWidgets } = {}
@@ -346,6 +364,12 @@ function SkillBarView.new(onOpenTree: () -> (), treeKeys: TreeKeys): View
 		treeButton.Position = if touchMode
 			then UDim2.new(1, -EDGE, 0, EDGE)
 			else UDim2.new(1, -EDGE, 1, -EDGE)
+		if classesButton then
+			classesButton.AnchorPoint = treeButton.AnchorPoint
+			classesButton.Position = if touchMode
+				then UDim2.new(1, -(2 * EDGE + TREE_BUTTON_WIDTH), 0, EDGE)
+				else UDim2.new(1, -(2 * EDGE + TREE_BUTTON_WIDTH), 1, -EDGE)
+		end
 
 		-- Balken nur mit Ressource (Krieger ohne Mana: nur Ausdauer)
 		slotBar.Visible = not touchMode
@@ -546,6 +570,19 @@ function SkillBarView.new(onOpenTree: () -> (), treeKeys: TreeKeys): View
 				then UiText.get("ui.skill.openKey", { key = treeKey })
 				else UiText.get("ui.skill.open")
 		)
+		if classesButton and classesButtonInfo then
+			local classKey = if touchMode
+				then nil
+				elseif gamepadMode then classesButtonInfo.keys.gamepad
+				else classesButtonInfo.keys.keyboard
+			UiKit.set(
+				classesButton,
+				"Text",
+				if classKey
+					then UiText.get("ui.class.openKey", { key = classKey })
+					else UiText.get("ui.class.open")
+			)
+		end
 		local states = SkillClient.getSlots()
 		for index, widgets in slots do
 			updateSlot(widgets, states[index])

@@ -161,8 +161,16 @@ tests["Erfahrung für Kämpfe und Einstiegsbonus"] = function()
 	Expect.equal(Progression.xpForKill(c, 100, 20, 10), 50, "10 darunter")
 	Expect.equal(Progression.xpForKill(c, 100, 50, 1), 10, "Minimum 10 %")
 	Expect.near(Progression.starterFactor(c, 1), 1.5, 1e-9, "Ebene 1")
-	Expect.near(Progression.starterFactor(c, 5), 1.5, 1e-9, "Ebene 5")
-	Expect.near(Progression.starterFactor(c, 6), 1, 1e-9, "Ebene 6")
+	Expect.near(Progression.starterFactor(c, 5), 1 + 0.5 * 5 / 9, 1e-9, "Ebene 5 (1,2778)")
+	Expect.near(Progression.starterFactor(c, 6), 1 + 0.5 * 4 / 9, 1e-9, "Ebene 6 (1,2222)")
+	Expect.near(Progression.starterFactor(c, 10), 1, 1e-9, "Ebene 10")
+	Expect.near(Progression.starterFactor(c, 11), 1, 1e-9, "Ebene 11")
+	local hard = CharacterTestData.raw()
+	hard.progression.starterBonus.fadeEndLayer = nil
+	hard.progression.starterBonus.untilLayer = 5
+	local hardConfig = assert(Progression.load(hard.progression, hard.stats))
+	Expect.near(Progression.starterFactor(hardConfig, 5), 1.5, 1e-9, "ohne fadeEndLayer: Ebene 5")
+	Expect.near(Progression.starterFactor(hardConfig, 6), 1, 1e-9, "ohne fadeEndLayer: hartes Ende")
 end
 
 tests["XP je Minute: 28 × L^1,1"] = function()

@@ -87,7 +87,7 @@ Datenbedarf für T-0007: je Stadt und Händler `Lager[materialId] = Menge`, `Bes
 - **Postfach** in jeder Siedlung, Inhalt für alle Postfächer gleich: Erlöse, abgelaufene oder zurückgegebene Angebote, Herstellung bei vollem Inventar, Erstattungen. Gold aus Verkäufen kommt auch an, wenn der Verkäufer offline ist.
 
 ### Handelskontor je Stadt (D-0008 Punkt 6)
-- **Kategorien (T-0011, geändert in T-0015 a / D-0019):** Jedes Kontor ist in **10** Kategorien geteilt: Waffen, Rüstung, Schmuck, Tränke, Material, Klassenbücher, Skillbücher (mit Schriftrollen, Rezepten, leeren Büchern), Karten, Kerne, Sonstiges (Teilung der früheren Kategorie „Bücher“, `data/balance/cartography.json` → `kontor`; die Daten in `market.json` und `equipment.json` stehen noch auf 8 und werden bei der Kontor-Umsetzung nachgezogen) (Zuordnung: `market.json` → `kontor.categoryRules`; Unikate stehen in der Kategorie ihres Ausrüstungsplatzes). Technisch ein Datenbereich je Siedlung und Kategorie; bei mehr als 80 aktiven Angeboten wird er in 4 Teile nach `templateId` geteilt (`kontor.buckets`).
+- **Kategorien (T-0011, geändert in T-0015 a / D-0019):** Jedes Kontor ist in **10** Kategorien geteilt: Waffen, Rüstung, Schmuck, Tränke, Material, Klassenbücher, Skillbücher (mit Schriftrollen, Rezepten, leeren Büchern), Karten, Kerne, Sonstiges (Teilung der früheren Kategorie „Bücher“, `data/balance/cartography.json` → `kontor`; Daten in `market.json` und `equipment.json` stehen seit T-0030 auf 10) (Zuordnung: `market.json` → `kontor.categoryRules`; Unikate stehen in der Kategorie ihres Ausrüstungsplatzes). Technisch ein Datenbereich je Siedlung und Kategorie; bei mehr als 80 aktiven Angeboten wird er in 4 Teile nach `templateId` geteilt (`kontor.buckets`).
 1. **Jede Siedlung mit Kontor hat einen eigenen Markt:** Angebote, Referenzpreise und Verkaufshistorie gelten nur dort. Kontor in jeder Hauptstadt und in jedem Dorf (Annahme; Außenposten ohne Kontor sind möglich, Lage laut Weltplan).
 2. Ein Kontor ist auf **allen Servern gleich** (Weltzustand): Wer in Hochgrat einstellt, wird von Käufern in Hochgrat auf jedem Server gesehen. Getrennt sind nur die Siedlungen untereinander. So lohnt sich Reisen: Waren sind dort teurer, wo sie selten sind.
 3. **Nur Sofortkauf**, keine Versteigerungen. Gekaufte Ware kommt direkt ins Inventar des Käufers (bei vollem Inventar ins Postfach).
@@ -175,7 +175,7 @@ Prüfung im Betrieb (Analytics): Goldmenge aller Spieler je Stufenband pro Woche
 - [ ] Nach 30 Tagen Inaktivität (Fake-Zeit): Händler-Unikat (a) liegt wieder beim Händler und der Spieler hat 40 % Grundwert im Postfach; selbst hergestelltes Unikat (b) ist unverändert; Welt-Quest-Item (c) ist an der Ursprungsquelle verfügbar; Rückkehr-Meldung erscheint einmal
 - [ ] Frist, Ausgleich und 14-Tage-Grenze für gesperrte Kontore stehen in `data/balance/market.json`
 - [ ] Rückgabe nach Inaktivität betrifft nur Registry-Unikate; normale Ausrüstung und Stapelware bleiben unverändert (Test mit Fake-Zeit)
-- [ ] Kontor hat 10 Kategorien (Stand `market.json`/`equipment.json` noch 8, siehe Abschnitt Kategorien); jede Ausrüstungsart ist genau einer zugeordnet (Prüfskript)
+- [ ] Kontor hat 10 Kategorien (`market.json`, `equipment.json`, Prüfskript seit T-0030); jede Ausrüstungsart ist genau einer zugeordnet (Prüfskript)
 
 ## Offene Fragen an den Menschen
 1. Wie streng: Soll Gold-Verschenken (Handel ohne Gegenwert) erlaubt sein?

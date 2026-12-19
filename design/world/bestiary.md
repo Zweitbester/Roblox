@@ -20,20 +20,20 @@ Spalte **Brut/Entw.** für das Roaming-System (T-0007): **B** brütet am Hort/Br
 
 ### Werte der Wald-Gegner (T-0023)
 
-Daten: `data/balance/forestMonsters.json`; Regeln und Begründung: `design/systems/combat.md`; Prüfung: `tools/balance/forest_balance.py`. Stufe des Gegners = Nummer der Ebene, begrenzt auf den Stufenbereich. LP und Rohschaden aus den Formeln in `stats.md` (Elite bereits eingerechnet), Faktoren je Gegner in der Datei. Alle Zahlen sind Startwerte für den Playtest. Der Boss steht in `design/systems/boss-knorrmahd.md`.
+Daten: `data/balance/forestMonsters.json`; Regeln und Begründung: `design/systems/combat.md`; Prüfung: `tools/balance/forest_balance.py`. Stufe des Gegners = Nummer der Ebene, begrenzt auf den Stufenbereich. LP und Rohschaden aus den Formeln in `stats.md` (Elite bereits eingerechnet), Faktoren je Gegner in der Datei. XP je Kill gilt für einen gleichstufigen Spieler und enthält den auslaufenden Starterbonus (Ebene 1 bis 10, D-0021). Alle Zahlen sind Startwerte für den Playtest. Der Boss steht in `design/systems/boss-knorrmahd.md`.
 
 | Gegner | Rolle | Stufen | Gruppe | LP (erste / letzte Stufe) | Rohschaden je Treffer | Tempo | Aggro / Angriff | Schlagabstand | XP je Kill | Respawn |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Dornenhase | N | 1-5 | 1-2 | 27 / 56 | 7,3 / 14,0 | 14 | 18 / 5 | 1,3 s | 4 / 25 | 25 s |
-| Wurzelkriecher | N | 1-6 | 1 | 39 / 91 | 10,4 / 22,4 | 10 | 10 / 6 | 1,5 s | 5 / 25 | 35 s |
-| Waldräuber | F | 2-9 | 1-2 | 39 / 102 | 9,0 / 20,7 | 13 | 28 / 32 | 2,0 s | 11 / 39 | 40 s |
-| Grauwolf | N | 2-8 | 2-3 | 29 / 69 | 5,1 / 10,9 | 16 | 22 / 6 | 1,2 s | 10 / 31 | 45 s |
-| Sporling | U | 3-8 | 2-3 | 47 / 92 | 4,6 / 8,2 | 11 | 22 / 20 | 2,0 s | 18 / 34 | 40 s |
-| Hornkeiler (Elite) | N | 4-8 | 1 | 208 / 344 | 21,1 / 32,6 | 12 | 24 / 7 | 2,0 s | 72 / 103 | 120 s |
-| Baumhexe | M | 5-9 | 1 | 64 / 102 | 20,0 / 29,6 | 10 | 26 / 30 | 2,5 s | 37 / 47 | 60 s |
-| Nachtkauz | F | 6-9 | 1-2 | 64 / 89 | 22,4 / 29,6 | 18 | 30 / 22 | 3,0 s | 25 / 39 | 40 s |
-| Rindenwächter | N | 5-10 | 1 | 96 / 168 | 14,0 / 22,4 | 8 | 16 / 7 | 2,0 s | 46 / 66 | 60 s |
-| Glühwisp | M | 6-10 | 1-2 | 55 / 84 | 17,9 / 25,6 | 10 | 26 / 30 | 2,0 s | 28 / 48 | 45 s |
+| Dornenhase | N | 1-5 | 1-2 | 27 / 56 | 7,3 / 14,0 | 14 | 18 / 5 | 1,3 s | 4 / 21 | 25 s |
+| Wurzelkriecher | N | 1-6 | 1 | 39 / 91 | 10,4 / 22,4 | 10 | 10 / 6 | 1,5 s | 5 / 31 | 35 s |
+| Waldräuber | F | 2-9 | 1-2 | 39 / 102 | 9,0 / 20,7 | 13 | 28 / 32 | 2,0 s | 11 / 41 | 40 s |
+| Grauwolf | N | 2-8 | 2-3 | 29 / 69 | 5,1 / 10,9 | 16 | 22 / 6 | 1,2 s | 10 / 34 | 45 s |
+| Sporling | U | 3-8 | 2-3 | 47 / 92 | 4,6 / 8,2 | 11 | 22 / 20 | 2,0 s | 16 / 38 | 40 s |
+| Hornkeiler (Elite) | N | 4-8 | 1 | 208 / 344 | 21,1 / 32,6 | 12 | 24 / 7 | 2,0 s | 64 / 115 | 120 s |
+| Baumhexe | M | 5-9 | 1 | 64 / 102 | 20,0 / 29,6 | 10 | 26 / 30 | 2,5 s | 32 / 50 | 60 s |
+| Nachtkauz | F | 6-9 | 1-2 | 64 / 89 | 22,4 / 29,6 | 18 | 30 / 22 | 3,0 s | 31 / 41 | 40 s |
+| Rindenwächter | N | 5-10 | 1 | 96 / 168 | 14,0 / 22,4 | 8 | 16 / 7 | 2,0 s | 39 / 66 | 60 s |
+| Glühwisp | M | 6-10 | 1-2 | 55 / 84 | 17,9 / 25,6 | 10 | 26 / 30 | 2,0 s | 34 / 48 | 45 s |
 
 Fähigkeiten (jede mit Vorwarnung von mindestens 0,6 s; Zauber sind unterbrechbar):
 

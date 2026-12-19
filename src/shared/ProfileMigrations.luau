@@ -17,7 +17,8 @@ export type MigrationError = {
 
 type Migration = (ProfileData) -> ProfileData
 
-local CURRENT_VERSION = 4
+local CURRENT_VERSION = 5
+local INSTANCE_ID_PREFIX = "i" -- wie ItemCatalog.instanceId
 
 -- migrations[v] hebt ein Profil von Version v auf v + 1.
 local migrations: { [number]: Migration } = {
@@ -100,6 +101,36 @@ local migrations: { [number]: Migration } = {
 			end
 		end
 		data.v = 4
+		return data
+	end,
+	-- v4 -> v5: Inventar (T-0030): equipment (angelegte Stücke), inventory.nextId (Zähler für Instanz-Ids) und
+	-- xpDebt (Erfahrungsschuld, D-0021, Logik in T-0027). Einzelstücke in items ohne id bekommen eine
+	-- ("i<Nummer>"). Vorhandene Felder bleiben; gold, stacks, items, uniques werden nie überschrieben.
+	[4] = function(data: ProfileData): ProfileData
+		if data.equipment == nil then
+			data.equipment = {}
+		end
+		if data.xpDebt == nil then
+			data.xpDebt = 0
+		end
+		if data.inventory == nil then
+			data.inventory = {}
+		end
+		local inventory = data.inventory
+		if type(inventory) == "table" then
+			local nextId = if type(inventory.nextId) == "number" then inventory.nextId else 1
+			local items = data.items
+			if type(items) == "table" then
+				for _, item in items do
+					if type(item) == "table" and item.id == nil then
+						item.id = INSTANCE_ID_PREFIX .. tostring(nextId)
+						nextId += 1
+					end
+				end
+			end
+			inventory.nextId = nextId
+		end
+		data.v = 5
 		return data
 	end,
 }

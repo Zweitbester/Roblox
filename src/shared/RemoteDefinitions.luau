@@ -36,6 +36,15 @@ local skillsData: any = require(
 	ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("skills") :: ModuleScript
 )
 
+-- Obergrenze der Menge je Anfrage und Marktrate (T-0030, data/balance/inventory.json, market.json).
+local inventoryData: any = require(
+	ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("inventory") :: ModuleScript
+)
+local marketData: any = require(
+	ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("market") :: ModuleScript
+)
+local marketRate = marketData.limits.maxMarketActionsPerSecond
+
 local ID_MAX_LENGTH = 32 -- Bytes; Rassen-, Klassen- und Skill-Ids (T-0017, T-0019)
 local WORLD_MAX_MAGNITUDE = 100000 -- Studs: größte erlaubte Zielposition (Abstand zum Ursprung)
 local ITEM_ID_MAX_LENGTH = 64 -- Bytes; Gegenstands-Ids (Klassenbücher, T-0028)
@@ -223,6 +232,64 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 	-- Server -> Client: Klassensammlung hat sich geändert (Argument: ClassView). Der Client sendet nie.
 	{
 		name = "ClassesChanged",
+		kind = "event",
+		params = {},
+		rate = { burst = 1, perSecond = 1 },
+	},
+	-- T-0030 Inventar und Händler. Antworten der Funktionen: (ok: boolean, code: string[, Wert]).
+	{
+		name = "GetInventory", -- Inventar (InventoryView) oder nil
+		kind = "function",
+		params = {},
+		rate = { burst = 3, perSecond = 1 },
+	},
+	{
+		name = "EquipItem", -- Einzelstück (Instanz-Id) anlegen
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 2, maxLength = ID_MAX_LENGTH }, -- itemId ("i<Nummer>")
+		},
+		rate = { burst = 5, perSecond = 3 },
+	},
+	{
+		name = "UnequipItem", -- Ausrüstungsplatz ablegen
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- Platzschlüssel (mainHand …)
+		},
+		rate = { burst = 5, perSecond = 3 },
+	},
+	{
+		name = "GetVendor", -- Angebot, Preise und Ankaufwerte eines Händlers in Reichweite
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- vendorId
+		},
+		rate = { burst = 3, perSecond = 1 },
+	},
+	{
+		name = "BuyFromVendor", -- listingId "L<n>" (Festbestand) oder "U:<uid>" (Besondere Ware)
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- vendorId
+			{ kind = "string", minLength = 2, maxLength = ITEM_ID_MAX_LENGTH }, -- listingId
+			{ kind = "integer", min = 1, max = inventoryData.limits.maxAmountPerRequest }, -- amount
+		},
+		rate = { burst = marketRate, perSecond = marketRate },
+	},
+	{
+		name = "SellToVendor", -- Stapel-Id oder Instanz-Id verkaufen
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- vendorId
+			{ kind = "string", minLength = 2, maxLength = ITEM_ID_MAX_LENGTH }, -- itemId
+			{ kind = "integer", min = 1, max = inventoryData.limits.maxAmountPerRequest }, -- amount
+		},
+		rate = { burst = marketRate, perSecond = marketRate },
+	},
+	-- Server -> Client: Inventar hat sich geändert (Argument: InventoryView). Der Client sendet nie.
+	{
+		name = "InventoryChanged",
 		kind = "event",
 		params = {},
 		rate = { burst = 1, perSecond = 1 },

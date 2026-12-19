@@ -53,6 +53,7 @@ export type Plan = {
 	slowSeconds: number?,
 	rootSeconds: number?,
 	knockbackStuds: number?,
+	interrupts: boolean?, -- unterbricht Zauber des Ziels (Fußtritt)
 	markBonus: number?,
 	markSeconds: number?,
 	poisonTicks: number?,
@@ -328,6 +329,7 @@ local function planClass(skill: SkillRules.SkillInfo): Plan
 		plan.multiHit = hits
 		plan.distance = def.dashStuds
 		plan.knockbackStuds = def.knockbackStuds
+		plan.interrupts = def.interruptsCasting == true
 		plan.slow = def.slow
 		plan.slowSeconds = def.slowSeconds
 		plan.rootSeconds = def.rootSeconds
@@ -451,6 +453,7 @@ function SkillCast.plan(config: SkillRules.Config, skillId: string, rank: number
 	plan.slowSeconds = def.slowSeconds
 	plan.rootSeconds = atRank(def.holdSeconds, def.holdSecondsPerRank, rank)
 	plan.knockbackStuds = def.knockbackStuds
+	plan.interrupts = def.interruptsCasting == true
 	plan.markBonus = atRank(def.damageTakenBonus, def.damageTakenBonusPerRank, rank)
 	if plan.markBonus then
 		plan.markSeconds = def.durationSeconds

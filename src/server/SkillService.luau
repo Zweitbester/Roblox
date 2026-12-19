@@ -449,6 +449,7 @@ local function heal(player: Player, amount: number, slot: number, skillId: strin
 	if humanoid == nil or amount <= 0 then
 		return
 	end
+	amount = math.floor(amount * CombatService.healingFactor(player) + 0.5)
 	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
 	emit("Healed", { player = player, amount = amount, skillId = skillId })
 	feedback(player, "Healed", slot, skillId, amount, "")
@@ -483,7 +484,10 @@ local function applyControl(
 	local cfg = getConfig()
 	local last = history[kind]
 	local repeated = last ~= nil and now - last < cfg.control.repeatWindowSeconds
-	local targetKind: SkillCast.TargetKind = if monster.elite then "elite" else "normal"
+	local targetKind: SkillCast.TargetKind = if monster.boss
+		then "boss"
+		elseif monster.elite then "elite"
+		else "normal"
 	local duration, strength = SkillCast.control(cfg, kind, amount, seconds, targetKind, repeated)
 	if duration <= 0 then
 		return -- immun
@@ -558,6 +562,9 @@ local function applyStatuses(cast: Cast, monster: CombatService.MonsterInfo, now
 	end
 	if plan.markBonus and plan.markSeconds then
 		CombatService.applyStatus(monster.id, "mark", plan.markBonus, plan.markSeconds)
+	end
+	if plan.interrupts then
+		CombatService.interrupt(monster.id, cast.player)
 	end
 	if plan.knockbackStuds then
 		CombatService.push(monster.id, monster.position - cast.root.Position, plan.knockbackStuds)
@@ -687,6 +694,9 @@ local function runHealZone(cast: Cast)
 					local amount =
 						healAmount(ally, character, plan.id, perTick, cast.found.mainClass)
 					heal(ally, amount, cast.slot, plan.id)
+					if ally ~= cast.player then
+						CombatService.addHealingThreat(cast.player, amount)
+					end
 				end
 			end
 		end
@@ -1110,6 +1120,7 @@ local function attempt(
 		publishPools(player, spent, capsOf(summary))
 	end
 	local cooldown = SkillCast.cooldownSeconds(cfg, skillId, rank)
+	CombatService.markCombat(player, "skillUsed")
 	emit("SkillUsed", {
 		player = player,
 		slot = slot,

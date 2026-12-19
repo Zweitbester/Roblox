@@ -974,5 +974,813 @@
   "ui.skill.branchLine": {
     "de": "{symbol} {branch} · Reihe {tier}",
     "en": "{symbol} {branch} · Tier {tier}"
+  },
+  "class.waechter.name": {
+    "de": "Wächter",
+    "en": "Warden"
+  },
+  "class.sturmbrecher.name": {
+    "de": "Sturmbrecher",
+    "en": "Stormbreaker"
+  },
+  "class.windfaust.name": {
+    "de": "Windfaust",
+    "en": "Windfist"
+  },
+  "class.schattenklinge.name": {
+    "de": "Schattenklinge",
+    "en": "Shadowblade"
+  },
+  "class.faehrtenleser.name": {
+    "de": "Fährtenleser",
+    "en": "Trailreader"
+  },
+  "class.fallensteller.name": {
+    "de": "Fallensteller",
+    "en": "Trapper"
+  },
+  "class.elementarist.name": {
+    "de": "Elementarist",
+    "en": "Elementalist"
+  },
+  "class.heiler.name": {
+    "de": "Heiler",
+    "en": "Healer"
+  },
+  "class.rankenhueter.name": {
+    "de": "Rankenhüter",
+    "en": "Vinewarden"
+  },
+  "class.spielmann.name": {
+    "de": "Spielmann",
+    "en": "Minstrel"
+  },
+  "class.ritter.name": {
+    "de": "Ritter",
+    "en": "Knight"
+  },
+  "class.schlachtenwueter.name": {
+    "de": "Schlachtenwüter",
+    "en": "Battle Fury"
+  },
+  "class.klingenasket.name": {
+    "de": "Klingenasket",
+    "en": "Blade Ascetic"
+  },
+  "class.assassine.name": {
+    "de": "Assassine",
+    "en": "Assassin"
+  },
+  "class.grenzjaeger.name": {
+    "de": "Grenzjäger",
+    "en": "Borderhunter"
+  },
+  "class.belagerungsschuetze.name": {
+    "de": "Belagerungsschütze",
+    "en": "Siege Gunner"
+  },
+  "class.erzmagier.name": {
+    "de": "Erzmagier",
+    "en": "Archmage"
+  },
+  "class.priester.name": {
+    "de": "Priester",
+    "en": "Priest"
+  },
+  "class.gestaltwandler.name": {
+    "de": "Gestaltwandler",
+    "en": "Shapeshifter"
+  },
+  "class.skalde.name": {
+    "de": "Skalde",
+    "en": "Skald"
+  },
+  "class.feldkaplan.name": {
+    "de": "Feldkaplan",
+    "en": "Field Chaplain"
+  },
+  "class.zauberschuetze.name": {
+    "de": "Zauberschütze",
+    "en": "Spell Archer"
+  },
+  "class.schwindler.name": {
+    "de": "Schwindler",
+    "en": "Trickster"
+  },
+  "class.zauberklinge.name": {
+    "de": "Zauberklinge",
+    "en": "Spellblade"
+  },
+  "class.wildhueter.name": {
+    "de": "Wildhüter",
+    "en": "Wildkeeper"
+  },
+  "class.gaukler.name": {
+    "de": "Gaukler",
+    "en": "Juggler"
+  },
+  "class.atemmeister.name": {
+    "de": "Atemmeister",
+    "en": "Breath Master"
+  },
+  "class.runenritter.name": {
+    "de": "Runenritter",
+    "en": "Rune Knight"
+  },
+  "class.templer.name": {
+    "de": "Templer",
+    "en": "Templar"
+  },
+  "class.schattenweber.name": {
+    "de": "Schattenweber",
+    "en": "Shadow Weaver"
+  },
+  "class.bestienherr.name": {
+    "de": "Bestienherr",
+    "en": "Beastlord"
+  },
+  "class.kriegssaenger.name": {
+    "de": "Kriegssänger",
+    "en": "War Singer"
+  },
+  "class.lichtmagus.name": {
+    "de": "Lichtmagus",
+    "en": "Light Magus"
+  },
+  "class.klingenfuerst.name": {
+    "de": "Klingenfürst",
+    "en": "Blade Prince"
+  },
+  "class.wildfaust.name": {
+    "de": "Wildfaust",
+    "en": "Wildfist"
+  },
+  "class.runenkanonier.name": {
+    "de": "Runenkanonier",
+    "en": "Rune Gunner"
+  },
+  "class.weltenwanderer.name": {
+    "de": "Weltenwanderer",
+    "en": "Worldwalker"
+  },
+  "class.flammenbrecher.name": {
+    "de": "Flammenbrecher",
+    "en": "Flamebreaker"
+  },
+  "class.bollwerk.name": {
+    "de": "Bollwerk",
+    "en": "Bulwark"
+  },
+  "class.weltenschmied.name": {
+    "de": "Weltenschmied",
+    "en": "Worldsmith"
+  },
+  "class.hortbrecher.name": {
+    "de": "Hortbrecher",
+    "en": "Hoardbreaker"
+  },
+  "class.rarity.common": {
+    "de": "Gewöhnlich",
+    "en": "Common"
+  },
+  "class.rarity.uncommon": {
+    "de": "Ungewöhnlich",
+    "en": "Uncommon"
+  },
+  "class.rarity.rare": {
+    "de": "Selten",
+    "en": "Rare"
+  },
+  "class.rarity.epic": {
+    "de": "Episch",
+    "en": "Epic"
+  },
+  "class.rarity.legendary": {
+    "de": "Legendär",
+    "en": "Legendary"
+  },
+  "class.requirement.themeMaterial": {
+    "de": "Themenmaterial",
+    "en": "Theme material"
+  },
+  "class.requirement.soloExam": {
+    "de": "Einzelprüfung",
+    "en": "Solo exam"
+  },
+  "class.requirement.attunementStone": {
+    "de": "Einklangsstein",
+    "en": "Attunement stone"
+  },
+  "class.requirement.groupExam": {
+    "de": "Gruppenprüfung",
+    "en": "Group exam"
+  },
+  "class.answer.ok": {
+    "de": "Erledigt.",
+    "en": "Done."
+  },
+  "class.answer.notLoaded": {
+    "de": "Dein Spielstand ist noch nicht geladen.",
+    "en": "Your progress is not loaded yet."
+  },
+  "class.answer.noCharacter": {
+    "de": "Erstelle zuerst einen Charakter.",
+    "en": "Create a character first."
+  },
+  "class.answer.corrupt": {
+    "de": "Deine Klassendaten sind beschädigt. Es wurde nichts geändert.",
+    "en": "Your class data is damaged. Nothing was changed."
+  },
+  "class.answer.invalid": {
+    "de": "Ungültige Eingabe.",
+    "en": "Invalid input."
+  },
+  "class.answer.unknownClass": {
+    "de": "Diese Klasse gibt es nicht.",
+    "en": "That class does not exist."
+  },
+  "class.answer.notOwned": {
+    "de": "Diese Klasse gehört nicht zu deiner Sammlung.",
+    "en": "That class is not in your collection."
+  },
+  "class.answer.sameClass": {
+    "de": "Haupt- und Nebenklasse müssen verschieden sein.",
+    "en": "Main and sub class must differ."
+  },
+  "class.answer.inCombat": {
+    "de": "Im Kampf kannst du die Klasse nicht wechseln.",
+    "en": "You cannot change class during combat."
+  },
+  "class.answer.notAllowedHere": {
+    "de": "Das geht hier nicht. Suche eine Stadt oder einen Ordenssaal auf.",
+    "en": "Not possible here. Visit a town or order hall."
+  },
+  "class.answer.unknownRecipe": {
+    "de": "Dieses Rezept gibt es nicht.",
+    "en": "That recipe does not exist."
+  },
+  "class.answer.inputsMismatch": {
+    "de": "Diese Klassen passen nicht zum Rezept.",
+    "en": "These classes do not match the recipe."
+  },
+  "class.answer.recipeUnknown": {
+    "de": "Du kennst dieses Rezept noch nicht.",
+    "en": "You do not know this recipe yet."
+  },
+  "class.answer.notMastered": {
+    "de": "Beide Klassen brauchen Meisterschaft (Rang 10).",
+    "en": "Both classes need mastery (rank 10)."
+  },
+  "class.answer.alreadyOwned": {
+    "de": "Diese Klasse besitzt du schon.",
+    "en": "You already own that class."
+  },
+  "class.answer.tooLowLevel": {
+    "de": "Deine Stufe ist dafür zu niedrig.",
+    "en": "Your level is too low."
+  },
+  "class.answer.cooldown": {
+    "de": "Du hast vor kurzem erst eine epische Klasse kombiniert. Warte noch.",
+    "en": "You combined an epic class recently. Please wait."
+  },
+  "class.answer.noGold": {
+    "de": "Nicht genug Gold.",
+    "en": "Not enough gold."
+  },
+  "class.answer.requirementMissing": {
+    "de": "Es fehlt noch eine Voraussetzung (Material, Prüfung, Einklangsstein oder Gruppenprüfung).",
+    "en": "A requirement is missing (material, exam, attunement stone or group exam)."
+  },
+  "class.answer.unavailable": {
+    "de": "Das ist noch nicht verfügbar.",
+    "en": "That is not available yet."
+  },
+  "class.answer.noBook": {
+    "de": "Du hast kein passendes Klassenbuch.",
+    "en": "You do not have a matching class book."
+  },
+  "class.answer.unknownQuality": {
+    "de": "Dieses Buch hat eine unbekannte Qualität.",
+    "en": "This book has an unknown quality."
+  },
+  "class.answer.notTransferable": {
+    "de": "Diese Klasse kann nicht weitergegeben werden.",
+    "en": "This class cannot be passed on."
+  },
+  "class.answer.trainingOnly": {
+    "de": "Diese Klasse lässt sich nur im Training weitergeben.",
+    "en": "This class can only be taught in training."
+  },
+  "class.answer.bookNotAllowed": {
+    "de": "Für diese Klasse gibt es kein Buch.",
+    "en": "There is no book for this class."
+  },
+  "class.answer.alreadyKnown": {
+    "de": "Du kennst diese Klasse schon.",
+    "en": "You already know this class."
+  },
+  "class.answer.busy": {
+    "de": "Es läuft schon ein Training.",
+    "en": "A training is already running."
+  },
+  "class.answer.noOffer": {
+    "de": "Es gibt kein Trainingsangebot (mehr).",
+    "en": "There is no training offer (any more)."
+  },
+  "class.answer.unknownPlayer": {
+    "de": "Dieser Spieler ist nicht hier.",
+    "en": "That player is not here."
+  },
+  "class.answer.tooFar": {
+    "de": "Ihr seid zu weit voneinander entfernt.",
+    "en": "You are too far apart."
+  },
+  "class.answer.teacherNotMaster": {
+    "de": "Der Lehrer braucht Meisterschaft in dieser Klasse.",
+    "en": "The teacher needs mastery in this class."
+  },
+  "class.answer.studentLimit": {
+    "de": "Du hast diese Klasse heute schon geübt.",
+    "en": "You already practised this class today."
+  },
+  "class.answer.teacherLimit": {
+    "de": "Der Lehrer hat heute schon genug Schüler.",
+    "en": "The teacher already has enough students today."
+  },
+  "class.answer.epicTeacherLimit": {
+    "de": "Der Lehrer hat in den letzten Tagen schon eine epische Klasse weitergegeben.",
+    "en": "The teacher recently passed on an epic class."
+  },
+  "class.answer.capReached": {
+    "de": "Mehr als die Obergrenze lässt sich nicht weitergeben. Den Rest erspielst du dir.",
+    "en": "More cannot be passed on. Earn the rest yourself."
+  },
+  "class.answer.needsInputRank": {
+    "de": "Du brauchst eine Eingangsklasse auf Rang 10.",
+    "en": "You need an input class at rank 10."
+  },
+  "class.answer.tooShort": {
+    "de": "Das Training war zu kurz.",
+    "en": "The training was too short."
+  },
+  "class.answer.noSession": {
+    "de": "Es läuft kein Training.",
+    "en": "No training is running."
+  },
+  "class.answer.taskMissing": {
+    "de": "Die Aufgabe oder Prüfung fehlt noch.",
+    "en": "The task or exam is still missing."
+  },
+  "class.answer.needsBase": {
+    "de": "Deine Grundklasse braucht dafür einen höheren Rang.",
+    "en": "Your base class needs a higher rank."
+  },
+  "class.answer.needsPrevious": {
+    "de": "Die Vorstufe braucht dafür Meisterschaft.",
+    "en": "The previous stage needs mastery."
+  },
+  "class.answer.legendary": {
+    "de": "Legendäre Klassen gibt es nur über Meilensteine.",
+    "en": "Legendary classes come from milestones only."
+  },
+  "class.answer.needsRecipe": {
+    "de": "Diese Klasse entsteht nur durch Kombination.",
+    "en": "This class can only be made by combining."
+  },
+  "class.answer.alreadyLegend": {
+    "de": "Du besitzt schon eine legendäre Klasse.",
+    "en": "You already own a legendary class."
+  },
+  "class.answer.worldStateUnavailable": {
+    "de": "Der Weltzustand ist gerade nicht erreichbar.",
+    "en": "The world state is currently unavailable."
+  },
+  "class.answer.claimDenied": {
+    "de": "Diese legendäre Klasse ist schon vergeben.",
+    "en": "This legendary class is already taken."
+  },
+  "class.answer.notLegendary": {
+    "de": "Das ist keine legendäre Klasse.",
+    "en": "That is not a legendary class."
+  },
+  "class.answer.unknown": {
+    "de": "Das hat nicht geklappt.",
+    "en": "That did not work."
+  },
+  "class.answer.noAnswer": {
+    "de": "Keine Antwort vom Server. Versuche es gleich noch einmal.",
+    "en": "No answer from the server. Try again in a moment."
+  },
+  "class.answer.noMain": {
+    "de": "Wähle zuerst eine Hauptklasse.",
+    "en": "Choose a main class first."
+  },
+  "class.answer.alreadyMain": {
+    "de": "Das ist schon deine Hauptklasse.",
+    "en": "This is already your main class."
+  },
+  "class.answer.alreadySub": {
+    "de": "Das ist schon deine Nebenklasse.",
+    "en": "This is already your side class."
+  },
+  "class.answer.acquiring": {
+    "de": "Diese Klasse wird noch erlernt. Erst bei 100 % kannst du sie wählen.",
+    "en": "You are still learning this class. You can choose it at 100 %."
+  },
+  "ui.class.open": {
+    "de": "Klassen",
+    "en": "Classes"
+  },
+  "ui.class.openKey": {
+    "de": "Klassen ({key})",
+    "en": "Classes ({key})"
+  },
+  "ui.class.title": {
+    "de": "Klassen",
+    "en": "Classes"
+  },
+  "ui.class.close": {
+    "de": "Schließen",
+    "en": "Close"
+  },
+  "ui.class.cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "ui.class.hintGamepad": {
+    "de": "A: wählen   B: schließen   LB/RB: Reiter",
+    "en": "A: select   B: close   LB/RB: tab"
+  },
+  "ui.class.tab.collection": {
+    "de": "Sammlung",
+    "en": "Collection"
+  },
+  "ui.class.tab.combine": {
+    "de": "Kombinieren",
+    "en": "Combine"
+  },
+  "ui.class.tab.transfer": {
+    "de": "Weitergabe",
+    "en": "Teaching"
+  },
+  "ui.class.noData": {
+    "de": "Noch keine Klassendaten. Erstelle zuerst einen Charakter.",
+    "en": "No class data yet. Create a character first."
+  },
+  "ui.class.working": {
+    "de": "Einen Moment ...",
+    "en": "One moment ..."
+  },
+  "ui.class.done": {
+    "de": "Erledigt.",
+    "en": "Done."
+  },
+  "ui.class.doneMain": {
+    "de": "Hauptklasse gewählt.",
+    "en": "Main class chosen."
+  },
+  "ui.class.doneSub": {
+    "de": "Nebenklasse gewählt.",
+    "en": "Side class chosen."
+  },
+  "ui.class.doneClearSub": {
+    "de": "Nebenklasse entfernt.",
+    "en": "Side class removed."
+  },
+  "ui.class.doneCombine": {
+    "de": "Kombiniert! Die neue Klasse ist in deiner Sammlung.",
+    "en": "Combined! The new class is in your collection."
+  },
+  "ui.class.doneBook": {
+    "de": "Buch gelesen.",
+    "en": "Book read."
+  },
+  "ui.class.doneOffer": {
+    "de": "Angebot gesendet.",
+    "en": "Offer sent."
+  },
+  "ui.class.doneAccept": {
+    "de": "Training gestartet.",
+    "en": "Training started."
+  },
+  "ui.class.doneStop": {
+    "de": "Training beendet.",
+    "en": "Training ended."
+  },
+  "ui.class.infoLine": {
+    "de": "Haupt: {main}  ·  Neben: {sub}",
+    "en": "Main: {main}  ·  Side: {sub}"
+  },
+  "ui.class.none": {
+    "de": "keine",
+    "en": "none"
+  },
+  "ui.class.emptyCollection": {
+    "de": "Deine Sammlung ist noch leer.",
+    "en": "Your collection is still empty."
+  },
+  "ui.class.selectHint": {
+    "de": "Wähle links eine Klasse aus.",
+    "en": "Choose a class on the left."
+  },
+  "ui.class.selectRecipeHint": {
+    "de": "Wähle links ein Rezept aus.",
+    "en": "Choose a recipe on the left."
+  },
+  "ui.class.badgeMain": {
+    "de": "Hauptklasse",
+    "en": "Main class"
+  },
+  "ui.class.badgeSub": {
+    "de": "Nebenklasse",
+    "en": "Side class"
+  },
+  "ui.class.rank": {
+    "de": "Rang {rank}",
+    "en": "Rank {rank}"
+  },
+  "ui.class.rankMastery": {
+    "de": "Rang {rank} · Meisterschaft",
+    "en": "Rank {rank} · Mastery"
+  },
+  "ui.class.rankOf": {
+    "de": "Rang {rank} von {max}",
+    "en": "Rank {rank} of {max}"
+  },
+  "ui.class.acquiring": {
+    "de": "Wird erlernt: {percent} %",
+    "en": "Learning: {percent} %"
+  },
+  "ui.class.acquiringLine": {
+    "de": "Diese Klasse wird noch erlernt",
+    "en": "You are still learning this class"
+  },
+  "ui.class.acquiringHint": {
+    "de": "Sammle Klassenpunkte oder lass dir von einem Meister helfen. Bei 100 % kannst du sie nutzen.",
+    "en": "Earn class points or let a master help you. At 100 % you can use it."
+  },
+  "ui.class.kpToNext": {
+    "de": "Noch {kp} Klassenpunkte bis Rang {rank} (gesamt {total})",
+    "en": "{kp} more class points to rank {rank} (total {total})"
+  },
+  "ui.class.kpMastered": {
+    "de": "Meisterschaft erreicht (gesamt {total} Klassenpunkte)",
+    "en": "Mastery reached ({total} class points in total)"
+  },
+  "ui.class.affinity": {
+    "de": "Zweig: {branches}",
+    "en": "Branch: {branches}"
+  },
+  "ui.class.attributeBonus": {
+    "de": "Attributbonus: {list}",
+    "en": "Attribute bonus: {list}"
+  },
+  "ui.class.chooseHeading": {
+    "de": "Einsetzen",
+    "en": "Use this class"
+  },
+  "ui.class.setMain": {
+    "de": "Als Hauptklasse wählen",
+    "en": "Choose as main class"
+  },
+  "ui.class.setSub": {
+    "de": "Als Nebenklasse wählen",
+    "en": "Choose as side class"
+  },
+  "ui.class.clearSub": {
+    "de": "Nebenklasse entfernen",
+    "en": "Remove side class"
+  },
+  "ui.class.chooseNote": {
+    "de": "Wechseln geht nur in Städten oder an Rastpunkten und nicht im Kampf.",
+    "en": "You can switch only in towns or at rest points, and not in a fight."
+  },
+  "ui.class.noRecipes": {
+    "de": "Noch keine Rezepte. Meistere eine Klasse (Rang 10), dann tauchen passende Rezepte hier auf.",
+    "en": "No recipes yet. Master a class (rank 10) and matching recipes will show up here."
+  },
+  "ui.class.recipeReady": {
+    "de": "Bereit zum Kombinieren",
+    "en": "Ready to combine"
+  },
+  "ui.class.recipeNotReady": {
+    "de": "Klassen noch nicht gemeistert",
+    "en": "Classes not mastered yet"
+  },
+  "ui.class.recipeUnknownShort": {
+    "de": "Rezept noch unbekannt",
+    "en": "Recipe not known yet"
+  },
+  "ui.class.youGive": {
+    "de": "Du gibst",
+    "en": "You give"
+  },
+  "ui.class.youGet": {
+    "de": "Du erhältst",
+    "en": "You get"
+  },
+  "ui.class.inputMissing": {
+    "de": "nicht in deiner Sammlung",
+    "en": "not in your collection"
+  },
+  "ui.class.inputMastered": {
+    "de": "Meisterschaft erreicht",
+    "en": "mastery reached"
+  },
+  "ui.class.inputNotMastered": {
+    "de": "Rang {rank} von {max}",
+    "en": "rank {rank} of {max}"
+  },
+  "ui.class.silhouetteHint": {
+    "de": "Dieses Rezept kennst du noch nicht. Hinweise findest du bei NPCs, in Büchern und in der Ordenshalle.",
+    "en": "You do not know this recipe yet. Look for hints from NPCs, in books and in the order hall."
+  },
+  "ui.class.costHeading": {
+    "de": "Kosten und Voraussetzungen",
+    "en": "Costs and requirements"
+  },
+  "ui.class.costGold": {
+    "de": "{gold} Gold",
+    "en": "{gold} gold"
+  },
+  "ui.class.costLevel": {
+    "de": "Mindestens Stufe {level}",
+    "en": "At least level {level}"
+  },
+  "ui.class.costNeeds": {
+    "de": "Außerdem nötig: {list}",
+    "en": "Also needed: {list}"
+  },
+  "ui.class.costCooldown": {
+    "de": "Höchstens eine epische Kombination alle {days} Tage",
+    "en": "At most one epic combination every {days} days"
+  },
+  "ui.class.combine": {
+    "de": "Kombinieren ...",
+    "en": "Combine ..."
+  },
+  "ui.class.combineTitle": {
+    "de": "Klassen kombinieren?",
+    "en": "Combine classes?"
+  },
+  "ui.class.combineBody": {
+    "de": "Aus {a} und {b} wird {result}.",
+    "en": "{a} and {b} become {result}."
+  },
+  "ui.class.combineLoss": {
+    "de": "Achtung: {a} und {b} gehen in der neuen Klasse auf. Danach sind sie nicht mehr in deiner Sammlung.",
+    "en": "Careful: {a} and {b} merge into the new class. Afterwards they are no longer in your collection."
+  },
+  "ui.class.combineHold": {
+    "de": "Halten zum Bestätigen",
+    "en": "Hold to confirm"
+  },
+  "ui.class.bookHeading": {
+    "de": "Klassenbuch lesen",
+    "en": "Read a class book"
+  },
+  "ui.class.bookBody": {
+    "de": "Ein Buch gibt dir einen Teil einer Klasse. Beim Lesen wird das Buch verbraucht. Den Rest erspielst du dir.",
+    "en": "A book gives you part of a class. The book is used up when you read it. You earn the rest by playing."
+  },
+  "ui.class.bookNone": {
+    "de": "Du hast noch kein Klassenbuch. Bücher findest du im Inventar.",
+    "en": "You have no class book yet. Books are kept in your inventory."
+  },
+  "ui.class.bookRead": {
+    "de": "Buch lesen",
+    "en": "Read book"
+  },
+  "ui.class.offerHeading": {
+    "de": "Trainingsangebot an dich",
+    "en": "Training offer for you"
+  },
+  "ui.class.offerNone": {
+    "de": "Gerade bietet dir niemand Training an.",
+    "en": "Nobody is offering you training right now."
+  },
+  "ui.class.offerLine": {
+    "de": "{teacher} bietet dir Training an: {class} (noch {time})",
+    "en": "{teacher} offers you training: {class} ({time} left)"
+  },
+  "ui.class.offerText": {
+    "de": "{teacher} bietet dir Training an: {class}",
+    "en": "{teacher} offers you training: {class}"
+  },
+  "ui.class.offerTime": {
+    "de": "Das Angebot gilt noch {time}.",
+    "en": "The offer is valid for {time} more."
+  },
+  "ui.class.offerAccept": {
+    "de": "Annehmen",
+    "en": "Accept"
+  },
+  "ui.class.offerLater": {
+    "de": "Später",
+    "en": "Later"
+  },
+  "ui.class.offerGamepad": {
+    "de": "Öffne das Klassenfenster ({key}) und nimm das Angebot dort an.",
+    "en": "Open the class window ({key}) and accept the offer there."
+  },
+  "ui.class.sessionHeading": {
+    "de": "Laufendes Training",
+    "en": "Training in progress"
+  },
+  "ui.class.sessionNone": {
+    "de": "Gerade läuft kein Training.",
+    "en": "No training is running right now."
+  },
+  "ui.class.sessionText": {
+    "de": "Training mit {partner}: {class}",
+    "en": "Training with {partner}: {class}"
+  },
+  "ui.class.sessionTime": {
+    "de": "{time} von {total}",
+    "en": "{time} of {total}"
+  },
+  "ui.class.trainingStop": {
+    "de": "Training beenden",
+    "en": "End training"
+  },
+  "ui.class.teachHeading": {
+    "de": "Training anbieten",
+    "en": "Offer training"
+  },
+  "ui.class.teachBody": {
+    "de": "Als Meister gibst du einen Teil deiner Klasse weiter. Bleibt in der Nähe (höchstens {studs} Studs). Eine Sitzung dauert {minutes} Minuten.",
+    "en": "As a master you pass on part of your class. Stay close together (at most {studs} studs). A session lasts {minutes} minutes."
+  },
+  "ui.class.teachNone": {
+    "de": "Du brauchst eine Klasse mit Meisterschaft (Rang 10), um Training anzubieten.",
+    "en": "You need a class with mastery (rank 10) to offer training."
+  },
+  "ui.class.teachPickClass": {
+    "de": "Welche Klasse?",
+    "en": "Which class?"
+  },
+  "ui.class.teachPickPlayer": {
+    "de": "Wer soll trainieren?",
+    "en": "Who should train?"
+  },
+  "ui.class.teachNoPlayers": {
+    "de": "Gerade ist kein anderer Spieler hier.",
+    "en": "No other player is here right now."
+  },
+  "ui.class.near": {
+    "de": "nah",
+    "en": "close"
+  },
+  "ui.class.far": {
+    "de": "zu weit weg",
+    "en": "too far"
+  },
+  "ui.class.outgoingLine": {
+    "de": "Dein Angebot an {student} ({class}) läuft noch {time}.",
+    "en": "Your offer to {student} ({class}) runs for {time} more."
+  },
+  "ui.class.somebody": {
+    "de": "Jemand",
+    "en": "Somebody"
+  },
+  "ui.class.feedback.RankUp": {
+    "de": "{class}: Rang {rank} erreicht!",
+    "en": "{class}: rank {rank} reached!"
+  },
+  "ui.class.feedback.AcquisitionComplete": {
+    "de": "{class} ist jetzt ganz erlernt!",
+    "en": "{class} is now fully learned!"
+  },
+  "ui.class.feedback.Combined": {
+    "de": "Neue Klasse: {class}!",
+    "en": "New class: {class}!"
+  },
+  "ui.class.feedback.BookRead": {
+    "de": "Buch gelesen: {class} zu {percent} %.",
+    "en": "Book read: {class} at {percent} %."
+  },
+  "ui.class.feedback.TrainingStarted": {
+    "de": "Training gestartet: {class}.",
+    "en": "Training started: {class}."
+  },
+  "ui.class.training.done": {
+    "de": "Training vorbei: {class} +{percent} %.",
+    "en": "Training finished: {class} +{percent} %."
+  },
+  "ui.class.training.completed": {
+    "de": "Training vorbei: {class} ist jetzt ganz erlernt!",
+    "en": "Training finished: {class} is now fully learned!"
+  },
+  "ui.class.training.stopped": {
+    "de": "Training beendet: {class} +{percent} %.",
+    "en": "Training ended: {class} +{percent} %."
+  },
+  "ui.class.training.leftRange": {
+    "de": "Ihr wart zu weit voneinander weg. Training beendet: {class} +{percent} %.",
+    "en": "You moved too far apart. Training ended: {class} +{percent} %."
+  },
+  "ui.class.training.left": {
+    "de": "Dein Trainingspartner ist gegangen. Training beendet: {class} +{percent} %.",
+    "en": "Your training partner left. Training ended: {class} +{percent} %."
   }
 }

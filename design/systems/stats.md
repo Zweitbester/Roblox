@@ -67,7 +67,7 @@ Monster einer Stufe `L` (normal, ohne Entwicklung):
 | Hort-Boss (Brutstätte, eroberte Siedlung) | skaliert mit der Gruppengröße, siehe Abschnitt „Bosse“ |
 | Themen-Boss (Ebene x0) | skaliert mit der Gruppengröße, siehe Abschnitt „Bosse“ |
 
-Erfahrung je Kill (T-0023): `XP(Kill) = baseXp × Gegnerstufe^1,1 × xpFactor des Gegners` mit `baseXp = 3,5` (`combat.json`), Elite × 3, danach Stufenunterschied (Regel 6) und Starterbonus (+50 % bis Ebene 5). Herleitung und Tabelle für Stufe 1 bis 10: `combat.md`. Gegnerwerte der Wälder: `data/balance/forestMonsters.json`, `bestiary.md`.
+Erfahrung je Kill (T-0023): `XP(Kill) = baseXp × Gegnerstufe^1,1 × xpFactor des Gegners` mit `baseXp = 3,5` (`combat.json`), Elite × 3, danach Stufenunterschied (Regel 6) und Starterbonus (+50 % auf Ebene 1, linear auslaufend bis 0 bei Ebene 10, D-0021). Herleitung und Tabelle für Stufe 1 bis 12 sowie Todesregeln: `combat.md`. Gegnerwerte der Wälder: `data/balance/forestMonsters.json`, `bestiary.md`.
 
 Monster-Entwicklung (Roaming, T-0007): Monster erhalten bei Entwicklung Stufen und je Stufe 2 Statpunkte nach einem Familienprofil – gleiche Regeln wie Spieler.
 

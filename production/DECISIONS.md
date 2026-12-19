@@ -12,6 +12,17 @@
 - Folgen:
 ```
 
+### D-0022 – Inventar, Händler und Profil-Version 5 (T-0030)
+- Datum: 2026-12-19
+- Entschieden von: gameplay-programmer (Annahmen, vom Teamlead zu bestätigen)
+- Entscheidung:
+  1. Profil v5: `equipment` (angelegt: [Platzschlüssel] = Einzelstück), `inventory.nextId` (Zähler der Instanz-Ids „i<n>“), `xpDebt` (Erfahrungsschuld, D-0021, Profil-Wurzel). Stapelware in `stacks` (Stapel-Id → Anzahl), Einzelstücke in `items`, Unikat-Verweise in `uniques`.
+  2. Stapel-Ids: `raw.<linie>.<stufe>`, `mid.<teil>.<stufe>`, `potion|oil|catalyst|ammo.<id>.<stufe>`, `book.class|skill.<id>#<qualität>`, `core.<id>`.
+  3. Unikat-Handel nur über die Registry (UpdateAsync, D-0010) mit Treuhand-Reihenfolge; Händlerregal `VendorShelf` als Verzeichnis (Wahrheit bleibt die Registry). Bei Besitz-Widerspruch (Phantom-Stück) wird das Stück im Profil nicht zurückgelegt.
+  4. Annahmen: Starterausrüstung im Festbestand von Lindenrast (Stufe 4), Bücher ohne Grundwert (nicht ankaufbar bis `scribe_prices`-Formel portiert), Ausrüstung verlangt Stufe ≥ Gegenstandsstufe, Buchstapel 99.
+  5. Kontor-Kategorien 8 → 10 (`market.json`, `equipment.json`, Prüfskript).
+- Folgen: `design/tech/architecture.md` Abschnitt „Inventar und Händler“, `production/handoffs/T-0030.md`
+
 ### D-0021 – Todesregeln, Starterbonus, Boss-Kalibrierung
 - Datum: 2026-12-19
 - Entschieden von: Mensch

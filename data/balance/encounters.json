@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "source": "T-0027 (gameplay-programmer): technische Parameter der Begegnungen, die combat.md, forestMonsters.json und bosses.json nicht festlegen. Alle Werte sind Annahmen (Startwerte) und vom game-designer zu bestätigen; im Playtest prüfen.",
+  "devLayer": 1,
+  "playerBodyRadius": 1.5,
+  "spawn": {
+    "levelWaitSeconds": 10,
+    "groupScatterStuds": 5,
+    "aggroThreat": 1,
+    "hortSpawnEveryCells": 12
+  },
+  "ai": {
+    "healWhenAllyBelowFraction": 0.85,
+    "surroundRadiusFactor": 0.8,
+    "surroundApproachFactor": 2,
+    "leapLandRadiusStuds": 4,
+    "projectileHitRadiusStuds": 2.5,
+    "projectileHeightStuds": 2,
+    "projectileSizeStuds": 1.2,
+    "projectileStepSeconds": 0.05,
+    "projectileLifetimeExtraSeconds": 1,
+    "chargeStepSeconds": 0.05,
+    "chargeWallClearanceStuds": 2,
+    "repositionCandidates": 4,
+    "repositionAngleDegrees": 90,
+    "keepDistanceExtraStuds": 2,
+    "leashSafetyFactor": 0.9,
+    "fleeDistanceStuds": 25,
+    "dayNightCycle": false
+  },
+  "telegraph": {
+    "thicknessStuds": 0.3,
+    "groundOffsetStuds": 0.2,
+    "outerColor": [220, 50, 50],
+    "outerTransparency": 0.65,
+    "fillColor": [255, 90, 60],
+    "fillTransparency": 0.45,
+    "fillStartFraction": 0.1,
+    "lingerSeconds": 0.15,
+    "zoneColor": [150, 80, 200],
+    "zoneTransparency": 0.6
+  },
+  "model": {
+    "eliteScale": 1.25,
+    "colors": {
+      "waldtiere": [140, 100, 60],
+      "pflanzenwesen": [70, 130, 60],
+      "raeuber": [90, 70, 80],
+      "pilzvolk": [170, 90, 160],
+      "waldgeister": [90, 190, 190]
+    },
+    "defaultColor": [150, 150, 160],
+    "eliteColor": [214, 168, 46]
+  },
+  "player": {
+    "returnLiftStuds": 3
+  },
+  "boss": {
+    "bodyScale": 2.5,
+    "singleHitWidthStuds": 5,
+    "summonRimFraction": 0.8,
+    "summonMarkerRadiusStuds": 3,
+    "summonScatterStuds": 4,
+    "arenaEnterMarginStuds": 0,
+    "brainReachFactor": 0.8,
+    "studioRespawnSeconds": 90,
+    "gateCheckSeconds": 5,
+    "gateOpenTransparency": 0.8,
+    "gateClosedTransparency": 0.2,
+    "gateColor": [90, 60, 40],
+    "noTargetResetSeconds": 10
+  }
+}

@@ -24,6 +24,14 @@
     "fractionOfMaxPerSecond": 0.02,
     "combatTriggers": ["damageDealt", "damageTaken", "skillUsed"]
   },
+  "death": {
+    "note": "D-0021: Ebenen 1 bis freeUntilLayer ohne Strafe. Ab der nächsten Ebene kostet jeder Tod eine Erfahrungsschuld (xpDebt) in Höhe von debtFractionOfLevelXp der Erfahrung der aktuellen Stufe (Progression.xpToNext). Die Gesamtschuld ist auf maxDebtFractionOfLevelXp gedeckelt. Die Schuld wird getilgt, indem repayShare jeder verdienten Erfahrung in die Schuld statt in die Stufe fließt. Nie Stufenverlust, nie Verlust von Gold oder Gegenständen. Auf der Höchststufe zählt der Überlauf wie verdiente Erfahrung. Bosskampf zählt wie jede Ebene (Ebene der Arena).",
+    "freeUntilLayer": 10,
+    "debtFractionOfLevelXp": 0.05,
+    "maxDebtFractionOfLevelXp": 0.15,
+    "repayShare": 0.5,
+    "respawnAt": "returnPoint"
+  },
   "threat": {
     "note": "Aggro-Tabelle je Gegner: Bedrohung = Schaden x perDamage + Heilung auf Verbündete x perHealing; Spott setzt die Bedrohung des Spotters auf die höchste der Tabelle. Ein neues Ziel übernimmt erst bei switchFactor x Bedrohung des aktuellen Ziels (Nahkampf-Reichweite des Gegners).",
     "perDamage": 1.0,

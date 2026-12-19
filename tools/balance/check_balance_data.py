@@ -219,7 +219,7 @@ check(equip["armorClasses"]["cloth"]["base"] == 2 and equip["armorClasses"]["clo
 check(equip["weapons"]["damageBase"] == stats["derived"]["weaponDamage"]["base"] and equip["weapons"]["damagePerItemLevel"] == stats["derived"]["weaponDamage"]["perItemLevel"], "Waffenschaden != stats.json")
 check(all(v["kontorCategory"] in equip["kontorCategories"] for v in slots.values()), "Kontor-Kategorie unbekannt")
 check(equip["kontorCategories"] == market["kontor"]["categories"], "Kontor-Kategorien: equipment != market")
-check(len(equip["kontorCategories"]) == 8, "Kontor-Kategorien != 8")
+check(len(equip["kontorCategories"]) == 10, "Kontor-Kategorien != 10")
 for cls in classes["classes"].values():
     if "armorClass" in cls:
         check(cls["armorClass"] in equip["armorClasses"], "Ruestungsart unbekannt")
@@ -411,7 +411,8 @@ check(cart["sightings"]["maxTotal"] * cart["sightings"]["bytesPerSightingEstimat
 check(set(cart["markerSelection"]["priorityOrder"]) == set(cart["markerSelection"]["kinds"]) and len(cart["markerSelection"]["priorityOrder"]) == 5, "Markierungsarten/Prioritaet")
 side_cells = world_["mapGridSize"]
 check(all(int(side_cells * f["sideShare"]) % cart["cutout"]["snapCells"] == 0 for f in bk_["maps"]["formats"].values()), "Kartenausschnitt: Seitenlaenge kein Vielfaches von snapCells")
-check(cart["kontor"]["categoryCount"] == len(cart["kontor"]["categoriesAfterSplit"]) == len(equip["kontorCategories"]) + 2, "Kontor: 10 Kategorien nach Teilung")
+check(cart["kontor"]["categoryCount"] == len(cart["kontor"]["categoriesAfterSplit"]) == len(equip["kontorCategories"]) == 10, "Kontor: 10 Kategorien nach Teilung")
+check(cart["kontor"]["categoriesAfterSplit"] == market["kontor"]["categories"], "Kontor: Kategorien cartography != market")
 check(set(cart["kontor"]["categoriesAfterSplit"]) >= {"klassenbuecher", "skillbuecher", "karten"}, "Kontor: Buecher-Teilung")
 check(cart["forgery"]["check"]["minChance"] <= cart["forgery"]["check"]["baseChance"] <= cart["forgery"]["check"]["maxChance"], "Faelschen: Chancen")
 check(cart["forgery"]["npcChecker"]["level"] <= crafting["professionRules"]["maxLevel"], "Kartograf-NPC: Stufe ueber Berufsmaximum")

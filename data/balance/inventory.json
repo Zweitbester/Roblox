@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "source": "design/systems/items.md (Inventar, Stapel, Ausruesten), market.md (Haendlerpreise); T-0030",
+  "assumptions": [
+    "Buecher stapeln bis 99 (Rohlinge 99 laut scribe.md); items.md nennt keinen Wert (equipment.json inventory.stackSizes.book).",
+    "Ausruestung verlangt Charakterstufe >= Gegenstandsstufe x levelRequirementPerItemLevel; Unikate nutzen minCharacterLevel aus uniques.json.",
+    "Buecher haben noch keinen Grundwert (Preisformel scribe_prices.py nicht portiert): Haendler kaufen sie in T-0030 nicht an.",
+    "Gewicht und Tragkraft sind nicht Teil von T-0030."
+  ],
+  "equipKeys": ["mainHand", "offHand", "head", "chest", "legs", "hands", "feet", "ring1", "ring2", "neck"],
+  "ringKeys": ["ring1", "ring2"],
+  "kindStackCategory": { "raw": "material", "mid": "material", "potion": "consumable", "oil": "consumable", "catalyst": "consumable", "ammo": "ammo", "book": "book", "core": "core" },
+  "coreIds": ["attunementStone", "coreSplitter"],
+  "armorOrder": ["cloth", "light", "medium", "heavy"],
+  "equip": { "levelRequirementPerItemLevel": 1.0 },
+  "durabilityMax": 100,
+  "defaultQuality": "common",
+  "limits": { "maxAmountPerRequest": 99, "maxGold": 1000000000000, "maxViewListings": 60 },
+  "vendorActions": { "perSecond": 5, "burst": 5, "useMarketLimit": true }
+}

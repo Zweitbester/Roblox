@@ -310,5 +310,21 @@
   "Skill.Reject.unsupported": {
     "de": "Dieser Skill ist noch nicht einsetzbar.",
     "en": "This skill cannot be used yet."
+  },
+  "Combat.Interrupted": {
+    "de": "Unterbrochen!",
+    "en": "Interrupted!"
+  },
+  "Combat.Immune": {
+    "de": "Immun",
+    "en": "Immune"
+  },
+  "Combat.BarkSkin": {
+    "de": "Rindenhaut",
+    "en": "Bark Skin"
+  },
+  "Combat.NotExplored": {
+    "de": "Zu wenig erkundet.",
+    "en": "Not explored enough."
   }
 }

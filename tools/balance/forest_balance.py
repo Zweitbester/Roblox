@@ -37,6 +37,7 @@ def expect(cond: bool, msg: str) -> None:
 # --- Annahmen ------------------------------------------------------------------------------
 KILLS_PER_MINUTE = 6  # gleichstufige Gegner, mit Laufen und Suchen
 KILL_SHARE_OF_XP = 0.75  # Rest: Aufgaben, Boss, Entdeckung
+MAX_STEP_MINUTES = 4.0  # groesster erlaubter Zuwachs der Zeit je Stufe von einer Stufe zur naechsten (D-0021)
 UPTIME_BOSS = 0.7  # Anteil der Kampfzeit mit Schaden gegen Bosse (stats.md)
 SWITCH_SECONDS = 0.8  # Zielwechsel zwischen Gegnern einer Gruppe
 # Skills eines Stufe-10-Charakters (10 Punkte + einige Aufgabenpunkte; Raenge nach skills.json)
@@ -177,39 +178,81 @@ def xp_to_next(lvl: int) -> int:
     return round(x["factor"] * lvl ** x["exponent"] / x["roundTo"]) * x["roundTo"]
 
 
+def starter_factor(layer: int) -> float:
+    """Einstiegsbonus (D-0021): voll bis untilLayer, dann linear auf 0 bei fadeEndLayer.
+    Muss Progression.starterFactor im Code entsprechen. Ohne fadeEndLayer: alter Sprung nach untilLayer."""
+    s = prog["starterBonus"]
+    if layer <= s["untilLayer"]:
+        return 1 + s["xpBonus"]
+    end = s.get("fadeEndLayer")
+    if end is None or end <= s["untilLayer"] or layer >= end:
+        return 1.0
+    return 1 + s["xpBonus"] * (end - layer) / (end - s["untilLayer"])
+
+
 def xp_per_kill(level: int, xp_factor: float = 1.0, elite: bool = False) -> int:
     m = combat["monster"]
     base = m["baseXp"] * level ** m["xpLevelExponent"] * xp_factor
     if elite:
         base *= m["eliteXpFactor"]
-    if level <= prog["starterBonus"]["untilLayer"]:
-        base *= 1 + prog["starterBonus"]["xpBonus"]
+    base *= starter_factor(level)  # Simulation: Ebene = Stufe
     return max(1, math.floor(base + 0.5))
 
 
 def section_xp() -> None:
-    print("\n### Erfahrung je Kill und Zeit je Stufe (gleichstufige Gegner)\n")
-    print("| Stufe | XP bis nächste | XP je Kill (normal) | Kills | Minuten (6 Kills/min) | Minuten gesamt |")
-    print("|---|---|---|---|---|---|")
+    print("\n### Erfahrung je Kill und Zeit je Stufe (gleichstufige Gegner, Ebene = Stufe)\n")
+    print("| Stufe | Starterfaktor | XP bis nächste | XP je Kill (normal) | Kills | Minuten (6 Kills/min) | Minuten gesamt |")
+    print("|---|---|---|---|---|---|---|")
     total = 0.0
     times = {}
-    for lvl in range(1, 10):
+    minutes_by_level = {}
+    for lvl in range(1, 13):
         xp = xp_per_kill(lvl)
         kills = xp_to_next(lvl) / xp
         minutes = kills / KILLS_PER_MINUTE
         total += minutes
         times[lvl + 1] = total
-        print(f"| {lvl} | {xp_to_next(lvl)} | {xp} | {kills:.0f} | {minutes:.1f} | {total:.1f} |")
+        minutes_by_level[lvl] = minutes
+        print(f"| {lvl} | {starter_factor(lvl):.2f} | {xp_to_next(lvl)} | {xp} | {kills:.0f} | {minutes:.1f} | {total:.1f} |")
     print(f"\nStufe 5 nach {times[5]:.0f} min, Stufe 10 nach {times[10] / 60:.2f} h.")
     expect(10 <= times[5] <= 20, f"Stufe 5 nach {times[5]:.1f} min (Ziel rund 15)")
     expect(times[10] <= 120, f"Stufe 10 nach {times[10]:.0f} min (Ziel unter 2 h)")
-    # Kontrolle: Anteil der Kill-XP an der Soll-Kurve 28 L^1.1
+    # Kein Sprung (D-0021): die Zeit je Stufe waechst von Stufe zu Stufe, jeder Schritt hoechstens MAX_STEP_MINUTES
+    # (vorher: Sprung von 7,9 auf 14,3 min = +6,4 min bei Stufe 5 auf 6).
+    for lvl in range(2, 13):
+        step = minutes_by_level[lvl] - minutes_by_level[lvl - 1]
+        expect(0 < step <= MAX_STEP_MINUTES, f"Zeit je Stufe {lvl - 1}->{lvl}: Schritt {step:+.1f} min (erlaubt 0 bis {MAX_STEP_MINUTES})")
+    s = prog["starterBonus"]
+    expect(starter_factor(s["fadeEndLayer"]) == 1.0 and starter_factor(s["fadeEndLayer"] - 1) > 1.0, "Starterbonus endet nicht genau bei fadeEndLayer")
+    expect(all(starter_factor(n) >= starter_factor(n + 1) for n in range(1, 30)), "Starterbonus steigt wieder")
+    expect(8 <= s["fadeEndLayer"] <= 12, f"fadeEndLayer {s['fadeEndLayer']} nicht etwa Stufe 10")
+    # Kontrolle: Anteil der Kill-XP an der Soll-Kurve 28 L^1.1 (mit Starterbonus als Obergrenze)
     pm = prog["xpPerMinute"]
-    for lvl in (3, 6, 9):
+    for lvl in (3, 6, 9, 11, 12):
         rate = xp_per_kill(lvl) * KILLS_PER_MINUTE
-        target = pm["factor"] * lvl ** pm["exponent"] * KILL_SHARE_OF_XP
-        if lvl > prog["starterBonus"]["untilLayer"]:
-            expect(abs(rate / target - 1) < 0.15, f"XP/min Stufe {lvl}: {rate:.0f} statt {target:.0f}")
+        target = pm["factor"] * lvl ** pm["exponent"] * KILL_SHARE_OF_XP * starter_factor(lvl)
+        expect(abs(rate / target - 1) < 0.15, f"XP/min Stufe {lvl}: {rate:.0f} statt {target:.0f}")
+
+
+def section_death() -> None:
+    """Todesregeln (D-0021): Erfahrungsschuld ab Ebene 11. Pruefung: mild, also Zeitverlust je Tod klein."""
+    d = combat["death"]
+    expect(d["freeUntilLayer"] == 10, "death.freeUntilLayer != 10 (D-0021: Ebenen 1-10 ohne Strafe)")
+    expect(0 < d["debtFractionOfLevelXp"] <= d["maxDebtFractionOfLevelXp"] <= 0.25, "death: Schuldanteile ungueltig")
+    expect(0 < d["repayShare"] <= 1, "death.repayShare nicht in (0, 1]")
+    print("\n### Todesschuld ab Ebene 11 (Erfahrungsschuld, nie Stufenverlust)\n")
+    print("| Stufe | XP bis nächste | Schuld je Tod | Obergrenze | Spielzeit je Tod (min) | Obergrenze (min) |")
+    print("|---|---|---|---|---|---|")
+    pm = prog["xpPerMinute"]
+    for lvl in (11, 15, 20, 30, 50, 70, 99):
+        need = xp_to_next(lvl) if lvl < 99 else round(prog["xpToNextLevel"]["factor"] * 99 ** prog["xpToNextLevel"]["exponent"] / 10) * 10
+        debt = math.ceil(need * d["debtFractionOfLevelXp"])
+        cap = math.ceil(need * d["maxDebtFractionOfLevelXp"])
+        rate = pm["factor"] * lvl ** pm["exponent"]  # Soll-XP je Minute
+        minutes = debt / rate  # Die Schuld frisst repayShare der XP; die Zeit, bis sie weg ist, ist (debt / repayShare) / rate, der Verlust nur debt / rate
+        cap_min = cap / rate
+        print(f"| {lvl} | {need} | {debt} | {cap} | {minutes:.1f} | {cap_min:.1f} |")
+        expect(minutes <= 10 and cap_min <= 30, f"Todesschuld Stufe {lvl}: {minutes:.1f} min je Tod, Obergrenze {cap_min:.1f} min (zu hart)")
 
 
 # --- 2. Wald-Gegner ----------------------------------------------------------------------------
@@ -432,6 +475,7 @@ def boss_numbers() -> None:
 
 def main() -> int:
     section_xp()
+    section_death()
     section_monsters()
     boss_numbers()
     if failures:

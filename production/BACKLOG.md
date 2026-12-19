@@ -318,7 +318,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 382 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 382 bestanden)
 - Abhängig von: –
 - Kontext lesen: `production/handoffs/T-0020.md` (offene Punkte), `design/art-style.md` Abschnitt 8, `design/levels/legend.md`
 - Ziel: Böden und Wände zu größeren Teilen zusammenfassen (Instanzbudget 5000 bei 64×64); Ebenenliste (Ebene → Typ → Level-Datei) und `checkRules` im LevelBuilder; Zeichen für Portal, Themen-Tor und Boss-Arena; Rojo-Pfad `assets/kit/` → `ReplicatedStorage.Kit`
@@ -328,7 +328,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: level-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 500 bestanden, CI offen; Playtest je Ebene offen
 - Abhängig von: T-0024
 - Kontext lesen: `design/world/themes/` (Wälder), `world-plan.md`, `design/levels/legend.md`, `data/world/settlements.json`
 - Ziel: Ebenen 1–10 als ASCII-Level inkl. Hauptstadt Lindenrast (1), Dörfer Moosbruck (3) und Eulenhalt (8), Boss-Arena (10); jede Ebene unterscheidet sich in mindestens 3 Aspekten
@@ -338,7 +338,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: 3d-artist, technical-artist
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: 3D fertig; Freigabe Palettentextur und Stil durch Mensch offen; Import offen
 - Abhängig von: T-0024 (Bauteil-Namen), T-0023 (Gegnerliste)
 - Kontext lesen: `design/art-style.md`, `design/tech/architecture.md` Abschnitt „Modular-Kit“, `src/shared/KitMapping.luau`, `design/world/bestiary.md`
 - Ziel: Wald-Modular-Kit (alle Bauteil-Namen aus KitMapping), 10 Gegner und Boss als Low-Poly-Modelle mit Rig und Grundanimationen; Export FBX/glTF nach `assets/models/`; Import-Anleitung für den Menschen
@@ -348,7 +348,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 500 bestanden, CI offen
 - Abhängig von: T-0023, T-0026 (Platzhalter erlaubt, bis Modelle da sind)
 - Kontext lesen: `production/handoffs/T-0018.md`, `T-0019.md`, `design/world/bestiary.md`, `data/balance/bosses.json`
 - Ziel: 10 Gegnertypen mit Verhalten, Spawns über `M`/Horte; Boss mit 3 Phasen, Skalierung nach Gruppengröße (D-0009), Respawn und Themen-Tor
@@ -360,7 +360,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer, gameplay-programmer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Logik: Studio 382 bestanden, CI offen; UI in T-0034
+- Status: Logik erledigt (CI grün, Studio: 382 bestanden); UI in T-0034
 - Abhängig von: –
 - Kontext lesen: `design/systems/classes.md`, `class-skills.md`, `data/balance/classes.json`, `classSkills.json`, D-0008, D-0009, D-0017
 - Ziel: 10 Grundklassen mit Rängen und Seltenheit, Kombination nach Rezept, Weitergabe per Buch/Training (Teil-Erlernen), Klassen-Skills an die Skill-Logik anbinden; Profil-Migration
@@ -380,7 +380,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer, ui-ux-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 500 bestanden, CI offen
 - Abhängig von: T-0028 (wegen Profil-Migration nacheinander)
 - Kontext lesen: `design/systems/market.md`, `items.md`, `data/balance/market.json`, `data/items/`, `production/handoffs/T-0016.md` (Item-Registry)
 - Ziel: Inventar und Ausrüstung im Profil, Gold, Händler in Lindenrast mit festem Bestand (Kaufen/Verkaufen serverseitig geprüft), Inventar-UI
@@ -420,7 +420,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: ui-ux-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 500 bestanden, CI offen
 - Abhängig von: T-0028
 - Kontext lesen: `production/handoffs/T-0028.md` (Client-Schlüssel), `src/client/SkillClient.luau`, `design/ui/skills.md`
 - Ziel: Klassenfenster (Haupt-/Nebenklasse wählen, Ränge, Kombination mit Vorschau und Bestätigung, Buch lesen, Training anbieten/annehmen), Bedienung auf allen Geräten, Texte in `client.json`
@@ -430,7 +430,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: game-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Soll
-- Status: offen
+- Status: erledigt (Prüfskript grün)
 - Abhängig von: –
 - Kontext lesen: D-0021, `design/systems/combat.md`, `data/balance/progression.json`, `production/handoffs/T-0023.md`
 - Ziel: Starterbonus schrittweise bis etwa Stufe 10 auf 0; Todesregeln (D-0021) in `combat.md` festhalten

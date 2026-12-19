@@ -11,9 +11,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local FALLBACK_LANGUAGE = "de"
 local LANGUAGE_CODE_LENGTH = 2
 
-local texts: any = require(
-	ReplicatedStorage:WaitForChild("Data"):WaitForChild("localization"):WaitForChild("client")
-)
+-- Textdateien in Suchreihenfolge: Oberfläche, Inventar und Händler (T-0030), Weltdialoge (Händlerin, Orte).
+local TEXT_FILES = { "client", "inventory", "world" }
+local localizationFolder = ReplicatedStorage:WaitForChild("Data"):WaitForChild("localization")
+local textTables: { any } = {}
+for _, name in TEXT_FILES do
+	table.insert(textTables, require(localizationFolder:WaitForChild(name) :: ModuleScript))
+end
+
+local function findEntry(key: string): any
+	for _, texts in textTables do
+		local entry = texts[key]
+		if type(entry) == "table" then
+			return entry
+		end
+	end
+	return nil
+end
 
 local translator: Translator? = nil
 local translatorTried = false
@@ -55,7 +69,7 @@ function UiText.get(key: string, params: { [string]: any }?): string
 			return text
 		end
 	end
-	local entry = texts[key]
+	local entry = findEntry(key)
 	if type(entry) ~= "table" then
 		return key
 	end

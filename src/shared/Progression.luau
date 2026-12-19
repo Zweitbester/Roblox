@@ -14,6 +14,7 @@ export type Config = {
 	xpPerMinuteExponent: number,
 	starterUntilLayer: number,
 	starterXpBonus: number,
+	starterFadeEndLayer: number?, -- ab dieser Ebene kein Bonus mehr (linear auslaufend); nil = hartes Ende
 	fullWithinLevels: number,
 	penaltyPerLevelBelow: number,
 	minimumFactor: number,
@@ -73,6 +74,7 @@ function Progression.load(progressionRaw: any, statsRaw: any): (Config?, string?
 		or not isPositiveNumber(perMinute.exponent)
 		or not isNonNegativeNumber(starter.untilLayer)
 		or not isNonNegativeNumber(starter.xpBonus)
+		or (starter.fadeEndLayer ~= nil and not isNonNegativeNumber(starter.fadeEndLayer))
 		or not isPositiveWhole(statsRaw.levelCap)
 		or not isNonNegativeNumber(difference.fullWithinLevels)
 		or not isNonNegativeNumber(difference.penaltyPerLevelBelow)
@@ -105,6 +107,7 @@ function Progression.load(progressionRaw: any, statsRaw: any): (Config?, string?
 		xpPerMinuteExponent = perMinute.exponent,
 		starterUntilLayer = starter.untilLayer,
 		starterXpBonus = starter.xpBonus,
+		starterFadeEndLayer = starter.fadeEndLayer,
 		fullWithinLevels = difference.fullWithinLevels,
 		penaltyPerLevelBelow = difference.penaltyPerLevelBelow,
 		minimumFactor = difference.minimumFactor,
@@ -222,12 +225,18 @@ function Progression.xpForKill(
 	return math.floor(baseXp * factor + 0.5)
 end
 
--- Zusatzfaktor für Aufgaben in den ersten Ebenen (Einstieg: +50 % bis einschließlich Ebene 5).
+-- Zusatzfaktor für den Einstieg (nach der Ebene, nicht der Stufe): bis untilLayer 1 + xpBonus, danach linear
+-- fallend auf 1,0 bei fadeEndLayer (D-0021). Ohne fadeEndLayer hartes Ende nach untilLayer.
 function Progression.starterFactor(config: Config, layer: number): number
 	if layer <= config.starterUntilLayer then
 		return 1 + config.starterXpBonus
 	end
-	return 1
+	local fadeEnd = config.starterFadeEndLayer
+	if fadeEnd == nil or fadeEnd <= config.starterUntilLayer or layer >= fadeEnd then
+		return 1
+	end
+	local share = (fadeEnd - layer) / (fadeEnd - config.starterUntilLayer)
+	return 1 + config.starterXpBonus * share
 end
 
 -- Erwartete Erfahrung je Spielminute bei gleichstufigen Gegnern (Grundlage der Boss-Belohnung).

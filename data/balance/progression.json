@@ -3,7 +3,7 @@
   "source": "design/systems/stats.md (Abschnitt Level-Kurve)",
   "xpToNextLevel": { "factor": 50, "exponent": 2.1, "roundTo": 10 },
   "xpPerMinute": { "factor": 28, "exponent": 1.1 },
-  "starterBonus": { "untilLayer": 5, "xpBonus": 0.5 },
+  "starterBonus": { "untilLayer": 1, "xpBonus": 0.5, "fadeEndLayer": 10 },
   "targets": { "totalHoursAtLevelCap": 150, "firstTenLevelsMaxHours": 2 },
   "referenceXpTable": [
     { "level": 1, "xpToNext": 50, "xpTotal": 50 },

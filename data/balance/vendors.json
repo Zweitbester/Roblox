@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "source": "design/systems/market.md (Kraemer: fester Grundbestand, Ankauf 25 %), items.md; T-0030",
+  "note": "Fester, unbegrenzter Bestand. Die Starterausruestung (kind equipment) ist eine Annahme von T-0030, damit Ausruesten im Wald testbar ist; der game-designer kann sie entfernen oder aendern. Preise: Grundwert aus market.json, Kaufpreis = Grundwert x (1 - CHA-Rabatt), Ankauf = buyRate x Grundwert.",
+  "interactStuds": 14,
+  "vendors": {
+    "lindenrast.kraemer": {
+      "settlement": "lindenrast",
+      "type": "kraemer",
+      "nameKey": "npc.merchant.lindenrast.name",
+      "roleKey": "npc.merchant.lindenrast.role",
+      "position": [-52, 0, -28],
+      "stock": [
+        { "kind": "potion", "id": "healSmall", "tier": 1 },
+        { "kind": "potion", "id": "manaSmall", "tier": 1 },
+        { "kind": "potion", "id": "antidote", "tier": 1 },
+        { "kind": "raw", "id": "herb", "tier": 1 },
+        { "kind": "ammo", "id": "arrow", "tier": 1 },
+        { "kind": "ammo", "id": "bolt", "tier": 1 },
+        { "kind": "tool", "id": "pickaxe", "tier": 1 },
+        { "kind": "tool", "id": "axe", "tier": 1 },
+        { "kind": "tool", "id": "sickle", "tier": 1 },
+        { "kind": "tool", "id": "skinningKnife", "tier": 1 },
+        { "kind": "tool", "id": "crystalPick", "tier": 1 },
+        { "kind": "equipment", "slot": "oneHandedWeapon", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "twoHandedWeapon", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "staff", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "bow", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "shield", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "chest", "armorClass": "cloth", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "boots", "armorClass": "cloth", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "chest", "armorClass": "light", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "boots", "armorClass": "light", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "chest", "armorClass": "medium", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "boots", "armorClass": "medium", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "chest", "armorClass": "heavy", "itemLevel": 4 },
+        { "kind": "equipment", "slot": "boots", "armorClass": "heavy", "itemLevel": 4 }
+      ]
+    }
+  }
+}

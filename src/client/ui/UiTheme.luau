@@ -21,6 +21,15 @@ UiTheme.colors = {
 	barBack = Color3.fromHex("101018"),
 }
 
+-- Seltenheit (T-0034): Farbe nur als Zusatz zu Name und Ziffer (I bis V), Farbsehschwäche.
+UiTheme.rarity = {
+	common = Color3.fromHex("C9C5B8"),
+	uncommon = Color3.fromHex("8FD694"),
+	rare = Color3.fromHex("7FB8FF"),
+	epic = Color3.fromHex("D2A4FF"),
+	legendary = Color3.fromHex("E8C25A"),
+} :: { [string]: Color3 }
+
 -- Zweig-Symbole (Form statt nur Farbe): Nahkampf Dreieck, Fernkampf Kreis, Magie Raute.
 UiTheme.branchSymbol = { melee = "▲", ranged = "●", magic = "◆" } :: { [string]: string }
 

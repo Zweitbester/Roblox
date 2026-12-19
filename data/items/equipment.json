@@ -27,9 +27,9 @@
   "weapons": { "damageBase": 6, "damagePerItemLevel": 1.6, "fistsFromGloves": { "weaponFactor": 1.0, "note": "Faustkaempfer: Handschuhe sind die Waffe, kein Gegenstand in der Haupthand" } },
   "quality": { "source": "crafting.json quality.tiers", "valueExponent": 2 },
   "durability": { "max": 100, "lossOnDeath": 10, "brokenAt": 0, "brokenEffectFactor": 0.5, "repairCostSource": "market.json sinkRules.repair", "repairAt": ["haendler", "berufSchmiedLederer"] },
-  "inventory": { "slots": 40, "stackSizes": { "material": 99, "consumable": 20, "ammo": 200, "core": 99, "default": 1 } },
+  "inventory": { "slots": 40, "stackSizes": { "material": 99, "consumable": 20, "ammo": 200, "core": 99, "book": 99, "default": 1 } },
   "weight": { "carryBase": 100, "carryPerStrength": 2, "rawMaterial": 0.4, "intermediate": 0.5, "potion": 0.3, "ammoPerPiece": 0.01 },
   "bags": { "carryBonusBase": 10, "carryBonusPerItemLevel": 0.4, "profession": "lederer", "inputs": { "leather": 3, "fiber": 1 }, "valueFactor": 0.8, "maxEquipped": 1 },
   "flags": { "worldQuest": "Kennzeichen: fuer den Weltfortschritt noetig; immer Einzelstueck mit ID; kommt bei Inaktivitaet des Besitzers zur Ursprungsquelle zurueck (market.json inactivity)" },
-  "kontorCategories": ["waffen", "ruestung", "schmuck", "traenke", "material", "buecher", "kerne", "sonstiges"]
+  "kontorCategories": ["waffen", "ruestung", "schmuck", "traenke", "material", "klassenbuecher", "skillbuecher", "karten", "kerne", "sonstiges"]
 }

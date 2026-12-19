@@ -51,14 +51,16 @@
     "referencePrice": { "medianOfLastSales": 30, "minSalesInKontor": 5 },
     "lockedRefundAfterDays": 14,
     "refundListingFeeOnLockedReturn": true,
-    "categories": ["waffen", "ruestung", "schmuck", "traenke", "material", "buecher", "kerne", "sonstiges"],
+    "categories": ["waffen", "ruestung", "schmuck", "traenke", "material", "klassenbuecher", "skillbuecher", "karten", "kerne", "sonstiges"],
     "categoryRules": {
       "waffen": "equipment.json slots mit kontorCategory waffen (inkl. Unikate)",
       "ruestung": "Ruestungsteile und Schild",
       "schmuck": "ring, amulet",
       "traenke": "Traenke, Oele, Katalysatoren",
       "material": "Rohstoffe, Zwischenprodukte",
-      "buecher": "Klassen- und Skillbuecher, Karten, Schriftrollen, Rezepte",
+      "klassenbuecher": "Klassenbuecher (templateId book.class.<id>)",
+      "skillbuecher": "Skillbuecher, Schriftrollen, Rezepte, leere Buecher",
+      "karten": "Karten, leere Karten",
       "kerne": "Kernsplitter, Monsterkerne, Einklangsstein",
       "sonstiges": "Munition, Werkzeug, Taschen, uebrige Gegenstaende"
     },

@@ -1,17 +1,21 @@
 --!strict
--- CombatService: Kampf-Kern auf dem Server (T-0018). Der Client schickt nur die Absicht „Basisangriff auf
--- Ziel“ (AttackIntent). Der Server prüft Charakter, Abklingzeit, Reichweite und Sichtlinie, würfelt Treffer
--- und Krit, zieht Leben ab und vergibt über CharacterService die Erfahrung. Dazu: Platzhalter-Gegner
--- (Übungspuppen, Werte aus data/balance/combat.json) mit Zustandsautomat (MonsterAI) und Server-Physik.
--- Regeln liegen in ReplicatedStorage.Shared.CombatRules/MonsterAI/CombatTargeting (getestet);
--- dieses Modul ist die dünne Roblox-Anbindung. Details: design/tech/architecture.md, Abschnitt „Kampf“.
+-- CombatService: Kampf-Kern auf dem Server (T-0018, erweitert in T-0027). Der Client schickt nur die Absicht
+-- „Basisangriff auf Ziel“ (AttackIntent). Der Server prüft Charakter, Abklingzeit, Reichweite und Sichtlinie,
+-- würfelt Treffer und Krit, zieht Leben ab und vergibt über CharacterService die Erfahrung.
+-- T-0027: Gegner (Wald-Gegner und Test-Puppen) mit Aggro-Tabelle (ThreatTable), Gruppen-Aggro, Fähigkeiten
+-- (MonsterAbilities), Unterbrechen, Regeneration statt Roblox-Standardheilung, Statuswirkungen auf Spieler.
+-- Spawns (Marker, Horte, Test-Puppen): SpawnService; Boss: BossService; Tod und Schuld: DeathService.
+-- Regeln liegen in ReplicatedStorage.Shared (ThreatTable, RegenRules, ForestRules, AbilityRules, CombatRules,
+-- MonsterAI; alle getestet); dieses Modul ist die dünne Roblox-Anbindung. Spec: design/systems/combat.md.
 --
 -- Juice-Hooks: CombatService.onEvent(listener) meldet HitLanded, TargetDied, PlayerHurt, PlayerDied,
--- LevelUp, AttackRejected an Effekte, Sound und UI; zusätzlich geht jedes Ereignis als CombatFeedback
--- an den betroffenen Client.
+-- LevelUp, AttackRejected, Telegraph, Interrupted, Immune an Effekte, Sound und UI; zusätzlich geht ein Teil
+-- als CombatFeedback an den betroffenen Client.
 --
 -- Schnittstelle für Skills (T-0019, SkillService): getMonster, monstersWithin, hitMonster, applyStatus,
--- push, lineOfSight, wallDistance, setModifiers. Die Skill-Regeln liegen in Shared.SkillRules/SkillCast.
+-- push, lineOfSight, wallDistance, setModifiers, interrupt, markCombat, healingFactor, taunt,
+-- addHealingThreat. Schnittstelle für Spawns und Boss: spawnMonster, despawn, monsterState, hurtPlayer,
+-- playersWithin, applyPlayerSlow, setMaxHp, healMonster, setXpFilter.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,49 +25,36 @@ local CharacterRules = require(ReplicatedStorage.Shared.CharacterRules)
 local ClassRules = require(ReplicatedStorage.Shared.ClassRules)
 local CombatRules = require(ReplicatedStorage.Shared.CombatRules)
 local DerivedStats = require(ReplicatedStorage.Shared.DerivedStats)
+local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
 local MonsterAI = require(ReplicatedStorage.Shared.MonsterAI)
+local RegenRules = require(ReplicatedStorage.Shared.RegenRules)
+local ThreatTable = require(ReplicatedStorage.Shared.ThreatTable)
 local CharacterService = require(script.Parent.CharacterService)
+local MonsterAbilities = require(script.Parent.MonsterAbilities)
+local MonsterTypes = require(script.Parent.MonsterTypes)
 local RemoteGateway = require(script.Parent.RemoteGateway)
+local WorldLayer = require(script.Parent.WorldLayer)
+
+type Monster = MonsterTypes.Monster
+type Spawn = MonsterTypes.Spawn
 
 local LOG_PREFIX = "[CombatService]"
 local MONSTER_FOLDER_NAME = "Monsters"
 local LEVEL_FOLDER_NAME = "Level"
-local LEVEL_WAIT_SECONDS = 10
+local KIT_FOLDER_NAME = "Kit"
 local RAY_START_HEIGHT = 100
 local RAY_LENGTH = 300
 local ATTACK_RANGE_ATTRIBUTE = "AttackRange" -- am Player: Reichweite für die Zielhilfe des Clients
 local ID_ATTRIBUTE = "CombatId"
-local ELITE_COLOR = Color3.fromRGB(214, 168, 46)
-local NORMAL_COLOR = Color3.fromRGB(150, 150, 160)
+local DEFAULT_HEALTH_SCRIPT = "Health" -- Standard-Heilskript von Roblox in der Spielerfigur
 local BAR_BACK_COLOR = Color3.fromRGB(30, 30, 30)
 local BAR_FILL_COLOR = Color3.fromRGB(200, 60, 60)
 local BAR_SIZE = Vector2.new(4, 0.5)
-local ELITE_SCALE = 1.25
-local NAME_KEY = "Combat.DummyName"
-
-type Monster = {
-	id: number,
-	spawn: CombatRules.DummySpawn,
-	model: Model,
-	root: BasePart,
-	humanoid: Humanoid,
-	barFill: Frame,
-	level: number,
-	elite: boolean,
-	hp: number,
-	maxHp: number,
-	home: Vector3,
-	state: MonsterAI.State,
-	target: Player?,
-	provoked: boolean,
-	lastStrikeAt: number?,
-	alive: boolean,
-	slowFactor: number, -- Verlangsamung 0..1, gilt bis slowUntil
-	slowUntil: number,
-	rootUntil: number, -- festgehalten bis (Serverzeit)
-	markBonus: number, -- zusätzlicher Schaden von allen, gilt bis markUntil
-	markUntil: number,
-}
+local LABEL_COLOR = Color3.fromRGB(255, 255, 255)
+local LABEL_HEIGHT = 16
+local BAR_WIDTH = 60
+local BAR_HEIGHT = 8
+local HIDDEN_TRANSPARENCY = 1
 
 -- Gegner für die Skills (nur lesen).
 export type MonsterInfo = {
@@ -72,6 +63,8 @@ export type MonsterInfo = {
 	radius: number,
 	level: number,
 	elite: boolean,
+	boss: boolean,
+	monsterId: string,
 }
 
 -- Zusatzwerte des Spielers aus Skills (Buffs, Schilde); setzt der SkillService.
@@ -89,21 +82,45 @@ export type HitOptions = {
 	skillId: string?, -- fürs Feedback und die Hooks
 }
 
+-- Zustand eines Gegners für den BossService (nur lesen).
+export type MonsterState = {
+	id: number,
+	position: Vector3,
+	hp: number,
+	maxHp: number,
+	alive: boolean,
+	level: number,
+	targetUserId: number?, -- Spieler mit der höchsten gültigen Bedrohung
+}
+
 type Listener = (eventName: string, data: { [string]: any }) -> ()
+type Slow = { factor: number, untilAt: number }
 
 local CombatService = {}
 
 local rules: CharacterRules.Rules? = nil
 local combat: CombatRules.Config? = nil
+local forest: ForestRules.Config? = nil
+local threatConfig: ThreatTable.Config? = nil
+local regenConfig: RegenRules.Config? = nil
+local encounters: any = nil
 local started = false
 local random = Random.new()
 local nextId = 1
 local monstersById: { [number]: Monster } = {}
 local monsterFolder: Folder? = nil
 local lastAttackAt: { [Player]: number } = {}
+local lastCombatAt: { [Player]: number } = {}
+local lastRegenAt: { [Player]: number } = {}
 local syncedMaxHp: { [Player]: number } = {}
+local baseWalkSpeed: { [Player]: number } = {}
+local playerSlow: { [Player]: Slow } = {}
+local healCurse: { [Player]: Slow } = {}
 local listeners: { Listener } = {}
 local modifiers: Modifiers? = nil
+local xpFilter: ((player: Player, xp: number) -> number)? = nil
+local host: MonsterTypes.Host? = nil
+local bossSlowMultiplier = 1 -- Verlangsamung wirkt auf Bosse nur zu diesem Anteil (bosses.json control)
 
 local function balanceModule(name: string): any
 	local module = ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild(name)
@@ -116,6 +133,18 @@ end
 
 local function getCombat(): CombatRules.Config
 	return assert(combat, "CombatService.start wurde nicht aufgerufen")
+end
+
+local function getThreat(): ThreatTable.Config
+	return assert(threatConfig, "CombatService.start wurde nicht aufgerufen")
+end
+
+local function getRegen(): RegenRules.Config
+	return assert(regenConfig, "CombatService.start wurde nicht aufgerufen")
+end
+
+local function getHost(): MonsterTypes.Host
+	return assert(host, "CombatService.start wurde nicht aufgerufen")
 end
 
 -- Meldet ein Ereignis an alle Hook-Nutzer (Fehler eines Nutzers stören den Kampf nie).
@@ -158,6 +187,27 @@ local function avatarOf(player: Player): (Model?, BasePart?, Humanoid?)
 	return character, root, humanoid
 end
 
+-- Kampf-Zustand des Spielers (Regeneration, Mana): Anlass name (damageDealt, damageTaken, skillUsed).
+function CombatService.markCombat(player: Player, trigger: string): ()
+	if RegenRules.isTrigger(getRegen(), trigger) then
+		lastCombatAt[player] = os.clock()
+	end
+end
+
+-- Im Kampf: in den letzten combatSeconds Schaden verursacht, erlitten oder Skill eingesetzt.
+function CombatService.inCombat(player: Player): boolean
+	return RegenRules.inCombat(getRegen(), lastCombatAt[player], os.clock())
+end
+
+-- Faktor auf Heilung (Heilfluch der Baumhexe: < 1), 1 = normal.
+function CombatService.healingFactor(player: Player): number
+	local curse = healCurse[player]
+	if curse and curse.untilAt > os.clock() then
+		return curse.factor
+	end
+	return 1
+end
+
 -- Gleicht Lebenspunkte und Reichweite am Spieler mit dem Charakter ab (billig, wird im Takt aufgerufen).
 -- Neue Maximalwerte (Erstellung, Aufstieg) gelten sofort; bei der ersten Anwendung ist die Figur voll.
 local function syncPlayer(player: Player)
@@ -192,8 +242,12 @@ local function healFull(player: Player)
 	end
 end
 
+local function levelFolder(): Instance?
+	return Workspace:FindFirstChild(LEVEL_FOLDER_NAME)
+end
+
 local function groundHeight(x: number, z: number): number
-	local level = Workspace:FindFirstChild(LEVEL_FOLDER_NAME)
+	local level = levelFolder()
 	if level == nil then
 		return 0
 	end
@@ -210,7 +264,7 @@ end
 
 -- Sichtlinie von a nach b: frei, wenn das Level (Wände) nichts dazwischen hat.
 local function hasLineOfSight(from: Vector3, to: Vector3): boolean
-	local level = Workspace:FindFirstChild(LEVEL_FOLDER_NAME)
+	local level = levelFolder()
 	if level == nil then
 		return true
 	end
@@ -221,49 +275,109 @@ local function hasLineOfSight(from: Vector3, to: Vector3): boolean
 end
 
 local function updateBar(monster: Monster)
-	local fraction = math.clamp(monster.hp / monster.maxHp, 0, 1)
-	monster.barFill.Size = UDim2.fromScale(fraction, 1)
+	local fill = monster.barFill
+	if fill then
+		fill.Size = UDim2.fromScale(math.clamp(monster.hp / monster.maxHp, 0, 1), 1)
+	end
 end
 
-local function buildModel(
-	def: CombatRules.DummySpawn,
-	id: number
-): (Model, BasePart, Humanoid, Frame)
-	local m = getCombat().monster
-	local scale = if def.elite then ELITE_SCALE else 1
+local function colorOf(key: string): Color3
+	local rgb = encounters.model[key]
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
 
-	local model = Instance.new("Model")
-	model.Name = string.format("Dummy_%d", id)
-	model:SetAttribute(ID_ATTRIBUTE, id)
-	model:SetAttribute("Level", def.level)
-	model:SetAttribute("Elite", def.elite)
-	model:SetAttribute("NameKey", NAME_KEY)
+local function familyColor(def: ForestRules.MonsterDef): Color3
+	if def.elite then
+		return colorOf("eliteColor")
+	end
+	local rgb = encounters.model.colors[def.family]
+	if rgb == nil then
+		return colorOf("defaultColor")
+	end
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
 
-	local root = Instance.new("Part")
+-- Kit-Modell nach Gegner-Id aus ReplicatedStorage.Kit (T-0026), falls vorhanden: (Modell, Wurzel, Humanoid).
+local function kitModel(def: ForestRules.MonsterDef): (Model?, BasePart?, Humanoid?)
+	local kit = ReplicatedStorage:FindFirstChild(KIT_FOLDER_NAME)
+	local template = if kit then kit:FindFirstChild(def.id) else nil
+	if template == nil or not template:IsA("Model") then
+		return nil, nil, nil
+	end
+	local model = template:Clone()
+	local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+	if root == nil or not root:IsA("BasePart") then
+		model:Destroy()
+		return nil, nil, nil
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+		end
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil then
+		humanoid = Instance.new("Humanoid")
+		humanoid.Parent = model
+	end
 	root.Name = "HumanoidRootPart"
-	root.Size = Vector3.new(m.bodyWidth * scale, m.bodyHeight * scale, m.bodyWidth * scale)
-	root.Color = if def.elite then ELITE_COLOR else NORMAL_COLOR
-	root.Material = Enum.Material.SmoothPlastic
-	root.TopSurface = Enum.SurfaceType.Smooth
-	root.BottomSurface = Enum.SurfaceType.Smooth
-	root.Parent = model
+	model.PrimaryPart = root
+	return model, root, humanoid
+end
 
-	local humanoid = Instance.new("Humanoid")
-	humanoid.RequiresNeck = false
-	humanoid.HipHeight = 0
-	humanoid.WalkSpeed = m.moveSpeed
+local function buildModel(spec: Spawn, id: number): (Model, BasePart, Humanoid, Frame)
+	local def = spec.def
+	local m = getCombat().monster
+	local scale = spec.scale or (if def.elite then encounters.model.eliteScale else 1)
+
+	local model, root, humanoid = kitModel(def)
+	if model == nil or root == nil or humanoid == nil then
+		model = Instance.new("Model")
+		root = Instance.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Size = Vector3.new(m.bodyWidth * scale, m.bodyHeight * scale, m.bodyWidth * scale)
+		root.Color = familyColor(def)
+		root.Material = Enum.Material.SmoothPlastic
+		root.TopSurface = Enum.SurfaceType.Smooth
+		root.BottomSurface = Enum.SurfaceType.Smooth
+		root.Parent = model
+		humanoid = Instance.new("Humanoid")
+		humanoid.RequiresNeck = false
+		humanoid.HipHeight = 0
+		humanoid.Parent = model
+		model.PrimaryPart = root
+	end
+	model.Name = string.format("%s_%d", def.id, id)
+	model:SetAttribute(ID_ATTRIBUTE, id)
+	model:SetAttribute("Level", spec.level)
+	model:SetAttribute("Elite", def.elite)
+	model:SetAttribute("Boss", spec.boss ~= nil)
+	model:SetAttribute("MonsterId", def.id)
+	model:SetAttribute("Family", def.family)
+	model:SetAttribute("NameKey", def.nameKey)
+	humanoid.WalkSpeed = def.moveSpeed
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.BreakJointsOnDeath = false
-	humanoid.Parent = model
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "HealthBar"
-	gui.Size = UDim2.fromOffset(60, 8)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, m.bodyHeight * scale / 2 + BAR_SIZE.Y + 1, 0)
+	gui.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT + LABEL_HEIGHT)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, root.Size.Y / 2 + BAR_SIZE.Y + 1, 0)
 	gui.AlwaysOnTop = true
 	gui.Adornee = root
+	-- Entwickler-Beschriftung (Platzhalter bis zur UI mit Lokalisierung über NameKey): Gegner-Id und Stufe.
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 0, LABEL_HEIGHT)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = LABEL_COLOR
+	label.TextStrokeTransparency = 0.5
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Text = string.format("%s  %d", def.id, spec.level)
+	label.Parent = gui
 	local back = Instance.new("Frame")
-	back.Size = UDim2.fromScale(1, 1)
+	back.Position = UDim2.new(0, 0, 0, LABEL_HEIGHT)
+	back.Size = UDim2.new(1, 0, 0, BAR_HEIGHT)
 	back.BackgroundColor3 = BAR_BACK_COLOR
 	back.BorderSizePixel = 0
 	back.Parent = gui
@@ -274,84 +388,272 @@ local function buildModel(
 	fill.BorderSizePixel = 0
 	fill.Parent = back
 	gui.Parent = model
-
-	model.PrimaryPart = root
 	return model, root, humanoid, fill
 end
 
-local function spawnMonster(def: CombatRules.DummySpawn)
-	local folder = monsterFolder
-	if folder == nil then
-		return
+-- Unsichtbar (Hinterhalt) oder sichtbar.
+local function setHidden(monster: Monster, hidden: boolean)
+	monster.hidden = hidden
+	for _, part in monster.model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Transparency = if hidden then HIDDEN_TRANSPARENCY else 0
+		elseif part:IsA("BillboardGui") then
+			part.Enabled = not hidden
+		end
 	end
-	local derived = getRules().derived
-	local id = nextId
-	nextId += 1
-	local model, root, humanoid, fill = buildModel(def, id)
-	local groundY = groundHeight(def.x, def.z)
-	local home = Vector3.new(def.x, groundY + root.Size.Y / 2, def.z)
-	model:PivotTo(CFrame.new(home))
-	local maxHp = DerivedStats.monsterHp(derived, def.level, def.elite)
-	local monster: Monster = {
-		id = id,
-		spawn = def,
-		model = model,
-		root = root,
-		humanoid = humanoid,
-		barFill = fill,
-		level = def.level,
-		elite = def.elite,
-		hp = maxHp,
-		maxHp = maxHp,
-		home = home,
-		state = "idle",
-		target = nil,
-		provoked = false,
-		lastStrikeAt = nil,
-		alive = true,
-		slowFactor = 0,
-		slowUntil = 0,
-		rootUntil = 0,
-		markBonus = 0,
-		markUntil = 0,
-	}
-	monstersById[id] = monster
-	model.Parent = folder
-	-- Der Server rechnet die Physik des Gegners selbst (kein Client-Besitzer).
-	root:SetNetworkOwner(nil)
 end
 
-local function scheduleRespawn(def: CombatRules.DummySpawn)
-	task.delay(getCombat().monster.respawnSeconds, function()
-		spawnMonster(def)
-	end)
+local function toInfo(monster: Monster): MonsterInfo
+	return {
+		id = monster.id,
+		position = monster.root.Position,
+		radius = getCombat().monster.bodyRadius,
+		level = monster.level,
+		elite = monster.elite,
+		boss = monster.boss,
+		monsterId = monster.def.id,
+	}
+end
+
+local function aliveMonsters(): { Monster }
+	local list: { Monster } = {}
+	for _, monster in monstersById do
+		if monster.alive then
+			table.insert(list, monster)
+		end
+	end
+	return list
+end
+
+local function playerOf(userId: number): Player?
+	return Players:GetPlayerByUserId(userId)
+end
+
+-- Spieler mit lebendem Avatar im Kreis (waagerecht, mit Körperradius des Spielers).
+local function playersWithin(center: Vector3, radius: number): { Player }
+	local list: { Player } = {}
+	local body: number = encounters.playerBodyRadius
+	for _, player in Players:GetPlayers() do
+		local _, root = avatarOf(player)
+		if root then
+			local delta = root.Position - center
+			if Vector3.new(delta.X, 0, delta.Z).Magnitude <= radius + body then
+				table.insert(list, player)
+			end
+		end
+	end
+	return list
+end
+
+-- Aggro und Gruppen -------------------------------------------------------------------------------
+
+-- Reißt Gruppenmitglieder im socialAggroRadius mit (nur wenn sie noch keinen Kampfpartner haben).
+local function callGroup(monster: Monster, player: Player)
+	local radius = monster.def.socialAggroRadius
+	if monster.groupId == nil or radius <= 0 then
+		return
+	end
+	for _, other in monstersById do
+		if
+			other ~= monster
+			and other.alive
+			and other.groupId == monster.groupId
+			and ThreatTable.isEmpty(other.threat)
+			and (other.root.Position - monster.root.Position).Magnitude <= radius
+		then
+			ThreatTable.add(other.threat, player.UserId, encounters.spawn.aggroThreat)
+			if other.hidden then
+				setHidden(other, false)
+			end
+		end
+	end
+end
+
+-- Spieler wird Ziel des Gegners (Schaden, Nähe, Spott). amount = Bedrohung (Schaden x perDamage).
+local function engage(monster: Monster, player: Player, amount: number)
+	local wasEmpty = ThreatTable.isEmpty(monster.threat)
+	ThreatTable.add(monster.threat, player.UserId, amount)
+	if monster.hidden then
+		setHidden(monster, false)
+	end
+	if wasEmpty then
+		callGroup(monster, player)
+	end
+end
+
+-- Spieler aus allen Tabellen entfernen (Tod, Verlassen des Servers).
+local function forgetPlayer(player: Player)
+	for _, monster in monstersById do
+		ThreatTable.remove(monster.threat, player.UserId)
+	end
+end
+
+-- Statuswirkungen auf Spieler ---------------------------------------------------------------------
+
+function CombatService.applyPlayerSlow(player: Player, factor: number, seconds: number): ()
+	local now = os.clock()
+	local current = playerSlow[player]
+	if current and current.untilAt > now then
+		current.factor = math.max(current.factor, factor)
+		current.untilAt = math.max(current.untilAt, now + seconds)
+	else
+		playerSlow[player] = { factor = factor, untilAt = now + seconds }
+	end
+end
+
+function CombatService.applyHealCurse(player: Player, factor: number, seconds: number): ()
+	local now = os.clock()
+	local current = healCurse[player]
+	if current and current.untilAt > now then
+		current.factor = math.min(current.factor, factor)
+		current.untilAt = math.max(current.untilAt, now + seconds)
+	else
+		healCurse[player] = { factor = factor, untilAt = now + seconds }
+	end
+end
+
+local function applyPlayerStatuses(player: Player, now: number)
+	local _, _, humanoid = avatarOf(player)
+	if humanoid == nil then
+		return
+	end
+	local base = baseWalkSpeed[player]
+	if base == nil then
+		base = humanoid.WalkSpeed
+		baseWalkSpeed[player] = base
+	end
+	local slow = playerSlow[player]
+	local speed = base
+	if slow and slow.untilAt > now then
+		speed = base * (1 - slow.factor)
+	end
+	if humanoid.WalkSpeed ~= speed then
+		humanoid.WalkSpeed = speed
+	end
+end
+
+-- Regeneration statt Roblox-Standardheilung (RegenRules).
+local function regenPlayer(player: Player, now: number)
+	local _, _, humanoid = avatarOf(player)
+	local from = lastRegenAt[player] or now
+	lastRegenAt[player] = now
+	if humanoid == nil or humanoid.Health >= humanoid.MaxHealth then
+		return
+	end
+	local amount = RegenRules.amount(
+		getRegen(),
+		humanoid.MaxHealth,
+		lastCombatAt[player],
+		from,
+		now,
+		CombatService.healingFactor(player)
+	)
+	if amount > 0 then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	end
+end
+
+-- Schaden an Spielern ------------------------------------------------------------------------------
+
+-- Schaden eines Gegners an einem Spieler: weaponDamage = Rohschaden W. guaranteed: Treffer immer, nie Krit
+-- (angekündigte Fähigkeiten). Rückgabe: tatsächlicher Schaden (nach Rüstung, Schild, Haltung).
+function CombatService.hurtPlayerFrom(
+	sourceId: number,
+	level: number,
+	player: Player,
+	weaponDamage: number,
+	guaranteed: boolean
+): number
+	local character = CharacterService.get(player)
+	local _, root, humanoid = avatarOf(player)
+	if character == nil or root == nil or humanoid == nil then
+		return 0
+	end
+	syncPlayer(player)
+	local derived = getRules().derived
+	local attacker = CombatRules.monsterAttacker(derived, getCombat(), level, false)
+	attacker.weaponDamage = weaponDamage
+	local rolls: CombatRules.Rolls = { hit = random:NextNumber(), crit = random:NextNumber() }
+	if guaranteed then
+		rolls = { hit = 0, crit = 1 }
+	end
+	local result = CombatRules.resolveHit(
+		derived,
+		attacker,
+		CombatRules.playerDefender(getRules(), character),
+		rolls,
+		nil
+	)
+	local damage = result.damage
+	local provider = modifiers
+	if provider then
+		damage = provider.absorb(player, damage, sourceId)
+	end
+	if damage <= 0 then
+		return 0
+	end
+	humanoid:TakeDamage(damage)
+	CombatService.markCombat(player, "damageTaken")
+	emit("PlayerHurt", {
+		player = player,
+		amount = damage,
+		outcome = result.outcome,
+		sourceId = sourceId,
+		position = root.Position,
+	})
+	feedback(player, "PlayerHurt", 0, damage, result.outcome)
+	return damage
+end
+
+function CombatService.hurtPlayer(
+	monster: Monster,
+	player: Player,
+	weaponDamage: number,
+	guaranteed: boolean
+): number
+	return CombatService.hurtPlayerFrom(monster.id, monster.level, player, weaponDamage, guaranteed)
+end
+
+-- Treffer auf Gegner --------------------------------------------------------------------------------
+
+local function releaseMonster(monster: Monster)
+	MonsterAbilities.cancel(monster)
+	monster.alive = false
+	monstersById[monster.id] = nil
 end
 
 local function killMonster(monster: Monster, killer: Player?)
 	if not monster.alive then
 		return
 	end
-	monster.alive = false
-	monstersById[monster.id] = nil
 	local position = monster.root.Position
+	releaseMonster(monster)
 	emit("TargetDied", {
 		targetId = monster.id,
 		player = killer,
 		position = position,
 		level = monster.level,
 		elite = monster.elite,
+		boss = monster.boss,
+		monsterId = monster.def.id,
 	})
 	if killer then
 		feedback(killer, "TargetDied", monster.id, 0, "")
 		local character = CharacterService.get(killer)
-		if character then
+		if character and monster.spec.grantsXp ~= false then
 			local xp = CombatRules.monsterXp(
 				getRules().progression,
 				getCombat(),
 				character.level,
 				monster.level,
-				monster.elite
+				monster.elite,
+				monster.def.xpFactor,
+				WorldLayer.current()
 			)
+			local filter = xpFilter
+			if filter then
+				xp = filter(killer, xp)
+			end
 			local result = CharacterService.grantXp(killer, xp)
 			if result and result.levelsGained > 0 then
 				healFull(killer)
@@ -360,16 +662,65 @@ local function killMonster(monster: Monster, killer: Player?)
 		end
 	end
 	monster.model:Destroy()
-	scheduleRespawn(monster.spawn)
+	local onDied = monster.spec.onDied
+	if onDied then
+		onDied({
+			id = monster.id,
+			def = monster.def,
+			level = monster.level,
+			position = position,
+			killer = killer,
+			groupId = monster.groupId,
+			boss = monster.boss,
+		})
+	end
+end
+
+-- Flucht bei wenig LP (Dornenhase): einmal, danach läuft der Gegner fleeSeconds weg.
+local function checkFlee(monster: Monster, now: number)
+	local flee = ForestRules.abilityOfKind(monster.def, "flee")
+	if
+		flee == nil
+		or monster.fledOnce
+		or monster.hp <= 0
+		or monster.hp / monster.maxHp >= flee.belowLpFraction
+	then
+		return
+	end
+	monster.fledOnce = true
+	monster.fleeUntil = now + flee.fleeSeconds
+	MonsterAbilities.cancel(monster)
 end
 
 local function damageMonster(monster: Monster, damage: number, attacker: Player)
-	monster.hp = math.max(0, monster.hp - damage)
-	monster.target = attacker
-	monster.provoked = true
+	local now = os.clock()
+	local applied = damage
+	local bossHooks = monster.spec.boss
+	if bossHooks then
+		local newHp: number
+		newHp, applied = bossHooks.applyDamage(monster.hp, damage, attacker, now)
+		monster.hp = newHp
+		if applied <= 0 then
+			emit("Immune", { player = attacker, targetId = monster.id })
+			feedback(attacker, "Immune", monster.id, 0, "")
+		end
+	else
+		if monster.shieldUntil > now and monster.shieldHp > 0 then
+			local absorbed = math.min(monster.shieldHp, damage)
+			monster.shieldHp -= absorbed
+			applied = damage - absorbed
+		end
+		monster.hp = math.max(0, monster.hp - applied)
+	end
+	engage(monster, attacker, damage * getThreat().perDamage)
 	updateBar(monster)
+	if bossHooks then
+		bossHooks.onDamaged(applied, attacker)
+	end
 	if monster.hp <= 0 then
 		killMonster(monster, attacker)
+	else
+		checkFlee(monster, now)
 	end
 end
 
@@ -401,19 +752,20 @@ local function dealHit(
 	if opts.guaranteedHit then
 		rolls = { hit = 0, crit = 1 }
 	end
-	local result = CombatRules.resolveHit(
-		derived,
-		attacker,
-		CombatRules.monsterDefender(derived, getCombat(), monster.level),
-		rolls,
-		skillFactor
-	)
+	local m = getCombat().monster
+	local defender: CombatRules.Defender = {
+		level = monster.level,
+		evasion = DerivedStats.evasion(derived, monster.level, m.dexterity, 0),
+		armor = ForestRules.armorAt(monster.def, monster.level),
+	}
+	local result = CombatRules.resolveHit(derived, attacker, defender, rolls, skillFactor)
 	local multiplier = (opts.multiplier or 1) * markMultiplier(monster, os.clock())
 	local provider = modifiers
 	if provider then
 		multiplier *= provider.outgoingMultiplier(player)
 	end
 	result = CombatRules.scaleDamage(result, multiplier)
+	CombatService.markCombat(player, "damageDealt")
 	emit("HitLanded", {
 		player = player,
 		targetId = monster.id,
@@ -425,6 +777,11 @@ local function dealHit(
 	feedback(player, "HitLanded", monster.id, result.damage, result.outcome)
 	damageMonster(monster, result.damage, player)
 	return result
+end
+
+local function canHit(monster: Monster, player: Player): boolean
+	local bossHooks = monster.spec.boss
+	return bossHooks == nil or bossHooks.canBeHitBy(player)
 end
 
 -- Verarbeitet die Absicht „Basisangriff auf Ziel“. Alles Wichtige entscheidet der Server.
@@ -464,6 +821,9 @@ local function onAttackIntent(player: Player, ...: any)
 				and hasLineOfSight(root.Position, monster.root.Position)
 		end,
 	})
+	if ok and monster and not canHit(monster, player) then
+		ok, code = false, "blocked"
+	end
 	if not ok or monster == nil then
 		if code ~= "cooldown" then
 			emit("AttackRejected", { player = player, targetId = targetId, outcome = code })
@@ -476,20 +836,16 @@ local function onAttackIntent(player: Player, ...: any)
 	dealHit(player, character, monster, getCombat().basicAttack.skillFactor, nil)
 end
 
--- Lesbare Sicht auf einen Gegner für die Skills.
-local function infoOf(monster: Monster): MonsterInfo
-	return {
-		id = monster.id,
-		position = monster.root.Position,
-		radius = getCombat().monster.bodyRadius,
-		level = monster.level,
-		elite = monster.elite,
-	}
-end
+-- Schnittstelle für Skills ------------------------------------------------------------------------
 
 -- Setzt die Zusatzwerte aus Skills (einmal, vom SkillService).
 function CombatService.setModifiers(provider: Modifiers): ()
 	modifiers = provider
+end
+
+-- Filter für Erfahrung aus Kills (DeathService: Schuld abarbeiten). Einmal setzen.
+function CombatService.setXpFilter(filter: (player: Player, xp: number) -> number): ()
+	xpFilter = filter
 end
 
 -- Lebender Gegner mit dieser Id oder nil.
@@ -498,7 +854,7 @@ function CombatService.getMonster(id: number): MonsterInfo?
 	if monster == nil or not monster.alive then
 		return nil
 	end
-	return infoOf(monster)
+	return toInfo(monster)
 end
 
 -- Alle lebenden Gegner, deren Körper innerhalb von maxDistance (waagerecht, Mittelpunkt plus Körperradius)
@@ -510,7 +866,7 @@ function CombatService.monstersWithin(position: Vector3, maxDistance: number): {
 		if monster.alive then
 			local delta = monster.root.Position - position
 			if Vector3.new(delta.X, 0, delta.Z).Magnitude <= maxDistance + radius then
-				table.insert(list, infoOf(monster))
+				table.insert(list, toInfo(monster))
 			end
 		end
 	end
@@ -520,7 +876,8 @@ function CombatService.monstersWithin(position: Vector3, maxDistance: number): {
 	return list
 end
 
--- Treffer eines Skills auf einen Gegner (Schaden mit skillFactor). nil, wenn Ziel oder Charakter fehlen.
+-- Treffer eines Skills auf einen Gegner (Schaden mit skillFactor). nil, wenn Ziel oder Charakter fehlen
+-- (oder der Boss den Spieler nicht annimmt).
 function CombatService.hitMonster(
 	player: Player,
 	id: number,
@@ -529,7 +886,7 @@ function CombatService.hitMonster(
 ): CombatRules.HitResult?
 	local monster = monstersById[id]
 	local character = CharacterService.get(player)
-	if monster == nil or not monster.alive or character == nil then
+	if monster == nil or not monster.alive or character == nil or not canHit(monster, player) then
 		return nil
 	end
 	return dealHit(player, character, monster, skillFactor, options)
@@ -537,7 +894,7 @@ end
 
 -- Tempo des Gegners nach Festhalten und Verlangsamung.
 local function updateSpeed(monster: Monster, now: number)
-	local speed = getCombat().monster.moveSpeed
+	local speed = monster.def.moveSpeed
 	if monster.rootUntil > now then
 		speed = 0
 	elseif monster.slowUntil > now then
@@ -550,6 +907,7 @@ end
 
 -- Statuswirkung auf einen Gegner. kind: "slow" (amount = Anteil 0..1), "root" (amount ignoriert),
 -- "mark" (amount = Zusatzschaden-Anteil). seconds ist die schon nach Elite/Boss-Regeln angepasste Dauer.
+-- Bosse: Festhalten und Betäuben wirken nicht, Verlangsamung nur zum Anteil control.slowFactor.
 -- Rückgabe: false bei unbekanntem Ziel oder kind.
 function CombatService.applyStatus(
 	id: number,
@@ -563,13 +921,21 @@ function CombatService.applyStatus(
 	end
 	local now = os.clock()
 	if kind == "slow" then
+		local strength = amount
+		if monster.boss then
+			strength *= bossSlowMultiplier
+		end
 		if monster.slowUntil > now then
-			monster.slowFactor = math.max(monster.slowFactor, amount)
+			monster.slowFactor = math.max(monster.slowFactor, strength)
 		else
-			monster.slowFactor = amount
+			monster.slowFactor = strength
 		end
 		monster.slowUntil = math.max(monster.slowUntil, now + seconds)
 	elseif kind == "root" then
+		if monster.boss then
+			emit("Immune", { targetId = id })
+			return true
+		end
 		monster.rootUntil = math.max(monster.rootUntil, now + seconds)
 	elseif kind == "mark" then
 		monster.markBonus = amount
@@ -581,16 +947,22 @@ function CombatService.applyStatus(
 	return true
 end
 
--- Stößt einen Gegner waagerecht um studs von der Richtung weg (an Wänden gekürzt).
+-- Stößt einen Gegner waagerecht um studs von der Richtung weg (an Wänden gekürzt). Bosse bleiben stehen.
 function CombatService.push(id: number, direction: Vector3, studs: number): ()
 	local monster = monstersById[id]
 	local flat = Vector3.new(direction.X, 0, direction.Z)
-	if monster == nil or not monster.alive or studs <= 0 or flat.Magnitude < 1e-6 then
+	if
+		monster == nil
+		or not monster.alive
+		or monster.boss
+		or studs <= 0
+		or flat.Magnitude < 1e-6
+	then
 		return
 	end
 	local unit = flat.Unit
 	local radius = getCombat().monster.bodyRadius
-	local level = Workspace:FindFirstChild(LEVEL_FOLDER_NAME)
+	local level = levelFolder()
 	local distance = studs
 	if level then
 		local params = RaycastParams.new()
@@ -611,7 +983,7 @@ end
 
 -- Abstand zur ersten Level-Wand auf einem Strahl; nil, wenn frei (oder kein Level).
 function CombatService.wallDistance(origin: Vector3, direction: Vector3, length: number): number?
-	local level = Workspace:FindFirstChild(LEVEL_FOLDER_NAME)
+	local level = levelFolder()
 	if level == nil or direction.Magnitude < 1e-6 then
 		return nil
 	end
@@ -621,6 +993,247 @@ function CombatService.wallDistance(origin: Vector3, direction: Vector3, length:
 	local hit = Workspace:Raycast(origin, direction.Unit * length, params)
 	return if hit then hit.Distance else nil
 end
+
+-- Unterbricht einen Zauber (Fußtritt). Wirkung entfällt, Fähigkeit ist interruptLockSeconds gesperrt;
+-- Elite und Bosse sind nicht unterbrechbar. by: Spieler für die Rückmeldung (optional).
+function CombatService.interrupt(id: number, by: Player?): boolean
+	local monster = monstersById[id]
+	if monster == nil or not monster.alive then
+		return false
+	end
+	local abilityId =
+		MonsterAbilities.interrupt(monster, getCombat().monster.interruptLockSeconds, os.clock())
+	if abilityId == nil then
+		return false
+	end
+	emit("Interrupted", { player = by, targetId = id, abilityId = abilityId })
+	if by then
+		feedback(by, "Interrupted", id, 0, abilityId)
+	end
+	return true
+end
+
+-- Spott: Der Spotter bekommt die höchste Bedrohung und ist sofort Ziel (Spott-Skills, noch nicht angeschlossen).
+function CombatService.taunt(player: Player, id: number): boolean
+	local monster = monstersById[id]
+	if monster == nil or not monster.alive then
+		return false
+	end
+	local wasEmpty = ThreatTable.isEmpty(monster.threat)
+	ThreatTable.taunt(monster.threat, player.UserId, encounters.spawn.aggroThreat)
+	if monster.hidden then
+		setHidden(monster, false)
+	end
+	if wasEmpty then
+		callGroup(monster, player)
+	end
+	return true
+end
+
+-- Heilung eines Spielers auf einen Verbündeten erzeugt Bedrohung (perHealing) bei allen Gegnern, die
+-- schon im Kampf sind (Heilung auf sich selbst zählt nicht: das prüft der Aufrufer).
+function CombatService.addHealingThreat(healer: Player, amount: number): ()
+	for _, monster in monstersById do
+		if monster.alive and not ThreatTable.isEmpty(monster.threat) then
+			ThreatTable.addHealing(monster.threat, getThreat(), healer.UserId, amount)
+		end
+	end
+end
+
+-- Lebender Gegner heilt (Sporling, Rückkehr): nicht über die max. LP.
+local function healMonster(monster: Monster, amount: number)
+	monster.hp = math.min(monster.maxHp, monster.hp + amount)
+	updateBar(monster)
+end
+
+-- Spawn und Zustand für SpawnService und BossService -------------------------------------------------
+
+-- Erzeugt einen Gegner. Rückgabe: Id oder nil, wenn der Dienst noch nicht bereit ist.
+function CombatService.spawnMonster(spec: Spawn): number?
+	local folder = monsterFolder
+	if folder == nil then
+		return nil
+	end
+	local combatRules = getCombat()
+	local id = nextId
+	nextId += 1
+	local model, root, humanoid, fill = buildModel(spec, id)
+	local home = Vector3.new(
+		spec.position.X,
+		groundHeight(spec.position.X, spec.position.Z) + root.Size.Y / 2,
+		spec.position.Z
+	)
+	model:PivotTo(CFrame.new(home))
+	local def = spec.def
+	local maxHp = spec.maxHp or ForestRules.maxHp(getRules().derived, def, spec.level)
+	local now = os.clock()
+	local hasAmbush = ForestRules.abilityOfKind(def, "ambush") ~= nil
+	local monster: Monster = {
+		id = id,
+		spec = spec,
+		def = def,
+		model = model,
+		root = root,
+		humanoid = humanoid,
+		barFill = fill,
+		level = spec.level,
+		elite = def.elite,
+		boss = spec.boss ~= nil,
+		hp = maxHp,
+		maxHp = maxHp,
+		home = home,
+		state = "idle",
+		ai = {
+			aggroRange = def.aggroRange,
+			attackRange = def.attackRange,
+			leashDistance = def.leashDistance,
+			attackIntervalSeconds = def.attackIntervalSeconds,
+			returnReachedDistance = combatRules.monster.returnReachedDistance,
+		},
+		threat = ThreatTable.new(),
+		lastStrikeAt = nil,
+		alive = true,
+		groupId = spec.groupId,
+		slowFactor = 0,
+		slowUntil = 0,
+		rootUntil = 0,
+		markBonus = 0,
+		markUntil = 0,
+		abilityStates = MonsterAbilities.newStates(def, now),
+		cast = nil,
+		castAbility = nil,
+		castPosition = nil,
+		castDirection = nil,
+		castTarget = nil,
+		cancelTelegraph = nil,
+		busyUntil = 0,
+		hidden = false,
+		ambushArmed = hasAmbush and spec.hidden == true,
+		fledOnce = false,
+		fleeUntil = 0,
+		shieldHp = 0,
+		shieldUntil = 0,
+	}
+	monstersById[id] = monster
+	model.Parent = folder
+	-- Der Server rechnet die Physik des Gegners selbst (kein Client-Besitzer).
+	root:SetNetworkOwner(nil)
+	if hasAmbush and spec.hidden == true then
+		setHidden(monster, true)
+	end
+	return id
+end
+
+-- Entfernt einen Gegner ohne Tod, Erfahrung, Hooks und Respawn (Aufräumen: Boss-Adds, Neustart des Kampfes).
+function CombatService.despawn(id: number): ()
+	local monster = monstersById[id]
+	if monster == nil then
+		return
+	end
+	releaseMonster(monster)
+	monster.model:Destroy()
+end
+
+function CombatService.monsterState(id: number): MonsterState?
+	local monster = monstersById[id]
+	if monster == nil or not monster.alive then
+		return nil
+	end
+	local targetId = ThreatTable.target(
+		monster.threat,
+		getThreat(),
+		function(userId: number): boolean
+			local player = playerOf(userId)
+			return player ~= nil and avatarOf(player) ~= nil
+		end
+	)
+	return {
+		id = monster.id,
+		position = monster.root.Position,
+		hp = monster.hp,
+		maxHp = monster.maxHp,
+		alive = true,
+		level = monster.level,
+		targetUserId = targetId,
+	}
+end
+
+-- Neue Maximal-LP (Boss-Neuskalierung): der Anteil der LP bleibt gleich.
+function CombatService.setMaxHp(id: number, maxHp: number): ()
+	local monster = monstersById[id]
+	if monster == nil or maxHp <= 0 then
+		return
+	end
+	local fraction = monster.hp / monster.maxHp
+	monster.maxHp = maxHp
+	monster.hp = math.max(1, math.floor(maxHp * fraction + 0.5))
+	updateBar(monster)
+end
+
+-- Setzt die LP eines Gegners auf den Anteil fraction (Boss nach gescheitertem Kampf: voll).
+function CombatService.setHpFraction(id: number, fraction: number): ()
+	local monster = monstersById[id]
+	if monster == nil then
+		return
+	end
+	monster.hp = math.max(1, math.floor(monster.maxHp * math.clamp(fraction, 0, 1) + 0.5))
+	updateBar(monster)
+end
+
+function CombatService.healMonster(id: number, amount: number): ()
+	local monster = monstersById[id]
+	if monster and monster.alive then
+		healMonster(monster, amount)
+	end
+end
+
+-- Bewegt einen Gegner zu einem Punkt (Boss-KI).
+function CombatService.moveMonster(id: number, point: Vector3): ()
+	local monster = monstersById[id]
+	if monster and monster.alive then
+		monster.humanoid:MoveTo(point)
+	end
+end
+
+-- Setzt die Bedrohungstabelle eines Gegners zurück (Boss-Neustart).
+function CombatService.resetThreat(id: number): ()
+	local monster = monstersById[id]
+	if monster then
+		ThreatTable.reset(monster.threat)
+	end
+end
+
+-- Gibt allen genannten Spielern Bedrohung beim Gegner (Adds der Brutwelle greifen die Teilnehmer an).
+function CombatService.addThreat(id: number, player: Player, amount: number): ()
+	local monster = monstersById[id]
+	if monster and monster.alive then
+		engage(monster, player, amount)
+	end
+end
+
+-- Ein Attribut am Modell des Gegners setzen (Phase, Unverwundbar, Rindenhaut: für Art und UI).
+function CombatService.setModelAttribute(id: number, name: string, value: any): ()
+	local monster = monstersById[id]
+	if monster then
+		monster.model:SetAttribute(name, value)
+	end
+end
+
+-- Meldet ein Ereignis an die Hooks (BossService: LevelUp nach Boss-Erfahrung).
+function CombatService.notify(eventName: string, data: { [string]: any }): ()
+	emit(eventName, data)
+end
+
+-- Bodenhöhe (Level) an einem Punkt; 0 ohne Level.
+function CombatService.groundHeight(x: number, z: number): number
+	return groundHeight(x, z)
+end
+
+function CombatService.playersWithin(center: Vector3, radius: number): { Player }
+	return playersWithin(center, radius)
+end
+
+-- Gegner-KI -----------------------------------------------------------------------------------------
 
 -- Nächster lebender Spieler mit Charakter im Umkreis; nil wenn keiner.
 local function nearestPlayer(monster: Monster, within: number): Player?
@@ -640,57 +1253,65 @@ local function nearestPlayer(monster: Monster, within: number): Player?
 	return best
 end
 
-local function strikePlayer(monster: Monster, player: Player)
-	local character = CharacterService.get(player)
-	local _, root, humanoid = avatarOf(player)
-	if character == nil or root == nil or humanoid == nil then
-		return
-	end
-	syncPlayer(player)
-	local derived = getRules().derived
-	local result = CombatRules.resolveHit(
-		derived,
-		CombatRules.monsterAttacker(derived, getCombat(), monster.level, monster.elite),
-		CombatRules.playerDefender(getRules(), character),
-		{ hit = random:NextNumber(), crit = random:NextNumber() },
-		nil
-	)
-	local damage = result.damage
-	local provider = modifiers
-	if provider then
-		damage = provider.absorb(player, damage, monster.id)
-	end
-	if damage <= 0 then
-		return
-	end
-	humanoid:TakeDamage(damage)
-	emit("PlayerHurt", {
-		player = player,
-		amount = damage,
-		outcome = result.outcome,
-		sourceId = monster.id,
-		position = root.Position,
-	})
-	feedback(player, "PlayerHurt", 0, damage, result.outcome)
+local function resetMonster(monster: Monster)
+	ThreatTable.reset(monster.threat)
+	MonsterAbilities.cancel(monster)
+	monster.busyUntil = 0
 end
 
 local function stepMonster(monster: Monster, now: number)
 	local m = getCombat().monster
 	updateSpeed(monster, now)
-	-- Ziel gültig halten: lebt der Spieler noch, ist er noch da?
-	local target = monster.target
-	if target ~= nil then
-		local _, root = avatarOf(target)
-		if root == nil or target.Parent == nil then
-			target = nil
-			monster.target = nil
-			monster.provoked = false
+
+	local bossHooks = monster.spec.boss
+	if bossHooks then
+		bossHooks.brain(monster.id, now)
+		return
+	end
+
+	-- Kampfpartner prüfen: Spieler fort oder tot -> aus der Tabelle.
+	for userId in monster.threat.entries do
+		local player = playerOf(userId)
+		if player == nil or avatarOf(player) == nil then
+			ThreatTable.remove(monster.threat, userId)
 		end
 	end
-	if target == nil and monster.state ~= "return" then
-		target = nearestPlayer(monster, m.aggroRange)
-		monster.target = target
+
+	-- Flucht (Dornenhase): wegrennen, danach teilweise heilen.
+	if monster.fleeUntil > 0 then
+		if now < monster.fleeUntil then
+			local fleeFrom = nearestPlayer(monster, monster.def.aggroRange * 2)
+			local fleeRoot: BasePart? = nil
+			if fleeFrom then
+				local _, root = avatarOf(fleeFrom)
+				fleeRoot = root
+			end
+			if fleeRoot then
+				local away = monster.root.Position - fleeRoot.Position
+				local flatAway = Vector3.new(away.X, 0, away.Z)
+				if flatAway.Magnitude > 1e-3 then
+					monster.humanoid:MoveTo(
+						monster.root.Position + flatAway.Unit * encounters.ai.fleeDistanceStuds
+					)
+				end
+			end
+			return
+		end
+		monster.fleeUntil = 0
+		local flee = ForestRules.abilityOfKind(monster.def, "flee")
+		if flee then
+			healMonster(monster, monster.maxHp * flee.healFractionOnReturn)
+		end
 	end
+
+	if ThreatTable.isEmpty(monster.threat) and monster.state ~= "return" then
+		local near = nearestPlayer(monster, monster.def.aggroRange)
+		if near then
+			engage(monster, near, encounters.spawn.aggroThreat)
+		end
+	end
+	local targetUserId = ThreatTable.target(monster.threat, getThreat(), nil)
+	local target = if targetUserId then playerOf(targetUserId) else nil
 
 	local targetDistance: number? = nil
 	local targetRoot: BasePart? = nil
@@ -700,36 +1321,67 @@ local function stepMonster(monster: Monster, now: number)
 		if root then
 			targetDistance =
 				math.max(0, (root.Position - monster.root.Position).Magnitude - m.bodyRadius)
+			-- Fernkämpfer brauchen freie Sicht: ohne sie gilt das Ziel als außer Reichweite (Gegner rückt nach).
+			if
+				monster.def.attackKind ~= "melee"
+				and targetDistance <= monster.ai.attackRange
+				and not hasLineOfSight(monster.root.Position, root.Position)
+			then
+				targetDistance = monster.ai.attackRange + 0.01
+			end
 		end
 	end
 
-	local output = MonsterAI.step(m, {
+	monster.ai.attackIntervalSeconds = MonsterAbilities.attackInterval(getHost(), monster)
+	local output = MonsterAI.step(monster.ai, {
 		state = monster.state,
 		targetDistance = targetDistance,
-		provoked = monster.provoked,
+		provoked = not ThreatTable.isEmpty(monster.threat),
 		distanceFromHome = (monster.root.Position - monster.home).Magnitude,
 		now = now,
 		lastStrikeAt = monster.lastStrikeAt,
 	})
 	if output.state == "return" and monster.state ~= "return" then
-		monster.target = nil
-		monster.provoked = false
+		if getThreat().resetOnLeash then
+			resetMonster(monster)
+		end
 	end
 	if output.state == "idle" and monster.state == "return" then
 		-- Zu Hause angekommen: wieder voll heilen.
 		monster.hp = monster.maxHp
+		monster.shieldHp = 0
 		updateBar(monster)
 	end
 	monster.state = output.state
 
+	local ctx: MonsterAbilities.Context? = nil
+	if
+		target
+		and targetRoot
+		and targetDistance
+		and (output.state == "chase" or output.state == "attack")
+	then
+		ctx = { target = target, targetRoot = targetRoot, distance = targetDistance }
+	end
+	if ctx and MonsterAbilities.step(getHost(), monster, ctx, now) then
+		return
+	end
+
 	if output.action == "moveToTarget" and targetRoot then
-		monster.humanoid:MoveTo(targetRoot.Position)
+		local point = if ctx then MonsterAbilities.desiredPoint(getHost(), monster, ctx) else nil
+		monster.humanoid:MoveTo(point or targetRoot.Position)
 	elseif output.action == "moveHome" then
 		monster.humanoid:MoveTo(monster.home)
-	elseif output.action == "strike" and target then
-		monster.lastStrikeAt = now
+	elseif output.action == "strike" and ctx then
 		monster.humanoid:MoveTo(monster.root.Position)
-		strikePlayer(monster, target)
+		if MonsterAbilities.basicStrike(getHost(), monster, ctx, now) then
+			monster.lastStrikeAt = now
+		end
+	elseif ctx then
+		local point = MonsterAbilities.desiredPoint(getHost(), monster, ctx)
+		if point then
+			monster.humanoid:MoveTo(point)
+		end
 	end
 end
 
@@ -739,9 +1391,13 @@ local function thinkLoop()
 		task.wait(interval)
 		local now = os.clock()
 		for _, player in Players:GetPlayers() do
-			local ok, err = pcall(syncPlayer, player)
+			local ok, err = pcall(function()
+				syncPlayer(player)
+				regenPlayer(player, now)
+				applyPlayerStatuses(player, now)
+			end)
 			if not ok then
-				warn(string.format("%s Spieler-Abgleich: %s", LOG_PREFIX, tostring(err)))
+				warn(string.format("%s Spieler-Takt: %s", LOG_PREFIX, tostring(err)))
 			end
 		end
 		for _, monster in monstersById do
@@ -755,11 +1411,30 @@ local function thinkLoop()
 	end
 end
 
+-- Roblox-Standardheilung abschalten: Das Skript „Health“ in der Figur wird entfernt (auch wenn es später kommt).
+local function silenceDefaultHealing(avatar: Model)
+	local function check(child: Instance)
+		if child.Name == DEFAULT_HEALTH_SCRIPT and child:IsA("BaseScript") then
+			child:Destroy()
+		end
+	end
+	for _, child in avatar:GetChildren() do
+		check(child)
+	end
+	avatar.ChildAdded:Connect(check)
+end
+
 local function onCharacterAdded(player: Player, avatar: Model)
 	syncedMaxHp[player] = nil
+	baseWalkSpeed[player] = nil
+	playerSlow[player] = nil
+	healCurse[player] = nil
+	lastRegenAt[player] = nil
+	silenceDefaultHealing(avatar)
 	local humanoid = avatar:WaitForChild("Humanoid", 10)
 	if humanoid and humanoid:IsA("Humanoid") then
 		humanoid.Died:Connect(function()
+			forgetPlayer(player)
 			emit("PlayerDied", { player = player })
 			feedback(player, "PlayerDied", 0, 0, "")
 		end)
@@ -775,8 +1450,35 @@ local function watchPlayer(player: Player)
 	end
 end
 
--- Lädt und prüft combat.json, legt die Handler und die Platzhalter-Gegner an. Einmal aus Bootstrap
--- aufrufen, nach CharacterService.start. Fehlerhafte Daten brechen den Serverstart ab.
+local function makeHost(): MonsterTypes.Host
+	return {
+		derived = getRules().derived,
+		combat = getCombat(),
+		encounters = encounters,
+		random = function(): number
+			return random:NextNumber()
+		end,
+		nowSeconds = os.clock,
+		playersWithin = playersWithin,
+		playerRoot = function(player: Player): BasePart?
+			local _, root = avatarOf(player)
+			return root
+		end,
+		hurtPlayer = CombatService.hurtPlayer,
+		applySlow = CombatService.applyPlayerSlow,
+		applyHealCurse = CombatService.applyHealCurse,
+		healingFactor = CombatService.healingFactor,
+		lineOfSight = hasLineOfSight,
+		wallDistance = CombatService.wallDistance,
+		groundHeight = groundHeight,
+		monsters = aliveMonsters,
+		healMonster = healMonster,
+		emit = emit,
+	}
+end
+
+-- Lädt und prüft combat.json, forestMonsters.json und encounters.json, legt die Handler an. Einmal aus
+-- Bootstrap aufrufen, nach CharacterService.start. Fehlerhafte Daten brechen den Serverstart ab.
 function CombatService.start(): ()
 	assert(not started, "CombatService.start wurde zweimal aufgerufen")
 	started = true
@@ -792,14 +1494,31 @@ function CombatService.start(): ()
 		error(string.format("%s %s", LOG_PREFIX, tostring(rulesError)), 0)
 	end
 	rules = loadedRules
-	local loadedCombat, combatError = CombatRules.load(
-		balanceModule("combat"),
-		CombatRules.primaryAttributes(loadedRules.classes)
-	)
+	local combatRaw = balanceModule("combat")
+	local loadedCombat, combatError =
+		CombatRules.load(combatRaw, CombatRules.primaryAttributes(loadedRules.classes))
 	if loadedCombat == nil then
 		error(string.format("%s %s", LOG_PREFIX, tostring(combatError)), 0)
 	end
 	combat = loadedCombat
+	local loadedThreat, threatError = ThreatTable.load(combatRaw.threat)
+	if loadedThreat == nil then
+		error(string.format("%s %s", LOG_PREFIX, tostring(threatError)), 0)
+	end
+	threatConfig = loadedThreat
+	local loadedRegen, regenError = RegenRules.load(combatRaw.regen, balanceModule("skillCast"))
+	if loadedRegen == nil then
+		error(string.format("%s %s", LOG_PREFIX, tostring(regenError)), 0)
+	end
+	regenConfig = loadedRegen
+	local loadedForest, forestError = ForestRules.load(balanceModule("forestMonsters"))
+	if loadedForest == nil then
+		error(string.format("%s %s", LOG_PREFIX, tostring(forestError)), 0)
+	end
+	forest = loadedForest
+	encounters = balanceModule("encounters")
+	bossSlowMultiplier = balanceModule("bosses").scaling.control.slowFactor
+	host = makeHost()
 
 	RemoteGateway.on("AttackIntent", onAttackIntent)
 
@@ -813,18 +1532,30 @@ function CombatService.start(): ()
 		watchPlayer(player)
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
+		forgetPlayer(player)
 		lastAttackAt[player] = nil
+		lastCombatAt[player] = nil
+		lastRegenAt[player] = nil
 		syncedMaxHp[player] = nil
+		baseWalkSpeed[player] = nil
+		playerSlow[player] = nil
+		healCurse[player] = nil
 	end)
 
-	-- Gegner erst setzen, wenn das Level steht (LevelBuilder läuft parallel).
-	task.spawn(function()
-		Workspace:WaitForChild(LEVEL_FOLDER_NAME, LEVEL_WAIT_SECONDS)
-		for _, def in loadedCombat.dummies do
-			spawnMonster(def)
-		end
-	end)
 	task.spawn(thinkLoop)
+end
+
+-- Geprüfte Wald-Gegner-Daten (für SpawnService und BossService).
+function CombatService.forestConfig(): ForestRules.Config
+	return assert(forest, "CombatService.start wurde nicht aufgerufen")
+end
+
+function CombatService.combatConfig(): CombatRules.Config
+	return getCombat()
+end
+
+function CombatService.rules(): CharacterRules.Rules
+	return getRules()
 end
 
 return CombatService
