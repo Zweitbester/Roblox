@@ -8,6 +8,7 @@ export type ClassStats = {
 	primaryAttribute: string,
 	secondaryAttribute: string,
 	lpFactor: number,
+	armorClass: string?, -- Rüstungsart: cloth, light, medium, heavy (nil, wenn die Daten sie nicht nennen)
 }
 
 export type Config = {
@@ -50,6 +51,7 @@ function ClassRules.load(raw: any, attributes: { string }): (Config?, string?)
 			primaryAttribute = entry.primaryAttribute,
 			secondaryAttribute = entry.secondaryAttribute,
 			lpFactor = entry.lpFactor,
+			armorClass = if type(entry.armorClass) == "string" then entry.armorClass else nil,
 		},
 			nil
 	end
@@ -85,6 +87,7 @@ function ClassRules.load(raw: any, attributes: { string }): (Config?, string?)
 				primaryAttribute = source.primaryAttribute,
 				secondaryAttribute = source.secondaryAttribute,
 				lpFactor = source.lpFactor,
+				armorClass = source.armorClass,
 			}
 		end
 	end

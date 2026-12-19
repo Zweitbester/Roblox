@@ -1,6 +1,6 @@
 --!strict
 -- Tests für ReplicatedStorage.Shared.ProfileMigrations (T-0016; Testliste aus architecture.md „Spielerprofil“).
--- Stand: Version 5 (v3 -> v4: Klassensammlung, T-0028; v4 -> v5: Inventar und xpDebt, T-0030).
+-- Stand: Version 6 (v3 -> v4: Klassensammlung, T-0028; v4 -> v5: Inventar und xpDebt, T-0030; v5 -> v6: Crafting, T-0029).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -19,12 +19,13 @@ local function emptyClasses(): { [string]: any }
 	return { owned = {}, recipes = {}, training = { day = 0, learned = {}, taught = 0 } }
 end
 
--- Felder, die v4 -> v5 ergänzt (T-0030): Version, equipment, inventory.nextId, xpDebt.
-local function addV5(profile: { [string]: any }, nextId: number): { [string]: any }
-	profile.v = 5
+-- Felder, die v4 -> v5 (T-0030: equipment, inventory.nextId, xpDebt) und v5 -> v6 (T-0029: crafting) ergänzen.
+local function addLatest(profile: { [string]: any }, nextId: number): { [string]: any }
+	profile.v = 6
 	profile.equipment = {}
 	profile.inventory = { nextId = nextId }
 	profile.xpDebt = 0
+	profile.crafting = { professions = {}, recipes = {}, calm = false }
 	return profile
 end
 
@@ -51,15 +52,15 @@ local function profileV1(): { [string]: any }
 	}
 end
 
-tests["aktuelle Version ist 5"] = function()
-	Expect.equal(ProfileMigrations.CURRENT_VERSION, 5, "CURRENT_VERSION")
+tests["aktuelle Version ist 6"] = function()
+	Expect.equal(ProfileMigrations.CURRENT_VERSION, 6, "CURRENT_VERSION")
 end
 
 tests["v1 ohne neue Felder wird zu v4 mit leeren Tabellen, Skill-Stand und Klassensammlung, Rest unverändert"] = function()
 	local migrated, err = ProfileMigrations.migrate(profileV1())
 	Expect.isNil(err, "Fehler")
 	assert(migrated, "Profil fehlt")
-	local expected = addV5(profileV1(), 2)
+	local expected = addLatest(profileV1(), 2)
 	expected.items[1].id = "i1"
 	expected.anwaerter = {}
 	expected.cooldowns = {}
@@ -95,7 +96,7 @@ tests["v2 -> v3: leeres skills (Grundprofil v2) bekommt ranks, slots, questPoint
 	local migrated, err = ProfileMigrations.migrate(input)
 	Expect.isNil(err, "Fehler")
 	assert(migrated, "Profil fehlt")
-	Expect.equal(migrated.v, 5, "Version")
+	Expect.equal(migrated.v, 6, "Version")
 	Expect.deepEqual(migrated.skills, emptySkills(), "Skill-Stand")
 	Expect.deepEqual(input.skills, {}, "Eingabe unverändert")
 end
@@ -125,7 +126,7 @@ tests["v2 -> v3: beschädigtes skills (keine Tabelle) wird nicht überschrieben"
 	local migrated = ProfileMigrations.migrate(input)
 	assert(migrated, "Profil fehlt")
 	Expect.equal(migrated.skills, "kaputt", "unverändert, validate meldet es später")
-	Expect.equal(migrated.v, 5, "Version trotzdem 5")
+	Expect.equal(migrated.v, 6, "Version trotzdem 6")
 end
 
 tests["v3 -> v4: leeres Profil bekommt eine leere Klassensammlung, nichts sonst ändert sich"] = function()
@@ -133,10 +134,10 @@ tests["v3 -> v4: leeres Profil bekommt eine leere Klassensammlung, nichts sonst 
 	local migrated, err = ProfileMigrations.migrate(input)
 	Expect.isNil(err, "Fehler")
 	assert(migrated, "Profil fehlt")
-	Expect.equal(migrated.v, 5, "Version")
+	Expect.equal(migrated.v, 6, "Version")
 	Expect.deepEqual(migrated.classes, emptyClasses(), "Klassensammlung")
 	local expected = profileV3()
-	addV5(expected, 1)
+	addLatest(expected, 1)
 	expected.classes = emptyClasses()
 	Expect.deepEqual(migrated, expected, "Rest unverändert")
 	Expect.deepEqual(input, profileV3(), "Eingabe unverändert")
@@ -226,7 +227,7 @@ tests["v3 -> v4: beschädigtes classes (keine Tabelle) wird nicht überschrieben
 	local migrated = ProfileMigrations.migrate(input)
 	assert(migrated, "Profil fehlt")
 	Expect.equal(migrated.classes, "kaputt", "unverändert, ClassState.validate meldet es später")
-	Expect.equal(migrated.v, 5, "Version trotzdem 5")
+	Expect.equal(migrated.v, 6, "Version trotzdem 6")
 end
 
 tests["v4 -> v5: Klassensammlung bleibt, Startklasse wird nicht erneut eingetragen"] = function()
@@ -249,7 +250,7 @@ tests["v4 -> v5: bekommt equipment, inventory.nextId und xpDebt, Rest bleibt, Ei
 	local migrated, err = ProfileMigrations.migrate(input)
 	Expect.isNil(err, "Fehler")
 	assert(migrated, "Profil fehlt")
-	local expected = addV5(profileV3(), 1)
+	local expected = addLatest(profileV3(), 1)
 	expected.classes = emptyClasses()
 	expected.stacks = { ["raw.herb.1"] = 4 }
 	expected.uniques = { ["uid-1"] = true }
@@ -297,17 +298,83 @@ tests["v4 -> v5: beschädigtes inventory (keine Tabelle) bleibt unberührt, nich
 	local migrated = ProfileMigrations.migrate(input)
 	assert(migrated, "Profil fehlt")
 	Expect.equal(migrated.inventory, "kaputt", "unverändert")
-	Expect.equal(migrated.v, 5, "Version")
+	Expect.equal(migrated.v, 6, "Version")
 	Expect.isNil(migrated.items[1].id, "Stück unberührt")
 end
 
-tests["Das Grundprofil-Template hat die v5-Felder (Falle: nil überschreibt keine Standardwerte)"] = function()
+tests["Das Grundprofil-Template hat die v5- und v6-Felder (Falle: nil überschreibt keine Standardwerte)"] = function()
 	local template = require(game:GetService("ServerScriptService").Server.ProfileTemplate)
 	local profile: any = template.create()
-	Expect.equal(profile.v, 5, "Version")
+	Expect.equal(profile.v, 6, "Version")
 	Expect.equal(profile.xpDebt, 0, "xpDebt")
 	Expect.deepEqual(profile.equipment, {}, "equipment")
 	Expect.equal(profile.inventory.nextId, 1, "nextId")
+	Expect.deepEqual(profile.crafting.professions, {}, "crafting.professions")
+	Expect.deepEqual(profile.crafting.recipes, {}, "crafting.recipes")
+	Expect.equal(profile.crafting.calm, false, "crafting.calm (false ist ein echter Standardwert)")
+end
+
+local function profileV5(): { [string]: any }
+	return {
+		v = 5,
+		gold = 10,
+		stacks = { ["mid.bar.1"] = 3 },
+		items = {},
+		uniques = {},
+		equipment = {},
+		inventory = { nextId = 1 },
+		xpDebt = 0,
+		skills = emptySkills(),
+		classes = emptyClasses(),
+	}
+end
+
+tests["v5 -> v6: bekommt crafting mit leeren Berufen und Rezepten, Rest bleibt, Eingabe unverändert"] = function()
+	local input = profileV5()
+	local migrated, err = ProfileMigrations.migrate(input)
+	Expect.isNil(err, "Fehler")
+	assert(migrated, "Profil fehlt")
+	Expect.equal(migrated.v, 6, "Version")
+	Expect.deepEqual(
+		migrated.crafting,
+		{ professions = {}, recipes = {}, calm = false },
+		"crafting"
+	)
+	Expect.equal(migrated.gold, 10, "Gold bleibt")
+	Expect.equal(migrated.stacks["mid.bar.1"], 3, "Stapel bleibt")
+	Expect.equal(input.v, 5, "Eingabe unverändert")
+	Expect.isNil(input.crafting, "Eingabe ohne crafting")
+end
+
+tests["v5 -> v6: vorhandene Berufe, Rezepte und Ruhiger Modus werden nicht überschrieben"] = function()
+	local input = profileV5()
+	input.crafting = {
+		professions = { schmied = { level = 7, xp = 12, main = true } },
+		recipes = { ["heavy.chest.t2.1"] = true },
+		calm = true,
+	}
+	local migrated = ProfileMigrations.migrate(input)
+	assert(migrated, "Profil fehlt")
+	Expect.equal(migrated.crafting.professions.schmied.level, 7, "Berufsstufe")
+	Expect.equal(migrated.crafting.recipes["heavy.chest.t2.1"], true, "Rezept")
+	Expect.equal(migrated.crafting.calm, true, "Ruhiger Modus bleibt an")
+end
+
+tests["v5 -> v6: fehlende Teile von crafting werden ergänzt, beschädigtes crafting bleibt unberührt"] = function()
+	local partial = profileV5()
+	partial.crafting = { calm = true }
+	local migrated = ProfileMigrations.migrate(partial)
+	assert(migrated, "Profil fehlt")
+	Expect.deepEqual(migrated.crafting.professions, {}, "professions ergänzt")
+	Expect.deepEqual(migrated.crafting.recipes, {}, "recipes ergänzt")
+	Expect.equal(migrated.crafting.calm, true, "calm bleibt")
+
+	local broken = profileV5()
+	broken.crafting = "kaputt"
+	local result = ProfileMigrations.migrate(broken)
+	assert(result, "Profil fehlt")
+	Expect.equal(result.crafting, "kaputt", "unverändert")
+	Expect.equal(result.v, 6, "Version")
 end
 
 tests["Version größer als CURRENT_VERSION wird abgelehnt"] = function()

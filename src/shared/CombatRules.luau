@@ -311,15 +311,18 @@ function CombatRules.scaleDamage(result: HitResult, multiplier: number): HitResu
 end
 
 -- Angriffswerte eines Spielercharakters (ohne Ausrüstung: Waffe = Platzhalter mit Gegenstandsstufe
--- proportional zur Charakterstufe). Maßgebliches Attribut = Hauptattribut der Startklasse.
+-- proportional zur Charakterstufe). Maßgebliches Attribut = Hauptattribut der Hauptklasse (profile, T-0033),
+-- ohne Profil das der Startklasse.
 function CombatRules.playerAttacker(
 	rules: CharacterRules.Rules,
 	config: Config,
-	character: CharacterRules.CharacterData
+	character: CharacterRules.CharacterData,
+	profile: CharacterRules.ClassProfile?
 ): (Attacker, number)
-	local classStats = ClassRules.stats(rules.classes, character.startClass)
+	local classStats =
+		ClassRules.stats(rules.classes, if profile then profile.classId else character.startClass)
 	assert(classStats, "CombatRules: unbekannte Klasse")
-	local summary = CharacterRules.summary(rules, character)
+	local summary = CharacterRules.summary(rules, character, nil, profile)
 	local itemLevel = character.level * config.basicAttack.weaponItemLevelPerCharacterLevel
 	local attacker: Attacker = {
 		level = character.level,
@@ -333,12 +336,14 @@ function CombatRules.playerAttacker(
 	return attacker, range
 end
 
--- Verteidigungswerte eines Spielercharakters (ohne Ausrüstung: Rüstung 0).
+-- Verteidigungswerte eines Spielercharakters (ohne Ausrüstung: Rüstung 0; die Rüstungsart der Klasse
+-- entscheidet nur, was getragen werden darf).
 function CombatRules.playerDefender(
 	rules: CharacterRules.Rules,
-	character: CharacterRules.CharacterData
+	character: CharacterRules.CharacterData,
+	profile: CharacterRules.ClassProfile?
 ): Defender
-	local summary = CharacterRules.summary(rules, character)
+	local summary = CharacterRules.summary(rules, character, nil, profile)
 	return { level = character.level, evasion = summary.evasion, armor = 0 }
 end
 

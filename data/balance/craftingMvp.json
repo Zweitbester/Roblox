@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "source": "design/systems/crafting.md; T-0029 (Crafting-MVP). Ergaenzt crafting.json um Annahmen, die die Spec offen laesst.",
+  "assumptions": [
+    "MVP: Schmied und Lederer (beide Taktschmieden). Alchemist/Temperatur und Juwelier/Runenfolge folgen.",
+    "Mindestberufsstufe = Rezeptstufe; Ausnahme: die von Anfang an bekannten Rezepte (Rezeptstufe <= recipes.json learn.startKnownRecipeLevelMax) verlangen nur startRecipeMinProfessionLevel, sonst koennte ein Anfaenger (Stufe 1) nie beginnen.",
+    "Berufsbonus B = min(10, Berufsstufe - Rezeptstufe), nach unten bei bonusFloor begrenzt (kein Malus fuer Anfaengerrezepte).",
+    "Pendeldauer = Zeit fuer einen Weg (links nach rechts). Eine Runde (ein Schlag) endet nach roundSweeps Wegen ohne Eingabe (Wertung 0).",
+    "Der Zeiger startet am linken Rand; die Zielzone wird aus Seed und Schlagnummer bestimmt (Server schickt je Antwort nur die naechste Lage).",
+    "Eingabe im Minispiel: erste Eingabe je Schlag zaehlt, weitere werden gezaehlt und ignoriert.",
+    "Berufswahl: ein Beruf gilt als gelernt, sobald er zum ersten Mal hergestellt wird; die ersten maxMainProfessions sind Hauptberufe (Stufe 50), weitere enden bei 25.",
+    "Abbruch (CraftFinish abort) und Verfall der Sitzung werten mit den bisherigen Schlaegen (fehlende = 0) und stellen den Gegenstand her. Verlaesst der Spieler den Server, bleibt es bei reservierten, nicht verbrauchten Zutaten (kein Ergebnis, kein Verlust).",
+    "Kernrezepte, Monsterkerne und Kernbilanz sind nicht Teil des MVP (coreRecipe ist immer false).",
+    "Katalysator: jeder Stapel catalyst.<I|II|III>.<stufe> aus dem Inventar, gilt fuer alle Rezepte."
+  ],
+  "professions": ["schmied", "lederer"],
+  "start": {
+    "professionLevel": 1,
+    "startRecipeMinProfessionLevel": 1,
+    "bonusFloor": 0
+  },
+  "taktschmieden": {
+    "roundSweeps": 4,
+    "maxPressSlackMilliseconds": 50,
+    "feedbackHoldSeconds": 0.7,
+    "zoneMinGapOfBar": 0.15
+  },
+  "calm": {
+    "finishToleranceSeconds": 0.1
+  },
+  "service": {
+    "sweepIntervalSeconds": 5,
+    "stationFolder": "CraftStations",
+    "promptName": "CraftPrompt",
+    "stationBody": { "width": 5, "height": 3, "depth": 3 }
+  },
+  "stations": {
+    "schmied.esse": {
+      "profession": "schmied",
+      "stationType": "esseAmboss",
+      "nameKey": "craft.station.esseAmboss",
+      "position": [-52, 0, -40]
+    },
+    "lederer.gerbtisch": {
+      "profession": "lederer",
+      "stationType": "gerbtisch",
+      "nameKey": "craft.station.gerbtisch",
+      "position": [-44, 0, -40]
+    }
+  }
+}

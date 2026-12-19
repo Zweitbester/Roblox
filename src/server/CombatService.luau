@@ -14,7 +14,10 @@
 --
 -- Schnittstelle für Skills (T-0019, SkillService): getMonster, monstersWithin, hitMonster, applyStatus,
 -- push, lineOfSight, wallDistance, setModifiers, interrupt, markCombat, healingFactor, taunt,
--- addHealingThreat. Schnittstelle für Spawns und Boss: spawnMonster, despawn, monsterState, hurtPlayer,
+-- addHealingThreat. T-0033: Hauptklasse in den Kampfwerten (CharacterService.classProfile), Statuswirkungen
+-- auf Spieler und Gegner (applyPlayerStatus, applyMonsterStatus; StatusRules), tauntFor, hidePlayer,
+-- revealWithin, cleansePlayer – auch für Gegnerfähigkeiten nutzbar.
+-- Schnittstelle für Spawns und Boss: spawnMonster, despawn, monsterState, hurtPlayer,
 -- playersWithin, applyPlayerSlow, setMaxHp, healMonster, setXpFilter.
 
 local Players = game:GetService("Players")
@@ -22,12 +25,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local CharacterRules = require(ReplicatedStorage.Shared.CharacterRules)
+local ClassBonus = require(ReplicatedStorage.Shared.ClassBonus)
 local ClassRules = require(ReplicatedStorage.Shared.ClassRules)
 local CombatRules = require(ReplicatedStorage.Shared.CombatRules)
 local DerivedStats = require(ReplicatedStorage.Shared.DerivedStats)
 local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
 local MonsterAI = require(ReplicatedStorage.Shared.MonsterAI)
 local RegenRules = require(ReplicatedStorage.Shared.RegenRules)
+local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local ThreatTable = require(ReplicatedStorage.Shared.ThreatTable)
 local CharacterService = require(script.Parent.CharacterService)
 local MonsterAbilities = require(script.Parent.MonsterAbilities)
@@ -47,6 +52,10 @@ local RAY_LENGTH = 300
 local ATTACK_RANGE_ATTRIBUTE = "AttackRange" -- am Player: Reichweite für die Zielhilfe des Clients
 local ID_ATTRIBUTE = "CombatId"
 local DEFAULT_HEALTH_SCRIPT = "Health" -- Standard-Heilskript von Roblox in der Spielerfigur
+local HIDDEN_ATTRIBUTE = "Hidden" -- am Player: verborgen (für Art und UI)
+local REVEAL_ATTRIBUTE = "RevealedUntil" -- am Gegner-Modell: Serverzeit (GetServerTimeNow), bis zu der er sichtbar ist
+local REVEAL_HIGHLIGHT_NAME = "RevealHighlight"
+local REVEAL_COLOR = Color3.fromRGB(255, 220, 90)
 local BAR_BACK_COLOR = Color3.fromRGB(30, 30, 30)
 local BAR_FILL_COLOR = Color3.fromRGB(200, 60, 60)
 local BAR_SIZE = Vector2.new(4, 0.5)
@@ -80,6 +89,8 @@ export type HitOptions = {
 	multiplier: number?, -- zusätzlicher Schadensfaktor (Kettenblitz: Verlust je Sprung)
 	guaranteedHit: boolean?, -- Schaden über Zeit: immer Treffer, nie Krit
 	skillId: string?, -- fürs Feedback und die Hooks
+	basicIndex: number?, -- Zähler des Basisangriffs (Passive Schlagserie, Schwerer Bolzen); nil bei Skills
+	indirect: boolean?, -- Diener/Falle: kein Lebensraub, beendet das Verborgensein nicht, keine Passive
 }
 
 -- Zustand eines Gegners für den BossService (nur lesen).
@@ -121,6 +132,11 @@ local modifiers: Modifiers? = nil
 local xpFilter: ((player: Player, xp: number) -> number)? = nil
 local host: MonsterTypes.Host? = nil
 local bossSlowMultiplier = 1 -- Verlangsamung wirkt auf Bosse nur zu diesem Anteil (bosses.json control)
+local playerStatus: { [Player]: StatusRules.Store } = {} -- Statuswirkungen auf Spieler (StatusRules)
+local monsterStatus: { [number]: StatusRules.Store } = {} -- Statuswirkungen auf Gegner nach Id
+local hitsTaken: { [Player]: number } = {} -- erlittene Treffer im laufenden Kampf (Passiv Wutstau)
+local basicCount: { [Player]: number } = {} -- angenommene Basisangriffe (Passive Schlagserie, Schwerer Bolzen)
+local taunts: { [number]: { userId: number, untilAt: number } } = {} -- Spott nach Gegner-Id
 
 local function balanceModule(name: string): any
 	local module = ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild(name)
@@ -155,6 +171,35 @@ local function emit(eventName: string, data: { [string]: any })
 			warn(string.format("%s Hook %s: %s", LOG_PREFIX, eventName, tostring(err)))
 		end
 	end
+end
+
+local function playerStore(player: Player): StatusRules.Store
+	local store = playerStatus[player]
+	if store == nil then
+		store = StatusRules.newStore()
+		playerStatus[player] = store
+	end
+	return store
+end
+
+local function monsterStore(id: number): StatusRules.Store
+	local store = monsterStatus[id]
+	if store == nil then
+		store = StatusRules.newStore()
+		monsterStatus[id] = store
+	end
+	return store
+end
+
+local function setHiddenAttribute(player: Player, hidden: boolean)
+	if player:GetAttribute(HIDDEN_ATTRIBUTE) ~= hidden then
+		player:SetAttribute(HIDDEN_ATTRIBUTE, hidden)
+	end
+end
+
+local function isHiddenPlayer(player: Player): boolean
+	local store = playerStatus[player]
+	return store ~= nil and StatusRules.isActive(store, "hidden", os.clock())
 end
 
 -- Registriert einen Hook (Effekte, Sound, UI). listener(eventName, data); data enthält je nach Ereignis
@@ -216,7 +261,8 @@ local function syncPlayer(player: Player)
 	if character == nil or humanoid == nil then
 		return
 	end
-	local summary = CharacterRules.summary(getRules(), character)
+	local profile = CharacterService.classProfile(player)
+	local summary = CharacterRules.summary(getRules(), character, nil, profile)
 	if syncedMaxHp[player] ~= summary.hp then
 		local first = syncedMaxHp[player] == nil
 		syncedMaxHp[player] = summary.hp
@@ -225,7 +271,10 @@ local function syncPlayer(player: Player)
 			humanoid.Health = summary.hp
 		end
 	end
-	local classStats = ClassRules.stats(getRules().classes, character.startClass)
+	local classStats = ClassRules.stats(
+		getRules().classes,
+		if profile then profile.classId else character.startClass
+	)
 	if classStats then
 		local range = CombatRules.attackRange(getCombat(), classStats.primaryAttribute)
 		if range and player:GetAttribute(ATTACK_RANGE_ATTRIBUTE) ~= range then
@@ -523,9 +572,10 @@ local function applyPlayerStatuses(player: Player, now: number)
 		baseWalkSpeed[player] = base
 	end
 	local slow = playerSlow[player]
-	local speed = base
+	local store = playerStatus[player]
+	local speed = base * (1 + (if store then StatusRules.get(store, "haste", now) else 0))
 	if slow and slow.untilAt > now then
-		speed = base * (1 - slow.factor)
+		speed *= 1 - slow.factor
 	end
 	if humanoid.WalkSpeed ~= speed then
 		humanoid.WalkSpeed = speed
@@ -555,6 +605,20 @@ end
 
 -- Schaden an Spielern ------------------------------------------------------------------------------
 
+-- Erlittene Treffer zählen für das Passiv Wutstau, solange der Kampf läuft; nach dem Kampf beginnt die Zählung
+-- neu. Aufruf vor markCombat("damageTaken"), damit ein neuer Kampf bei 0 beginnt.
+local function recordHitTaken(player: Player)
+	local count = if CombatService.inCombat(player) then (hitsTaken[player] or 0) else 0
+	hitsTaken[player] = count + 1
+end
+
+local function currentHitsTaken(player: Player): number
+	if not CombatService.inCombat(player) then
+		return 0
+	end
+	return hitsTaken[player] or 0
+end
+
 -- Schaden eines Gegners an einem Spieler: weaponDamage = Rohschaden W. guaranteed: Treffer immer, nie Krit
 -- (angekündigte Fähigkeiten). Rückgabe: tatsächlicher Schaden (nach Rüstung, Schild, Haltung).
 function CombatService.hurtPlayerFrom(
@@ -570,7 +634,15 @@ function CombatService.hurtPlayerFrom(
 		return 0
 	end
 	syncPlayer(player)
+	local now = os.clock()
 	local derived = getRules().derived
+	-- Schwächungen des Gegners (Skills wie Misston, Verwirrspiel): weniger Schaden, Angriff verfehlt.
+	local sourceStore = monsterStatus[sourceId]
+	local blind = if sourceStore then StatusRules.get(sourceStore, "blind", now) else 0
+	if blind > 0 and random:NextNumber() < blind then
+		emit("AttackMissed", { player = player, sourceId = sourceId, position = root.Position })
+		return 0
+	end
 	local attacker = CombatRules.monsterAttacker(derived, getCombat(), level, false)
 	attacker.weaponDamage = weaponDamage
 	local rolls: CombatRules.Rolls = { hit = random:NextNumber(), crit = random:NextNumber() }
@@ -580,18 +652,31 @@ function CombatService.hurtPlayerFrom(
 	local result = CombatRules.resolveHit(
 		derived,
 		attacker,
-		CombatRules.playerDefender(getRules(), character),
+		CombatRules.playerDefender(getRules(), character, CharacterService.classProfile(player)),
 		rolls,
 		nil
+	)
+	local store = playerStore(player)
+	result = CombatRules.scaleDamage(
+		result,
+		(if sourceStore then StatusRules.outgoingMultiplier(sourceStore, now) else 1)
+			* StatusRules.incomingMultiplier(store, now)
 	)
 	local damage = result.damage
 	local provider = modifiers
 	if provider then
 		damage = provider.absorb(player, damage, sourceId)
 	end
+	-- Schutz vor dem tödlichen Treffer (Skill „Letzter Segen“): bleibt 1 LP, der Schutz ist verbraucht.
+	local survived: boolean
+	damage, survived = StatusRules.surviveLethal(store, now, damage, humanoid.Health)
+	if survived then
+		emit("WardTriggered", { player = player, position = root.Position })
+	end
 	if damage <= 0 then
 		return 0
 	end
+	recordHitTaken(player)
 	humanoid:TakeDamage(damage)
 	CombatService.markCombat(player, "damageTaken")
 	emit("PlayerHurt", {
@@ -617,6 +702,8 @@ end
 -- Treffer auf Gegner --------------------------------------------------------------------------------
 
 local function releaseMonster(monster: Monster)
+	monsterStatus[monster.id] = nil
+	taunts[monster.id] = nil
 	MonsterAbilities.cancel(monster)
 	monster.alive = false
 	monstersById[monster.id] = nil
@@ -743,11 +830,16 @@ local function dealHit(
 ): CombatRules.HitResult
 	local opts: HitOptions = options or {}
 	local derived = getRules().derived
-	local attacker = CombatRules.playerAttacker(getRules(), getCombat(), character)
+	local now = os.clock()
+	local profile = CharacterService.classProfile(player)
+	local store = playerStore(player)
+	local attacker = CombatRules.playerAttacker(getRules(), getCombat(), character, profile)
 	if opts.attribute then
-		local summary = CharacterRules.summary(getRules(), character)
+		local summary = CharacterRules.summary(getRules(), character, nil, profile)
 		attacker.attribute = summary.attributes[opts.attribute] or attacker.attribute
 	end
+	attacker.critChance =
+		math.min(1, attacker.critChance + StatusRules.get(store, "critBonus", now))
 	local rolls: CombatRules.Rolls = { hit = random:NextNumber(), crit = random:NextNumber() }
 	if opts.guaranteedHit then
 		rolls = { hit = 0, crit = 1 }
@@ -759,12 +851,31 @@ local function dealHit(
 		armor = ForestRules.armorAt(monster.def, monster.level),
 	}
 	local result = CombatRules.resolveHit(derived, attacker, defender, rolls, skillFactor)
-	local multiplier = (opts.multiplier or 1) * markMultiplier(monster, os.clock())
+	local multiplier = (opts.multiplier or 1) * markMultiplier(monster, now)
 	local provider = modifiers
 	if provider then
 		multiplier *= provider.outgoingMultiplier(player)
 	end
+	multiplier *= StatusRules.outgoingMultiplier(store, now) -- Schwäche
+	-- Passive der Hauptklasse (Wutstau, Schlagserie, Schwerer Bolzen, Hinterhalt); Diener und Fallen nutzen sie nicht.
+	local passive: ClassBonus.AttackModifiers? = nil
+	local wasHidden = StatusRules.isActive(store, "hidden", now)
+	if profile and not opts.indirect then
+		passive = ClassBonus.attackModifiers(profile.passives, {
+			hitsTaken = currentHitsTaken(player),
+			basicIndex = opts.basicIndex,
+			hidden = wasHidden,
+			target = if monster.boss then "boss" elseif monster.elite then "elite" else "normal",
+		})
+		multiplier *= passive.multiplier
+	end
 	result = CombatRules.scaleDamage(result, multiplier)
+	if wasHidden and not opts.indirect then
+		-- Ein Angriff beendet das Verborgensein.
+		StatusRules.remove(store, "hidden")
+		setHiddenAttribute(player, false)
+		emit("HiddenEnded", { player = player, reason = "attack" })
+	end
 	CombatService.markCombat(player, "damageDealt")
 	emit("HitLanded", {
 		player = player,
@@ -776,6 +887,30 @@ local function dealHit(
 	})
 	feedback(player, "HitLanded", monster.id, result.damage, result.outcome)
 	damageMonster(monster, result.damage, player)
+	-- Lebensraub (Raserei): Anteil des verursachten Schadens kommt als Heilung zurück.
+	local steal = if opts.indirect then 0 else StatusRules.get(store, "lifesteal", now)
+	if steal > 0 then
+		local _, _, humanoid = avatarOf(player)
+		if humanoid then
+			local amount =
+				math.floor(result.damage * steal * CombatService.healingFactor(player) + 0.5)
+			if amount > 0 then
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+				emit("Lifesteal", { player = player, amount = amount, targetId = monster.id })
+			end
+		end
+	end
+	-- Rückstoß des Passivs Schwerer Bolzen (Elite zur Hälfte, Bosse gar nicht: schon eingerechnet).
+	if passive and passive.knockbackStuds > 0 and monster.alive then
+		local _, root = avatarOf(player)
+		if root then
+			CombatService.push(
+				monster.id,
+				monster.root.Position - root.Position,
+				passive.knockbackStuds
+			)
+		end
+	end
 	return result
 end
 
@@ -795,7 +930,12 @@ local function onAttackIntent(player: Player, ...: any)
 	syncPlayer(player)
 	local _, root, humanoid = avatarOf(player)
 	local monster = monstersById[targetId]
-	local _, range = CombatRules.playerAttacker(getRules(), getCombat(), character)
+	local _, range = CombatRules.playerAttacker(
+		getRules(),
+		getCombat(),
+		character,
+		CharacterService.classProfile(player)
+	)
 
 	local distance: number? = nil
 	if monster and monster.alive and root then
@@ -833,7 +973,9 @@ local function onAttackIntent(player: Player, ...: any)
 	end
 
 	lastAttackAt[player] = now
-	dealHit(player, character, monster, getCombat().basicAttack.skillFactor, nil)
+	local index = (basicCount[player] or 0) + 1
+	basicCount[player] = index
+	dealHit(player, character, monster, getCombat().basicAttack.skillFactor, { basicIndex = index })
 end
 
 -- Schnittstelle für Skills ------------------------------------------------------------------------
@@ -1028,6 +1170,160 @@ function CombatService.taunt(player: Player, id: number): boolean
 		callGroup(monster, player)
 	end
 	return true
+end
+
+-- Spott mit Dauer: Der Spotter bleibt für `seconds` das Ziel des Gegners (die Bedrohung wird gehalten), danach
+-- gilt wieder die Aggro-Tabelle. Bosse nehmen die Dauer schon gekürzt entgegen (StatusRules.tauntSeconds).
+function CombatService.tauntFor(player: Player, id: number, seconds: number): boolean
+	if seconds <= 0 or not CombatService.taunt(player, id) then
+		return false
+	end
+	taunts[id] = { userId = player.UserId, untilAt = os.clock() + seconds }
+	return true
+end
+
+-- Statuswirkungen auf Spieler (Skills und Gegnerfähigkeiten) -------------------------------------------------
+
+-- Setzt eine Statuswirkung auf einen Spieler. kind: StatusRules.PLAYER_KINDS (lifesteal, critBonus, haste, weaken,
+-- vulnerable, hidden, ward); value: Stärke 0..1 (hidden/ward: 1); die stärkere Wirkung gewinnt, die Dauer
+-- wird verlängert. Rückgabe: false bei unbekannter Art oder ungültigen Werten.
+function CombatService.applyPlayerStatus(
+	player: Player,
+	kind: string,
+	value: number,
+	seconds: number
+): boolean
+	if StatusRules.PLAYER_KINDS[kind] == nil then
+		return false
+	end
+	local applied = StatusRules.apply(playerStore(player), kind, value, seconds, os.clock())
+	if applied and kind == "hidden" then
+		setHiddenAttribute(player, true)
+	end
+	return applied
+end
+
+-- Stärke einer Statuswirkung auf dem Spieler (0 = keine).
+function CombatService.playerStatus(player: Player, kind: string): number
+	local store = playerStatus[player]
+	return if store then StatusRules.get(store, kind, os.clock()) else 0
+end
+
+function CombatService.clearPlayerStatus(player: Player, kind: string): ()
+	local store = playerStatus[player]
+	if store then
+		StatusRules.remove(store, kind)
+	end
+	if kind == "hidden" then
+		setHiddenAttribute(player, false)
+	end
+end
+
+-- Reinigung: entfernt Schwäche, Verwundbarkeit, Verlangsamung und Heilfluch. Rückgabe: Zahl der aktiven Wirkungen.
+function CombatService.cleansePlayer(player: Player): number
+	local now = os.clock()
+	local removed = StatusRules.cleanse(playerStore(player), now)
+	local slow = playerSlow[player]
+	if slow and slow.untilAt > now then
+		removed += 1
+	end
+	playerSlow[player] = nil
+	local curse = healCurse[player]
+	if curse and curse.untilAt > now then
+		removed += 1
+	end
+	healCurse[player] = nil
+	if removed > 0 then
+		emit("Cleansed", { player = player, removed = removed })
+	end
+	return removed
+end
+
+function CombatService.isHidden(player: Player): boolean
+	return isHiddenPlayer(player)
+end
+
+-- Verbergen: Gegner nehmen den Spieler nicht wahr, bis er angreift oder die Zeit abläuft. dropsAggro: der Spieler
+-- verschwindet sofort aus allen Bedrohungstabellen.
+function CombatService.hidePlayer(player: Player, seconds: number, dropsAggro: boolean): boolean
+	if not CombatService.applyPlayerStatus(player, "hidden", 1, seconds) then
+		return false
+	end
+	if dropsAggro then
+		forgetPlayer(player)
+	end
+	emit("Hidden", { player = player, seconds = seconds, dropsAggro = dropsAggro })
+	return true
+end
+
+-- Statuswirkung auf einen Gegner: kind "weaken" (Schaden −value), "attackSlow" (Angriffspause +value) oder
+-- "blind" (Angriffe verfehlen mit Wahrscheinlichkeit value). Die Bossregel (geringere Stärke) wendet der
+-- Aufrufer an (StatusRules.debuffValue). Rückgabe: false bei unbekanntem Ziel oder Art.
+function CombatService.applyMonsterStatus(
+	id: number,
+	kind: string,
+	value: number,
+	seconds: number
+): boolean
+	local monster = monstersById[id]
+	if monster == nil or not monster.alive or StatusRules.MONSTER_KINDS[kind] == nil then
+		return false
+	end
+	local applied =
+		StatusRules.apply(monsterStore(id), kind, math.min(1, value), seconds, os.clock())
+	if applied then
+		emit("MonsterWeakened", { targetId = id, kind = kind, value = value, seconds = seconds })
+	end
+	return applied
+end
+
+-- Stärke einer Statuswirkung auf dem Gegner (0 = keine).
+function CombatService.monsterStatus(id: number, kind: string): number
+	local store = monsterStatus[id]
+	return if store then StatusRules.get(store, kind, os.clock()) else 0
+end
+
+-- Aufdecken (Spurenblick): markiert alle Gegner im Umkreis für `seconds` am Modell (Attribut RevealedUntil =
+-- Serverzeit des Endes, plus Umriss als Platzhalter für Art/UI). Rückgabe: die aufgedeckten Gegner.
+function CombatService.revealWithin(
+	player: Player,
+	center: Vector3,
+	radius: number,
+	seconds: number
+): { MonsterInfo }
+	local list = CombatService.monstersWithin(center, radius)
+	local untilAt = Workspace:GetServerTimeNow() + seconds
+	for _, info in list do
+		local monster = monstersById[info.id]
+		if monster and monster.alive then
+			monster.model:SetAttribute(REVEAL_ATTRIBUTE, untilAt)
+			if monster.model:FindFirstChild(REVEAL_HIGHLIGHT_NAME) == nil then
+				local highlight = Instance.new("Highlight")
+				highlight.Name = REVEAL_HIGHLIGHT_NAME
+				highlight.FillTransparency = 1
+				highlight.OutlineColor = REVEAL_COLOR
+				highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				highlight.Parent = monster.model
+			end
+			local model = monster.model
+			task.delay(seconds, function()
+				local stillUntil = model:GetAttribute(REVEAL_ATTRIBUTE)
+				if
+					model.Parent ~= nil
+					and type(stillUntil) == "number"
+					and stillUntil <= Workspace:GetServerTimeNow() + 0.05
+				then
+					local existing = model:FindFirstChild(REVEAL_HIGHLIGHT_NAME)
+					if existing then
+						existing:Destroy()
+					end
+					model:SetAttribute(REVEAL_ATTRIBUTE, nil)
+				end
+			end)
+		end
+	end
+	emit("Revealed", { player = player, position = center, count = #list, seconds = seconds })
+	return list
 end
 
 -- Heilung eines Spielers auf einen Verbündeten erzeugt Bedrohung (perHealing) bei allen Gegnern, die
@@ -1242,7 +1538,7 @@ local function nearestPlayer(monster: Monster, within: number): Player?
 	local radius = getCombat().monster.bodyRadius
 	for _, player in Players:GetPlayers() do
 		local _, root = avatarOf(player)
-		if root and CharacterService.get(player) then
+		if root and not isHiddenPlayer(player) and CharacterService.get(player) then
 			local distance = math.max(0, (root.Position - monster.root.Position).Magnitude - radius)
 			if distance <= bestDistance then
 				best = player
@@ -1259,9 +1555,24 @@ local function resetMonster(monster: Monster)
 	monster.busyUntil = 0
 end
 
+-- Spott hält die Bedrohung des Spotters hoch, solange er wirkt (auch bei Bossen: Dauer schon gekürzt).
+local function enforceTaunt(monster: Monster, now: number)
+	local taunt = taunts[monster.id]
+	if taunt == nil then
+		return
+	end
+	local player = playerOf(taunt.userId)
+	if now >= taunt.untilAt or player == nil or avatarOf(player) == nil then
+		taunts[monster.id] = nil
+		return
+	end
+	ThreatTable.taunt(monster.threat, taunt.userId, encounters.spawn.aggroThreat)
+end
+
 local function stepMonster(monster: Monster, now: number)
 	local m = getCombat().monster
 	updateSpeed(monster, now)
+	enforceTaunt(monster, now)
 
 	local bossHooks = monster.spec.boss
 	if bossHooks then
@@ -1333,6 +1644,11 @@ local function stepMonster(monster: Monster, now: number)
 	end
 
 	monster.ai.attackIntervalSeconds = MonsterAbilities.attackInterval(getHost(), monster)
+	local statusStore = monsterStatus[monster.id]
+	if statusStore then
+		-- Gegnertempo gesenkt (Ohrwurm): längere Pause zwischen den Angriffen.
+		monster.ai.attackIntervalSeconds *= 1 + StatusRules.get(statusStore, "attackSlow", now)
+	end
 	local output = MonsterAI.step(monster.ai, {
 		state = monster.state,
 		targetDistance = targetDistance,
@@ -1430,6 +1746,9 @@ local function onCharacterAdded(player: Player, avatar: Model)
 	playerSlow[player] = nil
 	healCurse[player] = nil
 	lastRegenAt[player] = nil
+	playerStatus[player] = nil
+	hitsTaken[player] = nil
+	setHiddenAttribute(player, false)
 	silenceDefaultHealing(avatar)
 	local humanoid = avatar:WaitForChild("Humanoid", 10)
 	if humanoid and humanoid:IsA("Humanoid") then
@@ -1540,6 +1859,9 @@ function CombatService.start(): ()
 		baseWalkSpeed[player] = nil
 		playerSlow[player] = nil
 		healCurse[player] = nil
+		playerStatus[player] = nil
+		hitsTaken[player] = nil
+		basicCount[player] = nil
 	end)
 
 	task.spawn(thinkLoop)

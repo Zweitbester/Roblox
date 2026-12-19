@@ -17,7 +17,7 @@ export type MigrationError = {
 
 type Migration = (ProfileData) -> ProfileData
 
-local CURRENT_VERSION = 5
+local CURRENT_VERSION = 6
 local INSTANCE_ID_PREFIX = "i" -- wie ItemCatalog.instanceId
 
 -- migrations[v] hebt ein Profil von Version v auf v + 1.
@@ -131,6 +131,28 @@ local migrations: { [number]: Migration } = {
 			inventory.nextId = nextId
 		end
 		data.v = 5
+		return data
+	end,
+	-- v5 -> v6: Crafting (T-0029): crafting bekommt professions (Berufsstufe, XP, Hauptberuf), recipes (gelernte
+	-- Rezepte) und calm (Ruhiger Modus). Vorhandene Teile bleiben; ist crafting keine Tabelle (beschädigt),
+	-- bleibt es unberührt. Nichts wird gelöscht.
+	[5] = function(data: ProfileData): ProfileData
+		if data.crafting == nil then
+			data.crafting = {}
+		end
+		local crafting = data.crafting
+		if type(crafting) == "table" then
+			if crafting.professions == nil then
+				crafting.professions = {}
+			end
+			if crafting.recipes == nil then
+				crafting.recipes = {}
+			end
+			if crafting.calm == nil then
+				crafting.calm = false
+			end
+		end
+		data.v = 6
 		return data
 	end,
 }

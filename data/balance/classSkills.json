@@ -22,7 +22,12 @@
   },
   "cast": {
     "zoneRangeStuds": 30,
-    "note": "Annahmen T-0028: Bodenflaechen ohne rangeStuds werden bis zu dieser Entfernung gesetzt; Flaechen ohne hits wirken einmal (Verlangsamung/Festhalten gelten fuer die Dauer)"
+    "summonSearchStuds": 30,
+    "summonSideStuds": 3,
+    "trapPollSeconds": 0.25,
+    "mineSpreadStuds": 6,
+    "bossDebuffFactor": 0.5,
+    "note": "Annahmen T-0028: Bodenflaechen ohne rangeStuds werden bis zu dieser Entfernung gesetzt; Flaechen ohne hits wirken einmal (Verlangsamung/Festhalten gelten fuer die Dauer). Annahmen T-0033: Diener suchen Gegner bis summonSearchStuds um den Besitzer und stehen summonSideStuds neben ihm; Fallen pruefen alle trapPollSeconds; Minen liegen im Kreis mineSpreadStuds; Schwaechung wirkt gegen Bosse zu bossDebuffFactor"
   },
   "rules": { "noSkillRanks": true, "bossControl": "wie skills.json control", "attributeFrom": "Zweig des Skills (skills.json branches.<branch>.attribute)", "heroicSlotLimit": 6 },
   "skills": {

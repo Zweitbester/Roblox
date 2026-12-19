@@ -12,6 +12,37 @@
 - Folgen:
 ```
 
+### D-0025 – Crafting-MVP: Berufe, Sitzung und Profil-Version 6 (T-0029)
+- Datum: 2026-12-19
+- Entschieden von: gameplay-programmer (Annahmen, vom Teamlead und game-designer zu bestätigen)
+- Kontext: T-0029 verlangt 2 Berufe, 1 Minispiel mit Qualitätsformel und Ruhigen Modus; die Spec lässt Einzelheiten offen.
+- Entscheidung:
+  1. Berufe: Schmied und Lederer (beide Taktschmieden, das einzige im MVP gebaute Minispiel; ergänzen sich über Zutaten: Schmied braucht Leder, Lederer Barren, fördert Handel). Alchemist (Temperatur) und Juwelier/Schreiber (Runenfolge) folgen.
+  2. Profil v6: `crafting = { professions = { [beruf] = { level, xp, main } }, recipes = { [rezeptId] = true }, calm }`. Die ersten zwei gelernten Berufe sind Hauptberufe (Stufe 50), weitere enden bei 25.
+  3. Rezepte werden aus `recipes.json` erzeugt (Id `<familie>.t<thema>.<versatz>`); Startrezepte sind Rezeptstufe <= 4 (Mindestberufsstufe 1, sonst käme ein Anfänger nie an), höhere nur über `CraftService.learnRecipe` (Berufslehrer folgt). Berufsbonus B wird nach unten bei 0 begrenzt.
+  4. Sitzung: Der Client meldet nur den Zeitpunkt der Eingabe je Schlag (`CraftRound`), der Server bewertet aus Seed und Zeigerlage, prüft Reaktion >= 100 ms, Rundenzeit gegen Serveruhr (1 s + 2 × Ping), Reihenfolge und Rate. Ein Schlag unter Verdacht zählt 0. Zutaten werden nur beim Abschluss in einem einzigen Inventar-Commit getauscht (`InventoryService.transact`).
+  5. Abbruch, Verfall: Wertung mit den bisherigen Schlägen (fehlende = 0), ohne gewerteten Schlag verfällt alles ohne Verbrauch. Verbindungsverlust: Profil ist beim Verlassen schon freigegeben, deshalb nichts verbraucht und nichts erzeugt (offen: Hook `PlayerData` vor der Freigabe, systems-programmer).
+  6. Zusatzwerte stehen in `data/balance/craftingMvp.json` (Schlaglänge 4 Pendelwege, Stationen, Mindestabstand der Zone).
+- Verworfene Alternativen: Alle sechs Berufe (zu viel für das MVP); Ergebnis vom Client melden (widerspricht Server-Autorität).
+- Folgen: game-designer bestätigt Annahmen (Mindeststufe der Startrezepte, Bonus-Untergrenze, Schlaglänge); Zutatenquellen (Rohstoffe verarbeiten) fehlen noch.
+- Betroffen: `src/shared/CraftRules`, `CraftSession`, `src/server/CraftService`, `ProfileMigrations`, `RemoteDefinitions`, `data/balance/craftingMvp.json`
+
+### D-0024 – Hauptklasse im Kampf, Statuswirkungen, Klassen-Skills (T-0033)
+- Datum: 2026-12-19
+- Entschieden von: gameplay-programmer
+- Kontext: T-0028 hatte Attributbonus, LP-Faktor, Rüstungsart und Passive nicht eingerechnet; 41 Klassen-Skills waren `unsupported`.
+- Entscheidung: `ClassBonus.Profile` der Hauptklasse (Rückfall Startklasse) fließt in `CharacterRules.summary`, `CombatRules` und `DerivedStats` ein; Gesamtattribut höchstens 150 (Annahme); Nebenklassen-Passive × 0,5. Neue Statuswirkungen in `StatusRules` (Spieler: Lebensraub, Kritchance, Lauftempo, Schwäche, Verwundbarkeit, Verborgen, Schutz; Gegner: Schwäche, Angriffsverlangsamung, Blind), nutzbar auch für Gegnerfähigkeiten. Bosse nehmen Schwächungen zu `bossDebuffFactor` (0,5) und Spott mit halber Dauer. Diener und Fallen sind Platzhalter-Parts (`ClassEffects`), ihre Treffer sind `indirect` (kein Lebensraub, kein Aufdecken des Verborgenen, keine Passive). 27 von 41 Skills ausführbar, 14 bleiben `unsupported`.
+- Verworfene Alternativen: Ausrüstung in den Bonus einrechnen (bleibt außen vor); eigene Diener-KI mit Pathfinding (zu groß).
+- Folgen: neue Schlüssel in `classSkills.json` `cast` (game-designer bestätigen); Client-Attributanzeige enthält den Klassenbonus noch nicht.
+
+### D-0023 – Wald-Modelle als Stilvorlage, gemeinsame Palettentextur freigegeben
+- Datum: 2026-12-19
+- Entschieden von: Mensch
+- Kontext: T-0026 lieferte Wald-Kit, 10 Gegner und Boss Knorrmahd mit einer gemeinsamen Palettentextur (`assets/models/forest_palette.png`); `design/art-style.md` sah für das MVP keine Texturen vor.
+- Entscheidung: Die gemeinsame Palettentextur ist erlaubt (eine Textur je Thema, von allen Modellen geteilt). Die Wald-Modelle gelten als Stilvorlage für die übrigen Themen.
+- Folgen: technical-artist nimmt die Regel in `design/art-style.md` auf; weitere Themen folgen demselben Aufbau (Skripte in `tools/art/blender/`).
+- Betroffen: `design/art-style.md`, `assets/models/`, `tools/art/blender/`
+
 ### D-0022 – Inventar, Händler und Profil-Version 5 (T-0030)
 - Datum: 2026-12-19
 - Entschieden von: gameplay-programmer (Annahmen, vom Teamlead zu bestätigen)

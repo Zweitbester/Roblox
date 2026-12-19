@@ -25,6 +25,7 @@ export type ProfileData = {
 	classes: ClassState.State, -- v4: Klassensammlung { owned, main, sub, recipes, training, … } (T-0028, 3.1)
 	equipment: { [string]: { [string]: any } }, -- v5: angelegte Stücke: [Platzschlüssel] = Einzelstück (T-0030)
 	inventory: { nextId: number }, -- v5: Zähler für Instanz-Ids der Einzelstücke (T-0030)
+	crafting: { professions: { [string]: any }, recipes: { [string]: boolean }, calm: boolean }, -- v6: Berufe, gelernte Rezepte, Ruhiger Modus (T-0029)
 	xpDebt: number, -- v5: Erfahrungsschuld (D-0021; Logik in T-0027)
 	skills: SkillRules.State, -- v3: Skill-Stand { ranks, slots, questPoints, resetUsed } (T-0019, 3.1)
 	betreten: { [string]: number }, -- betretene Hauptstädte: [siedlungId] = erstmals (Unix-Sekunden, 5.2)
@@ -52,6 +53,7 @@ function ProfileTemplate.create(): ProfileData
 		equipment = {},
 		inventory = { nextId = 1 },
 		xpDebt = 0,
+		crafting = { professions = {}, recipes = {}, calm = false },
 		skills = SkillRules.newState(),
 		betreten = {},
 		fog = {},

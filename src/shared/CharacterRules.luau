@@ -5,6 +5,7 @@
 -- Server: ServerScriptService.Server.CharacterService; Tests: tests/CharacterRules.spec.luau.
 -- Der Client darf dieselben Funktionen für Vorschauen nutzen (nur Anzeige, der Server entscheidet).
 
+local ClassBonus = require(script.Parent.ClassBonus)
 local ClassRules = require(script.Parent.ClassRules)
 local DerivedStats = require(script.Parent.DerivedStats)
 local Progression = require(script.Parent.Progression)
@@ -64,7 +65,11 @@ export type Summary = {
 	critChance: number,
 	merchantDiscount: number,
 	carryCapacity: number,
+	armorClass: string?, -- Rüstungsart der Hauptklasse (nur mit Klassenprofil)
 }
+
+-- Wirkung der Hauptklasse auf die Werte (ClassBonus.build): Attributbonus, LP-Faktor, Rüstungsart.
+export type ClassProfile = ClassBonus.Profile
 
 local CharacterRules = {}
 
@@ -221,9 +226,24 @@ function CharacterRules.validate(rules: Rules, character: any): string?
 	return nil
 end
 
--- Gesamtwerte der Attribute ohne Ausrüstung (Startwert + verteilte Punkte).
-function CharacterRules.attributes(rules: Rules, character: CharacterData): StatRules.Attributes
-	return StatRules.totals(rules.stats, startAttributes(rules, character), character.allocated)
+-- Gesamtwerte der Attribute ohne Ausrüstung (Startwert + verteilte Punkte). Mit Klassenprofil kommt der
+-- Attributbonus der Hauptklasse dazu (Seltenheit, 2 : 1); er zählt zur Obergrenze (Annahme T-0033: der
+-- Bonus ist keine Ausrüstung, die Obergrenze 150 gilt auch mit Bonus).
+function CharacterRules.attributes(
+	rules: Rules,
+	character: CharacterData,
+	profile: ClassProfile?
+): StatRules.Attributes
+	local totals =
+		StatRules.totals(rules.stats, startAttributes(rules, character), character.allocated)
+	if profile then
+		for id, amount in profile.attributeBonus do
+			if totals[id] ~= nil then
+				totals[id] = math.min(rules.stats.attributeCap, totals[id] + amount)
+			end
+		end
+	end
+	return totals
 end
 
 -- Verteilt freie Punkte. request = zusätzliche Punkte je Attribut. Fehlercodes: siehe StatRules.allocate.
@@ -306,12 +326,19 @@ function CharacterRules.respec(
 end
 
 -- Alle abgeleiteten Werte eines Charakters für die Anzeige und als Grundlage für den Kampf.
--- classId: aktive Hauptklasse (LP-Faktor, Aktionsattribut); ohne Angabe die Startklasse.
--- Ausrüstung ist nicht enthalten.
-function CharacterRules.summary(rules: Rules, character: CharacterData, classId: string?): Summary
-	local classStats = ClassRules.stats(rules.classes, classId or character.startClass)
+-- classId: Klasse für LP-Faktor und Aktionsattribut; ohne Angabe das Klassenprofil (Hauptklasse), sonst die
+-- Startklasse. profile: Wirkung der Hauptklasse (Attributbonus, LP-Faktor, Rüstungsart). Ausrüstung ist nicht
+-- enthalten.
+function CharacterRules.summary(
+	rules: Rules,
+	character: CharacterData,
+	classId: string?,
+	profile: ClassProfile?
+): Summary
+	local usedClass = classId or (if profile then profile.classId else nil) or character.startClass
+	local classStats = ClassRules.stats(rules.classes, usedClass)
 	assert(classStats, "CharacterRules: unbekannte Klasse")
-	local attributes = CharacterRules.attributes(rules, character)
+	local attributes = CharacterRules.attributes(rules, character, profile)
 	local derived = rules.derived
 	local mana =
 		DerivedStats.mana(derived, attributes.intelligence, attributes.wisdom, character.level)
@@ -341,6 +368,7 @@ function CharacterRules.summary(rules: Rules, character: CharacterData, classId:
 			attributes.strength,
 			if type(carryBonus) == "number" then carryBonus else nil
 		),
+		armorClass = if profile then profile.armorClass else classStats.armorClass,
 	}
 end
 

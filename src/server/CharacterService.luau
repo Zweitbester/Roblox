@@ -34,6 +34,7 @@ local CharacterService = {}
 
 local rules: CharacterRules.Rules? = nil
 local started = false
+local profileProvider: ((player: Player) -> CharacterRules.ClassProfile?)? = nil
 
 local function balanceModule(folder: string, name: string): any
 	local module = ReplicatedStorage:WaitForChild("Data"):WaitForChild(folder):WaitForChild(name)
@@ -109,13 +110,31 @@ function CharacterService.accessories(player: Player): { RaceRules.Accessory }
 	return RaceRules.accessories(getRules().races, character.race) or {}
 end
 
--- Abgeleitete Werte (ohne Ausrüstung) des Spielers, siehe CharacterRules.summary.
+-- Meldet den Anbieter des Klassenprofils (Hauptklasse: Attributbonus, LP-Faktor, Rüstungsart, Passive).
+-- Setzt ClassService beim Start; ohne Anbieter gilt die Startklasse ohne Bonus (T-0033).
+function CharacterService.setClassProfileProvider(provider: (
+	(player: Player) -> CharacterRules.ClassProfile?
+)?): ()
+	profileProvider = provider
+end
+
+-- Wirkung der Hauptklasse auf die Werte des Spielers; nil ohne Anbieter oder ohne gültige Klassensammlung.
+function CharacterService.classProfile(player: Player): CharacterRules.ClassProfile?
+	local provider = profileProvider
+	if provider == nil then
+		return nil
+	end
+	return provider(player)
+end
+
+-- Abgeleitete Werte (ohne Ausrüstung) des Spielers mit der Wirkung der Hauptklasse, siehe
+-- CharacterRules.summary.
 function CharacterService.summary(player: Player): CharacterRules.Summary?
 	local character = lookup(player)
 	if character == nil then
 		return nil
 	end
-	return CharacterRules.summary(getRules(), character)
+	return CharacterRules.summary(getRules(), character, nil, CharacterService.classProfile(player))
 end
 
 -- Erstellt den Charakter: genau einmal je Profil, nur Startklassen. Antwort (ok, code):

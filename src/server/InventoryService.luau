@@ -234,6 +234,28 @@ function InventoryService.takeGold(player: Player, amount: number): (boolean, st
 	end)
 end
 
+-- Atomare Änderung des Inventars für andere Server-Systeme (Crafting, T-0029): change bekommt den aktuellen
+-- State und liefert (neuer State oder nil, Code). Wird nur bei Erfolg geschrieben (ein Commit, ein Push).
+function InventoryService.transact(
+	player: Player,
+	change: (
+		InventoryRules.State,
+		ItemCatalog.Config
+	) -> (InventoryRules.State?, string)
+): (boolean, string)
+	return mutate(player, function(state)
+		return change(state, getItems())
+	end)
+end
+
+function InventoryService.getState(player: Player): InventoryRules.State?
+	return stateOf(player)
+end
+
+function InventoryService.getItemConfig(): ItemCatalog.Config
+	return getItems()
+end
+
 -- Einzelstück (Ausrüstung oder Werkzeug) ins Inventar. Rückgabe: (ok, code, Instanz-Id).
 function InventoryService.grantItem(
 	player: Player,

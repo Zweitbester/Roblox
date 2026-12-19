@@ -17,6 +17,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ClassBonus = require(ReplicatedStorage.Shared.ClassBonus)
 local ClassCatalog = require(ReplicatedStorage.Shared.ClassCatalog)
 local ClassCombine = require(ReplicatedStorage.Shared.ClassCombine)
 local ClassRules = require(ReplicatedStorage.Shared.ClassRules)
@@ -42,7 +43,7 @@ export type ClassView = {
 	classes: { ClassState.EntryView },
 	recipes: { ClassCombine.RecipeView }, -- bekannte und als Silhouette sichtbare Rezepte
 	lastEpicCombineAt: number?,
-	attributeBonus: { [string]: number }, -- Bonus der Hauptklasse (noch nicht in den Kampfwerten, siehe Bericht)
+	attributeBonus: { [string]: number }, -- Bonus der Hauptklasse (steckt seit T-0033 in den Kampfwerten)
 }
 
 -- Klassen-Skills und aktive Klassen eines Spielers (für SkillService).
@@ -85,6 +86,8 @@ local ClassService = {}
 
 local catalog: ClassCatalog.Config? = nil
 local classStats: ClassRules.Config? = nil
+local skillDefs: { [string]: { [string]: any } } = {} -- Rohwerte der Klassen-Skills (classSkills.json)
+local profileCache: { [Player]: { state: ClassState.State, profile: ClassBonus.Profile } } = {}
 local combatSeconds = 0
 local started = false
 local listeners: { Listener } = {}
@@ -245,6 +248,7 @@ end
 
 -- Sendet die Ansicht gleich (nach Änderungen, die der Spieler sehen muss) und meldet sie den Hooks.
 local function changed(player: Player)
+	profileCache[player] = nil
 	emit("ClassesChanged", { player = player })
 	pushNow(player)
 end
@@ -302,7 +306,28 @@ function ClassService.getActive(player: Player): Active?
 	}
 end
 
--- Attributbonus der Hauptklasse (Seltenheit, 2 : 1). Noch nicht in CharacterRules.summary eingerechnet.
+-- Wirkung der Hauptklasse auf die Kampfwerte (T-0033): Attributbonus, LP-Faktor, Rüstungsart, Passive
+-- (Nebenklasse zu 50 %). Wird als Anbieter in CharacterService eingetragen; nil ohne gültige Sammlung (dann
+-- gilt die Startklasse ohne Bonus). Das Ergebnis wird je Sammlung gemerkt.
+function ClassService.profile(player: Player): ClassBonus.Profile?
+	-- Schneller Weg: dieselbe (schon geprüfte) Sammlung wie beim letzten Aufruf.
+	local data = PlayerData.get(player)
+	local cached = profileCache[player]
+	if data and cached and cached.state == data.classes then
+		return cached.profile
+	end
+	local found = lookup(player)
+	if found == nil then
+		return nil
+	end
+	local stats = assert(classStats, "ClassService.start wurde nicht aufgerufen")
+	local profile =
+		ClassBonus.build(getCatalog(), stats, skillDefs, found.state, found.character.startClass)
+	profileCache[player] = { state = found.state, profile = profile }
+	return profile
+end
+
+-- Attributbonus der Hauptklasse (Seltenheit, 2 : 1); steckt in CharacterService.summary und den Kampfwerten.
 function ClassService.attributeBonus(player: Player): { [string]: number }
 	local found = lookup(player)
 	if found == nil then
@@ -657,7 +682,8 @@ function ClassService.offerTraining(
 		return false, "inCombat"
 	end
 	if
-		not locationCheck(teacher, "trainingGround") or not locationCheck(student, "trainingGround")
+		not locationCheck(teacher, "trainingGround")
+		or not locationCheck(student, "trainingGround")
 	then
 		return false, "notAllowedHere"
 	end
@@ -877,6 +903,8 @@ function ClassService.start(): ()
 		error(string.format("%s %s", LOG_PREFIX, tostring(statsError)), 0)
 	end
 	classStats = stats
+	skillDefs = balanceModule("classSkills").skills
+	CharacterService.setClassProfileProvider(ClassService.profile)
 	combatSeconds = balanceModule("skillCast").combatSeconds
 
 	RemoteGateway.on("GetClasses", function(player: Player): ...any
@@ -922,6 +950,7 @@ function ClassService.start(): ()
 			end
 		end
 		lastCombatAt[player] = nil
+		profileCache[player] = nil
 		warnedCorrupt[player] = nil
 		pushScheduled[player] = nil
 	end)

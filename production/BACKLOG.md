@@ -328,7 +328,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: level-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 500 bestanden, CI offen; Playtest je Ebene offen
+- Status: erledigt (CI grün, Studio: 500 bestanden); Playtest je Ebene durch Mensch offen
 - Abhängig von: T-0024
 - Kontext lesen: `design/world/themes/` (Wälder), `world-plan.md`, `design/levels/legend.md`, `data/world/settlements.json`
 - Ziel: Ebenen 1–10 als ASCII-Level inkl. Hauptstadt Lindenrast (1), Dörfer Moosbruck (3) und Eulenhalt (8), Boss-Arena (10); jede Ebene unterscheidet sich in mindestens 3 Aspekten
@@ -338,7 +338,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: 3d-artist, technical-artist
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: 3D fertig; Freigabe Palettentextur und Stil durch Mensch offen; Import offen
+- Status: 3D fertig, freigegeben (D-0023); Import in Studio durch Mensch offen; Art-Style-Nachtrag (technical-artist) offen
 - Abhängig von: T-0024 (Bauteil-Namen), T-0023 (Gegnerliste)
 - Kontext lesen: `design/art-style.md`, `design/tech/architecture.md` Abschnitt „Modular-Kit“, `src/shared/KitMapping.luau`, `design/world/bestiary.md`
 - Ziel: Wald-Modular-Kit (alle Bauteil-Namen aus KitMapping), 10 Gegner und Boss als Low-Poly-Modelle mit Rig und Grundanimationen; Export FBX/glTF nach `assets/models/`; Import-Anleitung für den Menschen
@@ -348,7 +348,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 500 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 500 bestanden)
 - Abhängig von: T-0023, T-0026 (Platzhalter erlaubt, bis Modelle da sind)
 - Kontext lesen: `production/handoffs/T-0018.md`, `T-0019.md`, `design/world/bestiary.md`, `data/balance/bosses.json`
 - Ziel: 10 Gegnertypen mit Verhalten, Spawns über `M`/Horte; Boss mit 3 Phasen, Skalierung nach Gruppengröße (D-0009), Respawn und Themen-Tor
@@ -370,7 +370,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer, ui-ux-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 615 bestanden, CI offen
 - Abhängig von: T-0030 (Inventar)
 - Kontext lesen: `design/systems/crafting.md`, `items.md`, `data/balance/crafting.json`, `data/items/`
 - Ziel: 2 Berufe, 1 Minispiel mit Qualitätsformel, Ruhiger Modus ohne Minispiel; Bedienung auf allen Geräten
@@ -380,7 +380,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer, ui-ux-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 500 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 500 bestanden)
 - Abhängig von: T-0028 (wegen Profil-Migration nacheinander)
 - Kontext lesen: `design/systems/market.md`, `items.md`, `data/balance/market.json`, `data/items/`, `production/handoffs/T-0016.md` (Item-Registry)
 - Ziel: Inventar und Ausrüstung im Profil, Gold, Händler in Lindenrast mit festem Bestand (Kaufen/Verkaufen serverseitig geprüft), Inventar-UI
@@ -410,7 +410,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 615 bestanden, CI offen
 - Abhängig von: T-0027 (gleiche Dateien CombatRules/CombatService – danach)
 - Kontext lesen: `production/handoffs/T-0028.md` (offene Punkte), D-0020
 - Ziel: Attributbonus, LP-Faktor, Rüstungsart und Passive der Hauptklasse in `CharacterRules.summary`/`CombatRules` einrechnen (statt `startClass`); die 41 als `unsupported` abgelehnten Klassen-Skills schrittweise umsetzen (zuerst die der 10 Grundklassen bis Rang 3)
@@ -420,7 +420,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: ui-ux-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 500 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 500 bestanden)
 - Abhängig von: T-0028
 - Kontext lesen: `production/handoffs/T-0028.md` (Client-Schlüssel), `src/client/SkillClient.luau`, `design/ui/skills.md`
 - Ziel: Klassenfenster (Haupt-/Nebenklasse wählen, Ränge, Kombination mit Vorschau und Bestätigung, Buch lesen, Training anbieten/annehmen), Bedienung auf allen Geräten, Texte in `client.json`

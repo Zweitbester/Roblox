@@ -59,7 +59,7 @@ export type Plan = {
 	poisonTicks: number?,
 	poisonTickFactor: number?,
 	poisonSeconds: number?,
-	buffKind: string?, -- "damageBonus", "attackSpeed" oder "damageReduction" (Klassen-Skills)
+	buffKind: string?, -- "damageBonus", "attackSpeed", "damageReduction", "lifesteal", "critBonus", "haste"
 	buffValue: number?,
 	buffSeconds: number?,
 	buffRadius: number?,
@@ -73,6 +73,31 @@ export type Plan = {
 	healTicks: number?, -- Zahl der Heiltakte (Klassen-Skills mit ticks), sonst aus healTickSeconds
 	healSelfOnly: boolean, -- Heilung über Zeit nur auf den Wirkenden (Ziel „ally“ gilt als „self“)
 	shieldRadius: number?, -- Gruppenschild: Spieler im Umkreis
+	-- T-0033 (Klassen-Skills): Nachteil, Spott, Verbergen, Sicht, Diener, Fallen, Schwächung, Reinigung, Schutz
+	drawbackVulnerable: number?, -- Nachteil des Buffs: erleidet so viel mehr Schaden (Anteil) für buffSeconds
+	requiresHidden: boolean, -- nur aus dem Verborgenen einsetzbar
+	tauntRadius: number?,
+	tauntSeconds: number?,
+	tauntBossFactor: number?, -- Anteil der Dauer gegen Bosse
+	hideSeconds: number?,
+	dropsAggro: boolean, -- Gegner verlieren den Spieler aus der Bedrohungstabelle
+	revealRadius: number?,
+	revealSeconds: number?,
+	summonHits: number?, -- Angriffe insgesamt
+	summonSeconds: number?, -- Lebensdauer
+	summonInterval: number?, -- Abstand der Angriffe
+	summonMax: number, -- gleichzeitig höchstens (je Skill und Besitzer)
+	debuffKind: string?, -- "weaken" (Gegnerschaden), "attackSlow" (Gegnertempo), "blind" (Gegnertreffer)
+	debuffValue: number?,
+	debuffSeconds: number?,
+	debuffRadius: number?,
+	trapRadius: number?,
+	trapSeconds: number?, -- Lebensdauer der Falle
+	trapMax: number, -- gleichzeitig höchstens (je Skill und Besitzer)
+	trapMines: number, -- Zahl der Minen je Einsatz (1 = eine Falle)
+	cleanses: boolean, -- Reinigung: entfernt schädliche Wirkungen
+	wardSeconds: number?, -- überlebt den nächsten tödlichen Treffer
+	wardRadius: number?, -- Gruppenschutz im Umkreis
 }
 
 -- Eingabe der Prüfung einer Einsatz-Absicht.
@@ -297,7 +322,16 @@ local BUFF_KINDS = {
 	damageDealt = "damageBonus",
 	attackSpeed = "attackSpeed",
 	damageTakenReduction = "damageReduction",
+	lifesteal = "lifesteal",
+	critChance = "critBonus",
+	moveSpeed = "haste",
 }
+local DEBUFF_KINDS = {
+	enemyDamageReduction = "weaken",
+	enemyAttackSpeedReduction = "attackSlow",
+	enemyHitChanceReduction = "blind",
+}
+local DEFAULT_MAX_ACTIVE = 1
 
 -- Wirkungsplan eines Klassen-Skills (classSkills.json, keine Ränge): übersetzt die Daten in dieselben
 -- Plan-Felder wie bei Zweig-Skills, damit SkillService sie ohne Sonderweg ausführt. Nur für Skills mit
@@ -318,6 +352,12 @@ local function planClass(skill: SkillRules.SkillInfo): Plan
 		healTotal = false,
 		multiHit = 1,
 		healSelfOnly = false,
+		requiresHidden = def.requires == "hidden",
+		dropsAggro = false,
+		summonMax = DEFAULT_MAX_ACTIVE,
+		trapMax = DEFAULT_MAX_ACTIVE,
+		trapMines = 1,
+		cleanses = false,
 	}
 	local hits = if type(def.hits) == "number" and def.hits >= 1 then math.floor(def.hits) else 1
 	local duration: number? = if type(def.durationSeconds) == "number"
@@ -392,6 +432,50 @@ local function planClass(skill: SkillRules.SkillInfo): Plan
 		if def.target == "group" then
 			plan.buffRadius = def.radiusStuds
 		end
+		if type(def.drawback) == "table" and type(def.drawback.damageTakenIncrease) == "number" then
+			plan.drawbackVulnerable = def.drawback.damageTakenIncrease
+		end
+	elseif kind == "taunt" then
+		plan.tauntRadius = def.radiusStuds
+		plan.tauntSeconds = duration
+		plan.tauntBossFactor = if type(def.bossDurationFactor) == "number"
+			then def.bossDurationFactor
+			else 1
+	elseif kind == "utility" then
+		plan.hideSeconds = duration
+		plan.dropsAggro = def.dropsAggro == true
+	elseif kind == "reveal" then
+		plan.revealRadius = def.radiusStuds
+		plan.revealSeconds = duration
+	elseif kind == "summon" then
+		plan.summonHits = hits
+		plan.summonSeconds = def.lifetimeSeconds
+		plan.summonInterval = def.attackIntervalSeconds
+		plan.summonMax = if type(def.maxActive) == "number" and def.maxActive >= 1
+			then math.floor(def.maxActive)
+			else DEFAULT_MAX_ACTIVE
+	elseif kind == "debuff" then
+		plan.debuffKind = DEBUFF_KINDS[def.effect]
+		plan.debuffValue = def.value
+		plan.debuffSeconds = duration
+		plan.debuffRadius = def.radiusStuds
+	elseif kind == "trap" then
+		plan.trapRadius = def.radiusStuds
+		plan.trapSeconds = def.lifetimeSeconds
+		plan.rootSeconds = def.rootSeconds
+		if type(def.mines) == "number" and def.mines >= 1 then
+			plan.trapMines = math.floor(def.mines)
+		end
+		plan.trapMax = if type(def.maxActive) == "number" and def.maxActive >= 1
+			then math.floor(def.maxActive)
+			else plan.trapMines
+	elseif kind == "cleanse" then
+		plan.cleanses = true
+	elseif kind == "ward" then
+		plan.wardSeconds = duration
+		if def.target == "group" then
+			plan.wardRadius = def.radiusStuds
+		end
 	end
 	return plan
 end
@@ -418,6 +502,12 @@ function SkillCast.plan(config: SkillRules.Config, skillId: string, rank: number
 		healTotal = def.factorPer == "total",
 		multiHit = 1,
 		healSelfOnly = false,
+		requiresHidden = false,
+		dropsAggro = false,
+		summonMax = DEFAULT_MAX_ACTIVE,
+		trapMax = DEFAULT_MAX_ACTIVE,
+		trapMines = 1,
+		cleanses = false,
 	}
 
 	-- Bodenflächen: Wellen (Pfeilhagel) oder Takte (Flammensäule).

@@ -105,6 +105,7 @@ export type Config = {
 	skills: { [string]: SkillInfo },
 	classSkills: { [string]: SkillInfo }, -- Klassen-Skills (leer ohne classSkills.json)
 	maxSubSkills: number, -- höchstens so viele Skills nur der Nebenklasse in Slots
+	classEffects: ClassSkillCast.Effects?, -- Zahlen für Diener, Fallen, Schwächungen (nil ohne classSkills.json)
 	affinity: { [string]: { string } }, -- [klassenId] = Zweige mit Affinität
 	cast: CastConfig,
 }
@@ -540,12 +541,18 @@ function SkillRules.load(
 
 	local classSkills: { [string]: SkillInfo } = {}
 	local maxSubSkills = 0
+	local classEffects: ClassSkillCast.Effects? = nil
 	if classSkillsRaw ~= nil then
 		local loaded, loadError = loadClassSkills(classSkillsRaw, skills, branches)
 		if loaded == nil then
 			return nil, loadError
 		end
 		classSkills = loaded
+		local effects, effectsError = ClassSkillCast.loadEffects(classSkillsRaw.cast)
+		if effects == nil then
+			return nil, effectsError
+		end
+		classEffects = effects
 		local sub = if type(classesRaw) == "table" then classesRaw.subClass else nil
 		if
 			type(sub) ~= "table"
@@ -589,6 +596,7 @@ function SkillRules.load(
 		skills = skills,
 		classSkills = classSkills,
 		maxSubSkills = maxSubSkills,
+		classEffects = classEffects,
 		affinity = affinity,
 		cast = castRaw :: any,
 	},

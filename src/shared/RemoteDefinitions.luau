@@ -45,6 +45,14 @@ local marketData: any = require(
 )
 local marketRate = marketData.limits.maxMarketActionsPerSecond
 
+-- Obergrenze der Eingaben je Runde (T-0029, data/balance/crafting.json).
+local craftingData: any = require(
+	ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("crafting") :: ModuleScript
+)
+local CRAFT_SESSION_ID_MAX = 1000000000 -- Sitzungs-Ids zählt der Server hoch
+local CRAFT_ROUND_MAX = 10 -- größte erlaubte Schlag-/Rundennummer
+local CRAFT_PRESS_MS_MAX = 60000 -- Sitzungen verfallen nach 60 s (crafting.json session.expireSeconds)
+
 local ID_MAX_LENGTH = 32 -- Bytes; Rassen-, Klassen- und Skill-Ids (T-0017, T-0019)
 local WORLD_MAX_MAGNITUDE = 100000 -- Studs: größte erlaubte Zielposition (Abstand zum Ursprung)
 local ITEM_ID_MAX_LENGTH = 64 -- Bytes; Gegenstands-Ids (Klassenbücher, T-0028)
@@ -293,6 +301,44 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 		kind = "event",
 		params = {},
 		rate = { burst = 1, perSecond = 1 },
+	},
+	-- T-0029 Crafting. Antworten der Funktionen: (ok: boolean, code: string[, Wert]).
+	{
+		name = "GetCrafting", -- Berufe, gelernte Rezepte, Ruhiger Modus (CraftView)
+		kind = "function",
+		params = {},
+		rate = { burst = 3, perSecond = 1 },
+	},
+	{
+		name = "CraftStart", -- Sitzung eröffnen; antwortet mit Parametern des Minispiels (nur Absicht, kein Ergebnis)
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- stationId
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- recipeId
+			{ kind = "boolean" }, -- calm (Ruhiger Modus)
+			{ kind = "string", optional = true, minLength = 1, maxLength = ITEM_ID_MAX_LENGTH }, -- Katalysator-Stapel
+		},
+		rate = { burst = 1, perSecond = 0.5 }, -- 1 Start je 2 s (crafting.json session.minSecondsBetweenStarts)
+	},
+	{
+		name = "CraftRound", -- Schlag melden: Zeitpunkt der ersten Eingabe (-1 = keine), Anzahl Eingaben
+		kind = "function",
+		params = {
+			{ kind = "integer", min = 1, max = CRAFT_SESSION_ID_MAX }, -- sessionId
+			{ kind = "integer", min = 1, max = CRAFT_ROUND_MAX }, -- round
+			{ kind = "integer", min = -1, max = CRAFT_PRESS_MS_MAX }, -- pressMs
+			{ kind = "integer", min = 0, max = craftingData.session.maxInputsPerRound }, -- pressCount
+		},
+		rate = { burst = 6, perSecond = 4 },
+	},
+	{
+		name = "CraftFinish", -- Ruhiger Modus abschließen oder Sitzung abbrechen (abort)
+		kind = "function",
+		params = {
+			{ kind = "integer", min = 1, max = CRAFT_SESSION_ID_MAX }, -- sessionId
+			{ kind = "boolean" }, -- abort
+		},
+		rate = { burst = 2, perSecond = 1 },
 	},
 	-- Server -> Client: Klassen-Rückmeldung (eventName: string, classId: string, value: number, code:
 	-- string). eventName: RankUp (value = neuer Rang), AcquisitionComplete, Combined (classId = Ergebnis),

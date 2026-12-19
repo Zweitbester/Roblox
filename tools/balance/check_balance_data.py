@@ -418,6 +418,21 @@ check(cart["forgery"]["check"]["minChance"] <= cart["forgery"]["check"]["baseCha
 check(cart["forgery"]["npcChecker"]["level"] <= crafting["professionRules"]["maxLevel"], "Kartograf-NPC: Stufe ueber Berufsmaximum")
 check(abs(cart["exploration"]["targetMinutesPerLayer"] / 60 - bk_["maps"]["exploreHoursPerLayer"]) < 1e-9, "Aufdeckzeit je Ebene != books.json maps.exploreHoursPerLayer")
 
+# Crafting-MVP (T-0029): craftingMvp.json gegen crafting.json und recipes.json
+mvp = load("craftingMvp")
+check(len(mvp["professions"]) == 2 and set(mvp["professions"]) <= set(crafting["professions"]), "craftingMvp: Berufe unbekannt oder nicht zwei")
+check(all(crafting["professions"][p]["minigame"] == "taktschmieden" for p in mvp["professions"]), "craftingMvp: nur Taktschmieden im MVP")
+check(all(st["profession"] in mvp["professions"] for st in mvp["stations"].values()) and {st["profession"] for st in mvp["stations"].values()} == set(mvp["professions"]), "craftingMvp: Station je Beruf")
+check(all(len(st["position"]) == 3 for st in mvp["stations"].values()), "craftingMvp: Stationsposition")
+check(mvp["taktschmieden"]["roundSweeps"] >= 2 and mvp["taktschmieden"]["zoneMinGapOfBar"] < 0.5, "craftingMvp: Schlaglaenge/Zonenabstand")
+check(1 <= mvp["start"]["professionLevel"] <= crafting["professionRules"]["maxLevel"] and mvp["start"]["bonusFloor"] <= crafting["quality"]["formula"]["professionBonusMax"], "craftingMvp: Startwerte")
+check(crafting["session"]["expireSeconds"] > mvp["taktschmieden"]["roundSweeps"] * 1.6 * crafting["minigames"]["taktschmieden"]["strikes"], "Sitzung verfaellt vor dem letzten Schlag moeglich")
+check(1.6 * mvp["taktschmieden"]["roundSweeps"] * 1000 + mvp["taktschmieden"]["maxPressSlackMilliseconds"] <= 60000, "CraftRound: pressMs-Grenze der Remote (60000)")
+craft_texts = json.loads((ROOT / "data" / "localization" / "crafting.json").read_text(encoding="utf-8"))
+check(all({"de", "en"} <= set(v) for v in craft_texts.values()), "crafting.json (Texte): de/en fehlt")
+check(all(f"craft.prof.{p}" in craft_texts for p in crafting["professions"]), "crafting.json (Texte): Berufsname fehlt")
+check(all(st["nameKey"] in craft_texts for st in mvp["stations"].values()), "crafting.json (Texte): Stationsname fehlt")
+
 # Simulationen: Ziele aus forest_balance.py und explore_time.py
 with contextlib.redirect_stdout(io.StringIO()):
     fb.main()

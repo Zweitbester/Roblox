@@ -4,15 +4,26 @@
 -- Reichweite. So laufen Klassen-Skills durch dieselbe Prüfung und Ausführung wie Zweig-Skills (SkillRules,
 -- SkillCast, SkillService; T-0028). Rein; Tests: tests/ClassSkills.spec.luau.
 --
--- Nur ein Teil der 17 Wirkungsarten ist ausführbar (strike, area, zone, heal, shield, buff mit
--- Schadensbonus, Angriffstempo oder Schadensminderung). Alles andere (Beschwörung, Falle, Spott, Duell, Schutzzauber,
--- Verbergen, Sichtweite, Schwächung, Versetzen, Reinigung, bedingte Treffer) bekommt `shape =
--- "unsupported"`: Der Skill lässt sich lernen, aber der Server lehnt den Einsatz ohne Kosten ab.
+-- Ausführbar (Stand T-0033): strike (auch mit requires = hidden), area, zone, heal, shield, buff (Schadensbonus,
+-- Angriffstempo, Schadensminderung, Lebensraub, Kritchance, Lauftempo, Nachteil damageTakenIncrease), taunt,
+-- utility mit effect = hide, reveal, summon, debuff (Gegnerschaden, Gegnertempo, Gegnertreffer), trap,
+-- cleanse, ward. Alles andere (Duell, Versetzen, Mana-Rückgewinn, Trugbild, verzögerte oder bedingte
+-- Treffer, Zonen ohne Wirkung …) bekommt `shape = "unsupported"`: Der Skill lässt sich lernen, aber der
+-- Server lehnt den Einsatz ohne Kosten ab.
 -- Passive Skills haben `shape = "passive"` und keinen Slot. Felder, die der Server noch nicht auswertet
 -- (Zusatzeffekte), stehen in `ignored`.
 
 export type Config = {
 	zoneRangeStuds: number, -- Bodenflächen ohne rangeStuds werden bis zu dieser Entfernung gesetzt
+}
+
+-- Zahlen für Diener, Fallen und Schwächungen (classSkills.json -> cast).
+export type Effects = {
+	summonSearchStuds: number, -- Diener sucht Gegner im Umkreis des Besitzers
+	summonSideStuds: number, -- Platzhalter steht so weit neben dem Besitzer
+	trapPollSeconds: number, -- Takt der Fallenprüfung
+	mineSpreadStuds: number, -- Minen liegen im Kreis dieses Radius um den Zielpunkt
+	bossDebuffFactor: number, -- Schwächung wirkt gegen Bosse nur zu diesem Anteil
 }
 
 export type Derived = {
@@ -51,6 +62,7 @@ local IMPLEMENTED: { [string]: { [string]: boolean } } = {
 		"dotSeconds",
 		"durationSeconds",
 		"armorBreak",
+		"requires",
 	}),
 	area = set({
 		"factor",
@@ -89,11 +101,40 @@ local IMPLEMENTED: { [string]: { [string]: boolean } } = {
 		"radiusStuds",
 		"rangeStuds",
 	}),
-	buff = set({ "effect", "value", "durationSeconds", "target", "radiusStuds" }),
+	buff = set({ "effect", "value", "durationSeconds", "target", "radiusStuds", "drawback" }),
+	taunt = set({ "radiusStuds", "durationSeconds", "bossDurationFactor" }),
+	utility = set({ "effect", "durationSeconds", "dropsAggro" }),
+	reveal = set({ "radiusStuds", "durationSeconds" }),
+	summon = set({
+		"factor",
+		"hits",
+		"lifetimeSeconds",
+		"attackIntervalSeconds",
+		"maxActive",
+	}),
+	debuff = set({ "radiusStuds", "effect", "value", "durationSeconds" }),
+	trap = set({ "factor", "radiusStuds", "rootSeconds", "lifetimeSeconds", "maxActive", "mines" }),
+	cleanse = set({ "target", "factor", "rangeStuds" }),
+	ward = set({ "target", "effect", "durationSeconds", "rangeStuds", "radiusStuds" }),
 }
 
-local SUPPORTED_BUFF_EFFECTS =
-	{ damageDealt = true, attackSpeed = true, damageTakenReduction = true }
+local SUPPORTED_BUFF_EFFECTS = {
+	damageDealt = true,
+	attackSpeed = true,
+	damageTakenReduction = true,
+	lifesteal = true,
+	critChance = true,
+	moveSpeed = true,
+}
+local SUPPORTED_DEBUFF_EFFECTS = {
+	enemyDamageReduction = true,
+	enemyAttackSpeedReduction = true,
+	enemyHitChanceReduction = true,
+}
+local SUPPORTED_REQUIRES = { hidden = true }
+local DRAWBACK_KEY = "damageTakenIncrease"
+local HIDE_EFFECT = "hide"
+local WARD_EFFECT = "surviveLethalOnce"
 
 -- Prüft classSkills.json → cast. Fehler: (nil, Meldung).
 function ClassSkillCast.load(raw: any): (Config?, string?)
@@ -105,6 +146,31 @@ function ClassSkillCast.load(raw: any): (Config?, string?)
 		return nil, "classSkills.json: cast.zoneRangeStuds muss > 0 sein"
 	end
 	return { zoneRangeStuds = range }, nil
+end
+
+-- Prüft classSkills.json -> cast auf die Zahlen für Diener, Fallen und Schwächungen. Fehler: (nil, Meldung).
+function ClassSkillCast.loadEffects(raw: any): (Effects?, string?)
+	if type(raw) ~= "table" then
+		return nil, "classSkills.json: cast fehlt"
+	end
+	for _, key in { "summonSearchStuds", "summonSideStuds", "trapPollSeconds", "mineSpreadStuds" } do
+		local value = raw[key]
+		if type(value) ~= "number" or value ~= value or value <= 0 or value == math.huge then
+			return nil, string.format("classSkills.json: cast.%s muss > 0 sein", key)
+		end
+	end
+	local boss = raw.bossDebuffFactor
+	if type(boss) ~= "number" or boss ~= boss or boss < 0 or boss > 1 then
+		return nil, "classSkills.json: cast.bossDebuffFactor muss zwischen 0 und 1 liegen"
+	end
+	return {
+		summonSearchStuds = raw.summonSearchStuds,
+		summonSideStuds = raw.summonSideStuds,
+		trapPollSeconds = raw.trapPollSeconds,
+		mineSpreadStuds = raw.mineSpreadStuds,
+		bossDebuffFactor = boss,
+	},
+		nil
 end
 
 local function unsupported(reason: string, ignored: { string }): Derived
@@ -130,6 +196,39 @@ local function ignoredKeys(kind: string, def: { [string]: any }): { string }
 	return list
 end
 
+local function isPositive(value: any): boolean
+	return type(value) == "number" and value == value and value > 0 and value < math.huge
+end
+
+-- Nachteil eines Buffs, den der Server umsetzt: nur „erleidet mehr Schaden“ (Anteil > 0).
+local function isSupportedDrawback(drawback: any): boolean
+	if type(drawback) ~= "table" then
+		return false
+	end
+	local value = drawback[DRAWBACK_KEY]
+	if type(value) ~= "number" or value <= 0 then
+		return false
+	end
+	for key in drawback do
+		if key ~= DRAWBACK_KEY then
+			return false
+		end
+	end
+	return true
+end
+
+-- Skill ohne Ziel: wirkt von der Figur aus (Umkreis, Diener, Verbergen …).
+local function selfCast(shape: string, ignored: { string }): Derived
+	return {
+		targeting = "self",
+		shape = shape,
+		rangeStuds = nil,
+		supported = true,
+		reason = nil,
+		ignored = ignored,
+	}
+end
+
 -- Leitet Zielart, Ausführungsart und Reichweite eines Klassen-Skills ab.
 function ClassSkillCast.derive(def: { [string]: any }, config: Config): Derived
 	local kind: string = def.kind
@@ -144,10 +243,12 @@ function ClassSkillCast.derive(def: { [string]: any }, config: Config): Derived
 		}
 	end
 	local ignored = ignoredKeys(kind, def)
-	if def.requires ~= nil then
-		return unsupported("requires", ignored) -- Voraussetzung (verborgen, im Rücken) gibt es noch nicht
+	if
+		def.requires ~= nil and not (kind == "strike" and SUPPORTED_REQUIRES[def.requires] == true)
+	then
+		return unsupported("requires", ignored) -- Voraussetzung „im Rücken“ gibt es noch nicht
 	end
-	if def.drawback ~= nil then
+	if def.drawback ~= nil and not (kind == "buff" and isSupportedDrawback(def.drawback)) then
 		return unsupported("drawback", ignored) -- Nachteil würde sonst stillschweigend entfallen
 	end
 
@@ -239,6 +340,67 @@ function ClassSkillCast.derive(def: { [string]: any }, config: Config): Derived
 			reason = nil,
 			ignored = ignored,
 		}
+	elseif kind == "taunt" then
+		if not isPositive(def.radiusStuds) or not isPositive(def.durationSeconds) then
+			return unsupported("noRadius", ignored)
+		end
+		return selfCast("taunt", ignored)
+	elseif kind == "utility" then
+		if def.effect ~= HIDE_EFFECT or not isPositive(def.durationSeconds) then
+			return unsupported("kind", ignored)
+		end
+		return selfCast("hide", ignored)
+	elseif kind == "reveal" then
+		if not isPositive(def.radiusStuds) or not isPositive(def.durationSeconds) then
+			return unsupported("noRadius", ignored)
+		end
+		return selfCast("reveal", ignored)
+	elseif kind == "summon" then
+		if
+			not isPositive(def.factor)
+			or not isPositive(def.hits)
+			or not isPositive(def.lifetimeSeconds)
+			or not isPositive(def.attackIntervalSeconds)
+		then
+			return unsupported("noFactor", ignored)
+		end
+		return selfCast("summon", ignored)
+	elseif kind == "debuff" then
+		if
+			SUPPORTED_DEBUFF_EFFECTS[def.effect] ~= true
+			or not isPositive(def.radiusStuds)
+			or not isPositive(def.value)
+			or not isPositive(def.durationSeconds)
+		then
+			return unsupported("effect", ignored)
+		end
+		return selfCast("debuff", ignored)
+	elseif kind == "trap" then
+		if
+			not isPositive(def.factor)
+			or not isPositive(def.radiusStuds)
+			or not isPositive(def.lifetimeSeconds)
+		then
+			return unsupported("noFactor", ignored)
+		end
+		return {
+			targeting = "ground",
+			shape = "trap",
+			rangeStuds = config.zoneRangeStuds,
+			supported = true,
+			reason = nil,
+			ignored = ignored,
+		}
+	elseif kind == "cleanse" then
+		if type(def.factor) ~= "number" then
+			return unsupported("noFactor", ignored)
+		end
+		return selfCast("cleanse", ignored)
+	elseif kind == "ward" then
+		if def.effect ~= WARD_EFFECT or not isPositive(def.durationSeconds) then
+			return unsupported("effect", ignored)
+		end
+		return selfCast("ward", ignored)
 	end
 	return unsupported("kind", ignored)
 end

@@ -165,9 +165,9 @@ tests["Einsatzdaten: Ausführungsart, Zielart und Reichweite aus den Daten"] = f
 	end
 end
 
-tests["nicht ausführbare Skills: Spott, Beschwörung, Falle sind unsupported, Passive haben keinen Slot"] = function()
+tests["nicht ausführbare Skills: Duell, Versetzen, Trugbild u. a. sind unsupported, Passive haben keinen Slot"] = function()
 	local c = config()
-	for _, id in { "herausfordern", "tierruf", "dornenfalle", "verschwinden", "ehrenduell" } do
+	for _, id in { "ehrenduell", "schattenschritt", "trugbild", "manaquell", "todeszeichen" } do
 		local info = c.classSkills[id]
 		assert(info and info.cast, id .. " fehlt")
 		Expect.equal(info.supported, false, id .. " nicht einsetzbar")
@@ -239,7 +239,7 @@ tests["derive: Voraussetzung und Nachteil machen einen Skill unsupported statt i
 		kind = "buff",
 		cost = 10,
 		cooldownSeconds = 5,
-		effect = "moveSpeed",
+		effect = "gibtEsNicht",
 		value = 0.1,
 	}, config_)
 	Expect.equal(unknownBuff.supported, false, "unbekannte Buff-Wirkung")
@@ -554,6 +554,411 @@ tests["plan: jeder einsetzbare Klassen-Skill ergibt einen Plan mit Rang 1 und pa
 			Expect.truthy(SkillCast.cooldownSeconds(c, id, 1) > 0, id .. " Abklingzeit")
 		end
 	end
+end
+
+-- T-0033: Spott, Verbergen, Aufdecken, Beschwörung, Fallen, Schwächung, Reinigung, Schutz ---------------------
+
+local NEW_SHAPES = {
+	herausfordern = { "taunt", "self" },
+	verschwinden = { "hide", "self" },
+	schleiertanz = { "hide", "self" },
+	spurenblick = { "reveal", "self" },
+	kartenblick = { "reveal", "self" },
+	tierruf = { "summon", "self" },
+	geschuetz = { "summon", "self" },
+	rudelruf = { "summon", "self" },
+	misston = { "debuff", "self" },
+	ohrwurm = { "debuff", "self" },
+	verwirrspiel = { "debuff", "self" },
+	maskenball = { "debuff", "self" },
+	dornenfalle = { "trap", "ground" },
+	klemmfalle = { "trap", "ground" },
+	minenfeld = { "trap", "ground" },
+	reinigung = { "cleanse", "self" },
+	letzterSegen = { "ward", "self" },
+	letzteBastion = { "ward", "self" },
+	raserei = { "buff", "self" },
+	adlerauge = { "buff", "self" },
+	sturmschritt = { "buff", "self" },
+	amoklauf = { "buff", "self" },
+	grosserCoup = { "strike", "target" },
+}
+
+local STILL_UNSUPPORTED = {
+	"innereRuhe",
+	"todeszeichen",
+	"manaquell",
+	"schattenschritt",
+	"elementarfokus",
+	"ehrenduell",
+	"gleichgewicht",
+	"meuchelstoss",
+	"meisterschuetze",
+	"schattenhuelle",
+	"trugbild",
+	"heilenderAtem",
+	"sprungDerWanderer",
+	"mauerAusLicht",
+}
+
+tests["T-0033 Einsatzdaten: neue Wirkungsarten sind einsetzbar, mit Zielart und Ausführungsart"] = function()
+	local c = config()
+	for id, row in NEW_SHAPES do
+		local info = c.classSkills[id]
+		assert(info and info.cast, id .. " fehlt")
+		Expect.equal(info.supported, true, id .. " einsetzbar")
+		Expect.equal(info.cast.shape, row[1], id .. " Art")
+		Expect.equal(info.cast.targeting, row[2], id .. " Ziel")
+		Expect.equal(info.passive, false, id .. " nicht passiv")
+	end
+	Expect.equal(
+		c.classSkills.dornenfalle.cast.rangeStuds,
+		ZONE_RANGE,
+		"Falle bis zur Zonenreichweite"
+	)
+	Expect.equal(SkillCast.rangeOf(c, "minenfeld"), ZONE_RANGE, "Minenfeld rangeOf")
+end
+
+tests["T-0033 Bestand: 109 einsetzbar, 14 noch nicht ausführbar, 9 passiv"] = function()
+	local c = config()
+	local supported, unsupported, passive = 0, 0, 0
+	local rest: { string } = {}
+	for id, info in c.classSkills do
+		if info.passive then
+			passive += 1
+		elseif info.supported then
+			supported += 1
+		else
+			unsupported += 1
+			table.insert(rest, id)
+		end
+	end
+	table.sort(rest)
+	local expected = table.clone(STILL_UNSUPPORTED)
+	table.sort(expected)
+	Expect.deepEqual(rest, expected, "Liste der nicht ausführbaren Skills")
+	Expect.equal(unsupported, 14, "nicht ausführbar")
+	Expect.equal(passive, PASSIVE_COUNT, "passiv")
+	Expect.equal(supported, CLASS_SKILL_COUNT - 14 - PASSIVE_COUNT, "einsetzbar")
+	for _, id in STILL_UNSUPPORTED do
+		Expect.equal(c.classSkills[id].supported, false, id .. " bleibt unsupported")
+	end
+end
+
+tests["T-0033 Grundklassen bis Rang 3: jeder aktive Skill ist einsetzbar"] = function()
+	local c = config()
+	local raw = ClassTestData.raw()
+	local bases = {
+		"krieger",
+		"berserker",
+		"faustkaempfer",
+		"schurke",
+		"jaeger",
+		"bolzenschuetze",
+		"magier",
+		"kleriker",
+		"druide",
+		"barde",
+	}
+	local catalog = ClassTestData.catalog()
+	for _, classId in bases do
+		for skillId, rank in catalog.classes[classId].unlockRank do
+			if rank <= 3 then
+				local info = c.classSkills[skillId]
+				assert(info, skillId)
+				if info.passive then
+					Expect.truthy(
+						skillId == "wutstau"
+							or skillId == "schlagserie"
+							or skillId == "hinterhalt"
+							or skillId == "schwererBolzen"
+							or skillId == "elementwahl",
+						skillId .. " passiv"
+					)
+				else
+					Expect.equal(info.supported, true, classId .. ": " .. skillId .. " einsetzbar")
+				end
+			end
+		end
+	end
+	Expect.truthy(raw.classSkills.skills.herausfordern, "Daten vorhanden")
+end
+
+tests["T-0033 plan: Spott – Umkreis 12, Dauer 4 s, Boss nimmt die halbe Dauer"] = function()
+	local plan = SkillCast.plan(config(), "herausfordern", 1)
+	Expect.equal(plan.shape, "taunt", "Art")
+	Expect.equal(plan.tauntRadius, 12, "Umkreis")
+	Expect.equal(plan.tauntSeconds, 4, "Dauer")
+	Expect.near(plan.tauntBossFactor or 0, 0.5, TOLERANCE, "Bossfaktor")
+	Expect.isNil(plan.factor, "kein Schaden")
+end
+
+tests["T-0033 plan: Raserei ist Lebensraub 8 % für 8 s, Adlerauge Kritchance, Sturmschritt Lauftempo"] = function()
+	local c = config()
+	local rage = SkillCast.plan(c, "raserei", 1)
+	Expect.equal(rage.buffKind, "lifesteal", "Art")
+	Expect.near(rage.buffValue or 0, 0.08, TOLERANCE, "Wert")
+	Expect.equal(rage.buffSeconds, 8, "Dauer")
+	local eye = SkillCast.plan(c, "adlerauge", 1)
+	Expect.equal(eye.buffKind, "critBonus", "Kritchance")
+	Expect.near(eye.buffValue or 0, 0.25, TOLERANCE, "Wert")
+	local dash = SkillCast.plan(c, "sturmschritt", 1)
+	Expect.equal(dash.buffKind, "haste", "Lauftempo")
+	local circle = SkillCast.plan(c, "windkreis", 1)
+	Expect.equal(circle.buffKind, "haste", "Gruppe")
+	Expect.equal(circle.buffRadius, 15, "Umkreis")
+end
+
+tests["T-0033 plan: Amoklauf bringt den Nachteil mit (+15 % erlittener Schaden)"] = function()
+	local c = config()
+	local plan = SkillCast.plan(c, "amoklauf", 1)
+	Expect.equal(plan.buffKind, "damageBonus", "Schadensbonus")
+	Expect.near(plan.drawbackVulnerable or 0, 0.15, TOLERANCE, "Nachteil")
+	Expect.isNil(SkillCast.plan(c, "raserei", 1).drawbackVulnerable, "andere Buffs ohne Nachteil")
+end
+
+tests["T-0033 plan: Verschwinden (3 s, Gegner verlieren dich) und Spurenblick (Umkreis 40, 10 s)"] = function()
+	local c = config()
+	local hide = SkillCast.plan(c, "verschwinden", 1)
+	Expect.equal(hide.hideSeconds, 3, "Dauer")
+	Expect.equal(hide.dropsAggro, true, "Bedrohung weg")
+	local look = SkillCast.plan(c, "spurenblick", 1)
+	Expect.equal(look.revealRadius, 40, "Umkreis")
+	Expect.equal(look.revealSeconds, 10, "Dauer")
+	Expect.equal(SkillCast.plan(c, "kampflied", 1).dropsAggro, false, "andere ohne")
+end
+
+tests["T-0033 plan: Beschwörung – Tierruf 13 Angriffe in 20 s alle 1,5 s, höchstens 1"] = function()
+	local c = config()
+	local plan = SkillCast.plan(c, "tierruf", 1)
+	Expect.near(plan.factor or 0, 0.3, TOLERANCE, "Faktor je Angriff")
+	Expect.equal(plan.summonHits, 13, "Angriffe")
+	Expect.equal(plan.summonSeconds, 20, "Lebensdauer")
+	Expect.near(plan.summonInterval or 0, 1.5, TOLERANCE, "Abstand")
+	Expect.equal(plan.summonMax, 1, "gleichzeitig")
+	Expect.equal(SkillCast.plan(c, "rudelruf", 1).summonMax, 2, "Rudelruf zwei")
+end
+
+tests["T-0033 plan: Schwächung – Misston 15 % weniger Gegnerschaden, Ohrwurm Tempo, Verwirrspiel Treffer"] = function()
+	local c = config()
+	local scold = SkillCast.plan(c, "misston", 1)
+	Expect.equal(scold.debuffKind, "weaken", "Gegnerschaden")
+	Expect.near(scold.debuffValue or 0, 0.15, TOLERANCE, "Wert")
+	Expect.equal(scold.debuffSeconds, 8, "Dauer")
+	Expect.equal(scold.debuffRadius, 10, "Umkreis")
+	Expect.equal(SkillCast.plan(c, "ohrwurm", 1).debuffKind, "attackSlow", "Tempo")
+	Expect.equal(SkillCast.plan(c, "verwirrspiel", 1).debuffKind, "blind", "Treffer")
+end
+
+tests["T-0033 plan: Fallen – Dornenfalle 40 s, 2 gleichzeitig, hält 3 s fest; Minenfeld 5 Minen"] = function()
+	local c = config()
+	local trap = SkillCast.plan(c, "dornenfalle", 1)
+	Expect.near(trap.factor or 0, 1.2, TOLERANCE, "Faktor")
+	Expect.equal(trap.trapRadius, 5, "Radius")
+	Expect.equal(trap.trapSeconds, 40, "Lebensdauer")
+	Expect.equal(trap.trapMax, 2, "gleichzeitig")
+	Expect.equal(trap.rootSeconds, 3, "Festhalten")
+	Expect.equal(trap.trapMines, 1, "eine Falle")
+	local mines = SkillCast.plan(c, "minenfeld", 1)
+	Expect.equal(mines.trapMines, 5, "fünf Minen")
+	Expect.equal(mines.trapMax, 5, "Obergrenze = Minenzahl")
+	Expect.equal(SkillCast.plan(c, "klemmfalle", 1).trapMax, 3, "Klemmfalle drei")
+end
+
+tests["T-0033 plan: Reinigung, Schutz vor dem tödlichen Treffer, Großer Coup nur verborgen"] = function()
+	local c = config()
+	local cleanse = SkillCast.plan(c, "reinigung", 1)
+	Expect.equal(cleanse.cleanses, true, "reinigt")
+	Expect.near(cleanse.factor or 0, 1.0, TOLERANCE, "Heilfaktor")
+	local ward = SkillCast.plan(c, "letzterSegen", 1)
+	Expect.equal(ward.wardSeconds, 10, "Dauer")
+	Expect.isNil(ward.wardRadius, "nur ein Ziel")
+	Expect.equal(SkillCast.plan(c, "letzteBastion", 1).wardRadius, 20, "Gruppe")
+	Expect.equal(SkillCast.plan(c, "grosserCoup", 1).requiresHidden, true, "nur verborgen")
+	Expect.equal(SkillCast.plan(c, "schildschlag", 1).requiresHidden, false, "sonst nicht")
+	Expect.equal(SkillCast.plan(c, "kampflied", 1).cleanses, false, "andere reinigen nicht")
+end
+
+tests["T-0033 derive: Nachteil nur als erlittener Mehrschaden, Voraussetzung nur „verborgen“"] = function()
+	local config_ = { zoneRangeStuds = ZONE_RANGE }
+	local function buff(drawback: any): ClassSkillCast.Derived
+		return ClassSkillCast.derive({
+			branch = "melee",
+			kind = "buff",
+			cost = 10,
+			cooldownSeconds = 5,
+			effect = "damageDealt",
+			value = 0.1,
+			durationSeconds = 5,
+			drawback = drawback,
+		}, config_)
+	end
+	Expect.equal(buff({ damageTakenIncrease = 0.2 }).supported, true, "Mehrschaden")
+	Expect.equal(buff({ damageTakenIncrease = 0 }).supported, false, "0 zählt nicht")
+	Expect.equal(
+		buff({ damageTakenIncrease = 0.2, other = 1 }).supported,
+		false,
+		"weiterer Nachteil"
+	)
+	Expect.equal(buff({ somethingElse = 0.2 }).supported, false, "anderer Nachteil")
+	Expect.equal(buff("viel").supported, false, "kein Eintrag")
+
+	local function strike(requires: string): ClassSkillCast.Derived
+		return ClassSkillCast.derive({
+			branch = "melee",
+			kind = "strike",
+			cost = 10,
+			cooldownSeconds = 5,
+			factor = 3,
+			rangeStuds = 4,
+			requires = requires,
+		}, config_)
+	end
+	Expect.equal(strike("hidden").supported, true, "verborgen")
+	Expect.equal(strike("behindOrHidden").supported, false, "im Rücken fehlt noch")
+	Expect.equal(strike("behind").reason, "requires", "Grund")
+end
+
+tests["T-0033 derive: unvollständige Daten machen neue Arten unsupported statt sie zu verfälschen"] = function()
+	local config_ = { zoneRangeStuds = ZONE_RANGE }
+	local function derive(def: { [string]: any }): ClassSkillCast.Derived
+		local full = { branch = "melee", cost = 5, cooldownSeconds = 5 }
+		for key, value in def do
+			full[key] = value
+		end
+		return ClassSkillCast.derive(full, config_)
+	end
+	Expect.equal(derive({ kind = "taunt", radiusStuds = 5 }).supported, false, "Spott ohne Dauer")
+	Expect.equal(
+		derive({ kind = "reveal", durationSeconds = 5 }).supported,
+		false,
+		"Aufdecken ohne Umkreis"
+	)
+	Expect.equal(
+		derive({ kind = "utility", effect = "manaRestore", durationSeconds = 5 }).supported,
+		false,
+		"anderes Nutzen"
+	)
+	Expect.equal(
+		derive({ kind = "summon", effect = "decoy", lifetimeSeconds = 8 }).supported,
+		false,
+		"Trugbild ohne Faktor"
+	)
+	Expect.equal(
+		derive({
+			kind = "debuff",
+			effect = "gibtEsNicht",
+			radiusStuds = 5,
+			value = 0.1,
+			durationSeconds = 5,
+		}).supported,
+		false,
+		"unbekannte Schwächung"
+	)
+	Expect.equal(
+		derive({ kind = "trap", factor = 1, radiusStuds = 3 }).supported,
+		false,
+		"Falle ohne Lebensdauer"
+	)
+	Expect.equal(derive({ kind = "cleanse" }).supported, false, "Reinigung ohne Faktor")
+	Expect.equal(
+		derive({ kind = "ward", effect = "anderes", durationSeconds = 5 }).supported,
+		false,
+		"anderer Schutz"
+	)
+	Expect.equal(derive({ kind = "duel" }).supported, false, "Duell bleibt offen")
+	Expect.equal(
+		derive({ kind = "trap", factor = 1, radiusStuds = 3, lifetimeSeconds = 9 }).supported,
+		true,
+		"vollständige Falle"
+	)
+end
+
+tests["T-0033 ignored: Zusatzfelder der neuen Skills sind nicht stillschweigend verloren"] = function()
+	local c = config()
+	Expect.truthy(has(c.classSkills.sturmschritt.ignored, "extra"), "Ausweich-Zusatz")
+	Expect.truthy(has(c.classSkills.maskenball.ignored, "extra"), "Gegner greifen einander an")
+	Expect.truthy(has(c.classSkills.herrDerBestien.ignored, "extra"), "Spott des Begleiters")
+	Expect.equal(#c.classSkills.herausfordern.ignored, 0, "Spott ist vollständig")
+	Expect.equal(#c.classSkills.tierruf.ignored, 0, "Tierruf ist vollständig")
+	Expect.equal(#c.classSkills.dornenfalle.ignored, 0, "Dornenfalle ist vollständig")
+	Expect.equal(#c.classSkills.misston.ignored, 0, "Misston ist vollständig")
+end
+
+tests["T-0033 Zahlen für Diener, Fallen und Schwächungen kommen aus den Daten"] = function()
+	local c = config()
+	local effects = c.classEffects
+	assert(effects, "classEffects fehlt")
+	Expect.equal(effects.summonSearchStuds, 30, "Suchradius der Diener")
+	Expect.equal(effects.summonSideStuds, 3, "Abstand zum Besitzer")
+	Expect.near(effects.trapPollSeconds, 0.25, TOLERANCE, "Fallentakt")
+	Expect.equal(effects.mineSpreadStuds, 6, "Minenkreis")
+	Expect.near(effects.bossDebuffFactor, 0.5, TOLERANCE, "Boss-Schwächung")
+	local raw = ClassTestData.skillRaw()
+	local withoutSkills = assert(SkillRules.load(raw.skills, raw.cast, raw.classes))
+	Expect.isNil(withoutSkills.classEffects, "ohne classSkills.json keine Zahlen")
+end
+
+tests["T-0033 loadEffects: fehlerhafte Werte werden abgelehnt"] = function()
+	local function load(change: (any) -> ()): (ClassSkillCast.Effects?, string?)
+		local raw = ClassTestData.raw().classSkills.cast
+		change(raw)
+		return ClassSkillCast.loadEffects(raw)
+	end
+	Expect.truthy(load(function() end), "echte Daten")
+	for _, key in { "summonSearchStuds", "summonSideStuds", "trapPollSeconds", "mineSpreadStuds" } do
+		local loaded, err = load(function(data)
+			data[key] = 0
+		end)
+		Expect.isNil(loaded, key .. " 0")
+		Expect.contains(err, key, "Meldung nennt den Schlüssel")
+		loaded = load(function(data)
+			data[key] = nil
+		end)
+		Expect.isNil(loaded, key .. " fehlt")
+	end
+	Expect.isNil(
+		load(function(data)
+			data.bossDebuffFactor = 1.5
+		end),
+		"Bossfaktor über 1"
+	)
+	Expect.isNil(
+		load(function(data)
+			data.bossDebuffFactor = -0.1
+		end),
+		"Bossfaktor negativ"
+	)
+	local ok = load(function(data)
+		data.bossDebuffFactor = 0
+	end)
+	Expect.truthy(ok, "Bossfaktor 0 ist erlaubt (Bosse immun)")
+	Expect.isNil(ClassSkillCast.loadEffects(nil), "keine Tabelle")
+end
+
+tests["T-0033 SkillRules.load: fehlerhafte Effektzahlen verhindern den Start mit Meldung"] = function()
+	local raw = ClassTestData.skillRaw()
+	raw.classSkills.cast.trapPollSeconds = 0
+	local loaded, err = SkillRules.load(raw.skills, raw.cast, raw.classes, raw.classSkills)
+	Expect.isNil(loaded, "abgelehnt")
+	Expect.contains(err, "trapPollSeconds", "Meldung")
+end
+
+tests["T-0033 Zuweisung: neu einsetzbare Skills lassen sich in die Leiste legen, Passive nicht"] = function()
+	local c = config()
+	local ctx = ClassTestData.skillContext(
+		30,
+		{ herausfordern = "main", tierruf = "main", wutstau = "main" }
+	)
+	local state, code = SkillRules.assign(c, SkillRules.newState(), ctx, 1, "herausfordern")
+	Expect.isNil(code, "Spott in Slot 1")
+	assert(state, "Stand")
+	local state2, code2 = SkillRules.assign(c, state, ctx, 2, "tierruf")
+	Expect.isNil(code2, "Beschwörung in Slot 2")
+	assert(state2, "Stand")
+	Expect.equal(SkillRules.slotSkill(state2, 2), "tierruf", "belegt")
+	local _, code3 = SkillRules.assign(c, state2, ctx, 3, "wutstau")
+	Expect.equal(code3, "passive", "Passiv braucht keinen Slot")
 end
 
 return tests

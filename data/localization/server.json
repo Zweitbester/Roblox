@@ -311,6 +311,10 @@
     "de": "Dieser Skill ist noch nicht einsetzbar.",
     "en": "This skill cannot be used yet."
   },
+  "Skill.Reject.notHidden": {
+    "de": "Dafür musst du verborgen sein.",
+    "en": "You must be hidden to use this."
+  },
   "Combat.Interrupted": {
     "de": "Unterbrochen!",
     "en": "Interrupted!"

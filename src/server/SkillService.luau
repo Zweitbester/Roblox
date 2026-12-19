@@ -10,6 +10,9 @@
 -- SkillCancelled, SkillLearned, SkillsReset, Healed, ShieldGained, BuffApplied an Effekte, Sound und UI;
 -- zusätzlich gehen Cast/Charging/Cancelled/Rejected/Healed als SkillFeedback an den betroffenen Client.
 -- Treffer auf Gegner laufen über die Hooks und das Feedback des CombatService (HitLanded mit skillId).
+-- T-0033: Klassen-Skills mit Spott, Verbergen, Aufdecken, Beschwörung (ClassEffects), Fallen (ClassEffects),
+-- Schwächung, Reinigung, Schutz vor dem tödlichen Treffer; weitere Buff-Arten (Lebensraub, Kritchance,
+-- Lauftempo, Nachteil). Zusätzliche Hooks: Taunted, Revealed/Hidden (CombatService), WardGained.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +24,9 @@ local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
 local SkillCast = require(ReplicatedStorage.Shared.SkillCast)
 local SkillGeometry = require(ReplicatedStorage.Shared.SkillGeometry)
 local SkillRules = require(ReplicatedStorage.Shared.SkillRules)
+local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local CharacterService = require(script.Parent.CharacterService)
+local ClassEffects = require(script.Parent.ClassEffects)
 local ClassService = require(script.Parent.ClassService)
 local CombatService = require(script.Parent.CombatService)
 local PlayerData = require(script.Parent.PlayerData)
@@ -433,7 +438,12 @@ local function healAmount(
 	if summary == nil then
 		return 0
 	end
-	local attacker = CombatRules.playerAttacker(getRules(), getCombat(), character)
+	local attacker = CombatRules.playerAttacker(
+		getRules(),
+		getCombat(),
+		character,
+		CharacterService.classProfile(player)
+	)
 	local attribute = SkillCast.attributeOf(getConfig(), skillId, mainClass)
 	local raw = DerivedStats.healing(
 		getRules().derived,
@@ -715,6 +725,25 @@ local function applyBuff(cast: Cast, now: number)
 	if plan.buffRadius then
 		recipients = alliesWithin(cast.root.Position, plan.buffRadius)
 	end
+	-- Nachteil des Skills (Amoklauf): der Wirkende erleidet mehr Schaden, solange der Buff wirkt.
+	local drawback = plan.drawbackVulnerable
+	if drawback then
+		CombatService.applyPlayerStatus(cast.player, "vulnerable", drawback, seconds)
+	end
+	-- Lebensraub, Kritchance und Lauftempo liegen als Statuswirkung im CombatService (auch für Gegnerfähigkeiten).
+	if kind == "lifesteal" or kind == "critBonus" or kind == "haste" then
+		for _, recipient in recipients do
+			CombatService.applyPlayerStatus(recipient, kind, value, seconds)
+			emit("BuffApplied", {
+				player = recipient,
+				skillId = plan.id,
+				kind = kind,
+				value = value,
+				seconds = seconds,
+			})
+		end
+		return
+	end
 	for _, recipient in recipients do
 		local session = sessionOf(recipient)
 		-- Gleiche Wirkung aus verschiedenen Quellen stapelt nicht: der höhere Wert gilt, die Dauer wird erneuert.
@@ -746,6 +775,156 @@ local function applyBuff(cast: Cast, now: number)
 			value = newValue,
 			seconds = seconds,
 		})
+	end
+end
+
+-- Spott: alle Gegner im Umkreis zielen für die Dauer auf den Wirkenden (Bosse mit gekürzter Dauer).
+local function runTaunt(cast: Cast)
+	local plan = cast.plan
+	local radius = plan.tauntRadius or 0
+	local seconds = plan.tauntSeconds or 0
+	local center = cast.root.Position
+	local count = 0
+	for _, candidate in CombatService.monstersWithin(center, radius) do
+		if SkillGeometry.inCircle(center, radius, candidate.position, candidate.radius) then
+			local duration = StatusRules.tauntSeconds(seconds, plan.tauntBossFactor, candidate.boss)
+			if CombatService.tauntFor(cast.player, candidate.id, duration) then
+				count += 1
+			end
+		end
+	end
+	emit("Taunted", { player = cast.player, skillId = plan.id, count = count, position = center })
+end
+
+-- Stärke einer Schwächung gegen ein Ziel (Bosse nur zum Anteil bossDebuffFactor).
+local function debuffAgainst(value: number, monster: CombatService.MonsterInfo): number
+	local effects = getConfig().classEffects
+	return StatusRules.debuffValue(
+		value,
+		monster.boss,
+		if effects then effects.bossDebuffFactor else 1
+	)
+end
+
+-- Schwächung: Gegner im Umkreis verursachen weniger Schaden, greifen seltener an oder verfehlen öfter.
+local function runDebuff(cast: Cast)
+	local plan = cast.plan
+	local kind = plan.debuffKind
+	local value = plan.debuffValue
+	local seconds = plan.debuffSeconds
+	if kind == nil or value == nil or seconds == nil then
+		return
+	end
+	local radius = plan.debuffRadius or 0
+	local center = cast.root.Position
+	for _, candidate in CombatService.monstersWithin(center, radius) do
+		if SkillGeometry.inCircle(center, radius, candidate.position, candidate.radius) then
+			CombatService.applyMonsterStatus(
+				candidate.id,
+				kind,
+				debuffAgainst(value, candidate),
+				seconds
+			)
+		end
+	end
+end
+
+-- Beschwörung: ein Diener neben dem Wirkenden greift im Takt den nächsten Gegner an.
+local function runSummon(cast: Cast)
+	local plan = cast.plan
+	local factor = plan.factor
+	if factor == nil then
+		return
+	end
+	ClassEffects.summon(cast.player, plan.id, {
+		hits = plan.summonHits or 1,
+		seconds = plan.summonSeconds or 0,
+		interval = plan.summonInterval or 1,
+		maxActive = plan.summonMax,
+	}, function(monsterId: number)
+		CombatService.hitMonster(cast.player, monsterId, factor, {
+			attribute = cast.attribute,
+			skillId = plan.id,
+			indirect = true,
+		})
+	end)
+end
+
+-- Falle: ein oder mehrere Auslöser am Zielpunkt (Minenfeld: Ring um den Zielpunkt); beim Auslösen Schaden und
+-- Festhalten wie bei Bodenflächen.
+local function runTrap(cast: Cast)
+	local plan = cast.plan
+	local position = cast.position
+	local effects = getConfig().classEffects
+	if position == nil or effects == nil then
+		return
+	end
+	local root = cast.root
+	local range = SkillCast.rangeOf(getConfig(), plan.id)
+	local offset = Vector3.new(position.X - root.Position.X, 0, position.Z - root.Position.Z)
+	local center = position
+	if offset.Magnitude > range then
+		center = root.Position + offset.Unit * range
+	end
+	local mines = plan.trapMines
+	for index = 1, mines do
+		local point = center
+		if mines > 1 then
+			local angle = (index - 1) * 2 * math.pi / mines
+			point = center
+				+ Vector3.new(math.cos(angle), 0, math.sin(angle)) * effects.mineSpreadStuds
+		end
+		ClassEffects.trap(cast.player, plan.id, point, {
+			radius = plan.trapRadius or 0,
+			seconds = plan.trapSeconds or 0,
+			maxActive = plan.trapMax,
+		}, function(list: { CombatService.MonsterInfo })
+			local now = os.clock()
+			for _, monster in list do
+				local factor = plan.factor
+				if factor then
+					CombatService.hitMonster(cast.player, monster.id, factor, {
+						attribute = cast.attribute,
+						skillId = plan.id,
+						indirect = true,
+					})
+				end
+				applyStatuses(cast, monster, now)
+			end
+		end)
+	end
+end
+
+-- Reinigung: entfernt Verlangsamung und schädliche Wirkungen vom Wirkenden und heilt (Ziel „ally“ gilt als
+-- der Wirkende selbst, wie bei den Heilungen).
+local function runCleanse(cast: Cast)
+	local plan = cast.plan
+	CombatService.cleansePlayer(cast.player)
+	local factor = plan.factor
+	if factor then
+		heal(
+			cast.player,
+			healAmount(cast.player, cast.found.character, plan.id, factor, cast.found.mainClass),
+			cast.slot,
+			plan.id
+		)
+	end
+end
+
+-- Schutz vor dem tödlichen Treffer (Letzter Segen): einmalig, für die Dauer.
+local function runWard(cast: Cast, now: number)
+	local plan = cast.plan
+	local seconds = plan.wardSeconds
+	if seconds == nil then
+		return
+	end
+	local recipients: { Player } = { cast.player }
+	if plan.wardRadius then
+		recipients = alliesWithin(cast.root.Position, plan.wardRadius)
+	end
+	for _, recipient in recipients do
+		CombatService.applyPlayerStatus(recipient, "ward", 1, seconds)
+		emit("WardGained", { player = recipient, skillId = plan.id, seconds = seconds, time = now })
 	end
 end
 
@@ -938,6 +1117,27 @@ local function execute(cast: Cast, now: number)
 		moveAvatar(root, direction, plan.distance or 0)
 	elseif shape == "buff" then
 		applyBuff(cast, now)
+	elseif shape == "taunt" then
+		runTaunt(cast)
+	elseif shape == "hide" then
+		CombatService.hidePlayer(cast.player, plan.hideSeconds or 0, plan.dropsAggro)
+	elseif shape == "reveal" then
+		CombatService.revealWithin(
+			cast.player,
+			root.Position,
+			plan.revealRadius or 0,
+			plan.revealSeconds or 0
+		)
+	elseif shape == "summon" then
+		runSummon(cast)
+	elseif shape == "debuff" then
+		runDebuff(cast)
+	elseif shape == "trap" then
+		runTrap(cast)
+	elseif shape == "cleanse" then
+		runCleanse(cast)
+	elseif shape == "ward" then
+		runWard(cast, now)
 	elseif shape == "stance" then
 		local seconds = plan.stanceSeconds or 0
 		cast.session.stanceUntil = now + seconds
@@ -1083,6 +1283,10 @@ local function attempt(
 	end
 
 	local plan = SkillCast.plan(cfg, skillId, rank)
+	if plan.requiresHidden and not CombatService.isHidden(player) then
+		finishFailed(skillId, "notHidden") -- nur aus dem Verborgenen einsetzbar (z. B. Großer Coup)
+		return
+	end
 	if phase == "start" and plan.chargeSeconds > 0 then
 		-- Aufladen: Kosten und Abklingzeit zählen erst beim Auslösen (stirbt das Ziel vorher, entfallen sie).
 		session.casting = true
@@ -1288,6 +1492,9 @@ function SkillService.start(): ()
 		error(string.format("%s %s", LOG_PREFIX, tostring(configError)), 0)
 	end
 	config = loadedConfig
+	if loadedConfig.classEffects then
+		ClassEffects.configure(loadedConfig.classEffects)
+	end
 
 	RemoteGateway.on("LearnSkill", function(player: Player, ...: any): ...any
 		local skillId: string = ...
