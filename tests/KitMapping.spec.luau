@@ -20,6 +20,7 @@ local CONFIG: KitMapping.Config = {
 	markerFootprint = 0.75,
 	waystoneHeight = 6,
 	waystoneFootprint = 0.5,
+	mergeMaxCells = 16,
 }
 
 local function cellOf(kind: LevelParser.CellKind, steps: number?): LevelParser.Cell
@@ -76,6 +77,18 @@ tests["readConfig lehnt ungültige Werte mit dem Schlüssel in der Meldung ab"] 
 
 	local flush = KitMapping.readConfig(configWith("waterSurfaceDrop", 0))
 	Expect.truthy(flush, "Absenkung 0 ist erlaubt")
+
+	local noSpan: any = table.clone(CONFIG)
+	noSpan.mergeMaxCells = nil
+	local missing, missingErr = KitMapping.readConfig(noSpan)
+	Expect.isNil(missing, "mergeMaxCells fehlt")
+	Expect.contains(missingErr, "mergeMaxCells", "fehlend: Meldung")
+	local fraction, fractionErr = KitMapping.readConfig(configWith("mergeMaxCells", 2.5))
+	Expect.isNil(fraction, "mergeMaxCells keine ganze Zahl")
+	Expect.contains(fractionErr, "mergeMaxCells", "Bruch: Meldung")
+	local zero, zeroErr = KitMapping.readConfig(configWith("mergeMaxCells", 0))
+	Expect.isNil(zero, "mergeMaxCells 0")
+	Expect.contains(zeroErr, "mergeMaxCells", "Null: Meldung")
 end
 
 tests["Boden, Wand und Block"] = function()
@@ -131,6 +144,9 @@ tests["Markierungen: Boden plus Bauteil mit Tag"] = function()
 		hort = "Hort",
 		exitDown = "ExitDown",
 		exitUp = "ExitUp",
+		portal = "Portal",
+		themeGate = "ThemeGate",
+		bossArena = "BossArena",
 	}
 	for kind, kitName in expected do
 		local pieces = KitMapping.piecesFor(cellOf(kind :: LevelParser.CellKind), CONFIG)
@@ -148,6 +164,75 @@ tests["Markierungen: Boden plus Bauteil mit Tag"] = function()
 	local returnPoint = KitMapping.piecesFor(cellOf("returnPoint"), CONFIG)[2]
 	Expect.equal(returnPoint.height, 0.4, "R: Höhe")
 	Expect.equal(returnPoint.footprint, 0.75, "R: Grundfläche")
+	local arena = KitMapping.piecesFor(cellOf("bossArena"), CONFIG)[2]
+	Expect.equal(arena.footprint, 1, "Arena: ganzes Feld")
+	local gate = KitMapping.piecesFor(cellOf("themeGate"), CONFIG)[2]
+	Expect.equal(gate.footprint, 0.75, "Themen-Tor: Markierungsgröße")
+end
+
+tests["zusammenfassbar sind Böden, Wände, Blöcke, Wasser und die Arena, nichts sonst"] = function()
+	local mergeable: { LevelParser.CellKind } = {
+		"floor",
+		"wall",
+		"block",
+		"water",
+		"bossArena",
+	}
+	for _, kind in mergeable do
+		for _, piece in KitMapping.piecesFor(cellOf(kind, 2), CONFIG) do
+			local isArenaMarker = piece.kitName == "BossArena"
+			local isFloorOrStructure = piece.role ~= "marker"
+			Expect.truthy(isArenaMarker or isFloorOrStructure, kind .. ": Rolle")
+			Expect.equal(piece.mergeable, true, kind .. ": " .. piece.kitName .. " zusammenfassbar")
+		end
+	end
+
+	local single: { LevelParser.CellKind } = {
+		"spawn",
+		"returnPoint",
+		"waystone",
+		"monsterSpawn",
+		"hort",
+		"exitDown",
+		"exitUp",
+		"portal",
+		"themeGate",
+	}
+	for _, kind in single do
+		for _, piece in KitMapping.piecesFor(cellOf(kind), CONFIG) do
+			if piece.kitName ~= "Floor" then
+				Expect.equal(piece.mergeable, false, kind .. ": " .. piece.kitName .. " einzeln")
+			end
+		end
+	end
+end
+
+tests["mergeKey unterscheidet Bauteil, Höhe und Größe"] = function()
+	local wall = KitMapping.piecesFor(cellOf("wall"), CONFIG)[2]
+	local wallAgain =
+		KitMapping.piecesFor({ column = 9, row = 1, kind = "wall", steps = 0 }, CONFIG)[2]
+	Expect.equal(
+		KitMapping.mergeKey(wall),
+		KitMapping.mergeKey(wallAgain),
+		"gleiche Wand, anderes Feld"
+	)
+
+	local block2 = KitMapping.piecesFor(cellOf("block", 2), CONFIG)[2]
+	local block3 = KitMapping.piecesFor(cellOf("block", 3), CONFIG)[2]
+	Expect.truthy(KitMapping.mergeKey(block2) ~= KitMapping.mergeKey(block3), "Block2 gegen Block3")
+	Expect.truthy(KitMapping.mergeKey(wall) ~= KitMapping.mergeKey(block3), "Wand gegen Block")
+
+	local floor = KitMapping.piecesFor(cellOf("floor"), CONFIG)[1]
+	local bed = KitMapping.piecesFor(cellOf("water"), CONFIG)[1]
+	Expect.truthy(KitMapping.mergeKey(floor) ~= KitMapping.mergeKey(bed), "Boden gegen Wasserbett")
+end
+
+tests["Instanznamen tragen den Namensanfang"] = function()
+	for _, kind in { "floor", "wall", "water", "hort", "bossArena", "spawn" } do
+		for _, piece in KitMapping.piecesFor(cellOf(kind :: LevelParser.CellKind), CONFIG) do
+			Expect.equal(piece.partName, piece.namePrefix .. "_3_4", kind .. ": " .. piece.kitName)
+		end
+	end
 end
 
 tests["jedes Bauteil jeder Feldart steht in der Kit-Liste"] = function()
@@ -160,7 +245,7 @@ tests["jedes Bauteil jeder Feldart steht in der Kit-Liste"] = function()
 			Expect.truthy(names[index - 1] < name, "sortiert bei " .. name)
 		end
 	end
-	Expect.equal(#names, 20, "Anzahl Bauteile")
+	Expect.equal(#names, 23, "Anzahl Bauteile")
 
 	local kinds: { LevelParser.CellKind } = {
 		"floor",
@@ -173,6 +258,9 @@ tests["jedes Bauteil jeder Feldart steht in der Kit-Liste"] = function()
 		"hort",
 		"exitDown",
 		"exitUp",
+		"portal",
+		"themeGate",
+		"bossArena",
 	}
 	for _, kind in kinds do
 		for _, piece in KitMapping.piecesFor(cellOf(kind), CONFIG) do

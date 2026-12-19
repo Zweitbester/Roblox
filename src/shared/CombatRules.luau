@@ -33,7 +33,8 @@ export type MonsterConfig = {
 	attribute: number,
 	armor: number,
 	critChance: number,
-	baseXp: number,
+	baseXp: number, -- Grundwert für Stufe 1
+	xpLevelExponent: number, -- XP wachsen mit Gegnerstufe^Exponent
 	eliteXpFactor: number,
 	bodyHeight: number,
 	bodyWidth: number,
@@ -127,6 +128,7 @@ local MONSTER_POSITIVE = {
 	"thinkIntervalSeconds",
 	"respawnSeconds",
 	"baseXp",
+	"xpLevelExponent",
 	"eliteXpFactor",
 	"bodyHeight",
 	"bodyWidth",
@@ -369,17 +371,25 @@ function CombatRules.monsterDefender(
 	}
 end
 
--- Erfahrung für den Sieg über ein Monster (Stufenunterschied nach stats.json, Elite-Faktor).
+-- Erfahrung für den Sieg über ein Monster (T-0023): baseXp × Gegnerstufe^xpLevelExponent × xpFactor,
+-- Elite × eliteXpFactor, Einstiegsbonus (nur mit layer, Ebene 1..), dann Stufenunterschied nach
+-- stats.json; einmal auf ganze Erfahrung gerundet. xpFactor: Familienfaktor des Gegners (Standard 1).
 function CombatRules.monsterXp(
 	progression: Progression.Config,
 	config: Config,
 	playerLevel: number,
 	monsterLevel: number,
-	elite: boolean
+	elite: boolean,
+	xpFactor: number?,
+	layer: number?
 ): number
-	local base = config.monster.baseXp
+	local m = config.monster
+	local base = m.baseXp * monsterLevel ^ m.xpLevelExponent * (xpFactor or 1)
 	if elite then
-		base *= config.monster.eliteXpFactor
+		base *= m.eliteXpFactor
+	end
+	if layer then
+		base *= Progression.starterFactor(progression, layer)
 	end
 	return Progression.xpForKill(progression, base, playerLevel, monsterLevel)
 end

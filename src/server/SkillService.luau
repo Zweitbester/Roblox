@@ -22,6 +22,7 @@ local SkillCast = require(ReplicatedStorage.Shared.SkillCast)
 local SkillGeometry = require(ReplicatedStorage.Shared.SkillGeometry)
 local SkillRules = require(ReplicatedStorage.Shared.SkillRules)
 local CharacterService = require(script.Parent.CharacterService)
+local ClassService = require(script.Parent.ClassService)
 local CombatService = require(script.Parent.CombatService)
 local PlayerData = require(script.Parent.PlayerData)
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
@@ -53,6 +54,7 @@ type Session = {
 	casting: boolean,
 	damageBuff: Buff?,
 	speedBuff: Buff?,
+	reductionBuff: Buff?, -- weniger erlittener Schaden (Klassen-Skills, value = Anteil 0..1)
 	shieldAmount: number,
 	shieldExpiresAt: number,
 	stanceUntil: number,
@@ -65,6 +67,7 @@ type Found = {
 	data: ProfileTemplate.ProfileData,
 	state: SkillRules.State,
 	context: SkillRules.Context,
+	mainClass: string, -- aktive Hauptklasse (ohne Klassen-System: Startklasse)
 }
 
 local SkillService = {}
@@ -132,6 +135,7 @@ local function sessionOf(player: Player): Session
 			casting = false,
 			damageBuff = nil,
 			speedBuff = nil,
+			reductionBuff = nil,
 			shieldAmount = 0,
 			shieldExpiresAt = 0,
 			stanceUntil = 0,
@@ -157,8 +161,15 @@ local function avatarOf(player: Player): (BasePart?, Humanoid?)
 	return root, humanoid
 end
 
-local function contextOf(character: CharacterRules.CharacterData): SkillRules.Context
+-- Kontext einer Figur. Affinität und Klassen-Skills kommen von der aktiven Hauptklasse (ClassService); ohne
+-- gültige Klassensammlung gilt die Startklasse und es gibt keine Klassen-Skills. Zweiter Wert: Hauptklasse.
+local function contextOf(
+	player: Player,
+	character: CharacterRules.CharacterData
+): (SkillRules.Context, string)
 	local races = getRules().races
+	local active = ClassService.getActive(player)
+	local mainClass = if active and active.main then active.main else character.startClass
 	local every = RaceRules.traitValue(races, character.race, EXTRA_POINTS_EVERY_KEY)
 	local max = RaceRules.traitValue(races, character.race, EXTRA_POINTS_MAX_KEY)
 	local extra: SkillRules.ExtraPoints? = nil
@@ -167,9 +178,11 @@ local function contextOf(character: CharacterRules.CharacterData): SkillRules.Co
 	end
 	return {
 		level = character.level,
-		affinities = SkillRules.affinities(getConfig(), character.startClass),
+		affinities = SkillRules.affinities(getConfig(), mainClass),
 		extraPoints = extra,
-	}
+		classSkills = if active then active.unlocked else nil,
+	},
+		mainClass
 end
 
 -- Charakter, Profil und geprüfter Skill-Stand eines Spielers. Zweiter Wert: Antwortcode bei Fehlern
@@ -183,7 +196,7 @@ local function lookup(player: Player): (Found?, string?)
 	if character == nil then
 		return nil, "noCharacter"
 	end
-	local context = contextOf(character)
+	local context, mainClass = contextOf(player, character)
 	local problem = SkillRules.validate(getConfig(), data.skills, context)
 	if problem then
 		if not warnedCorrupt[player] then
@@ -199,7 +212,14 @@ local function lookup(player: Player): (Found?, string?)
 		end
 		return nil, "corrupt"
 	end
-	return { character = character, data = data, state = data.skills, context = context }, nil
+	return {
+		character = character,
+		data = data,
+		state = data.skills,
+		context = context,
+		mainClass = mainClass,
+	},
+		nil
 end
 
 local function buildView(found: Found): SkillView
@@ -218,6 +238,7 @@ local function buildView(found: Found): SkillView
 		slots = table.clone(found.state.slots),
 		affinities = table.clone(found.context.affinities),
 		resetCost = SkillRules.resetCost(cfg, found.state, found.character.level),
+		classSkills = table.clone(found.context.classSkills or {}),
 	}
 end
 
@@ -362,6 +383,7 @@ end
 local function clearEffects(session: Session)
 	session.damageBuff = nil
 	session.speedBuff = nil
+	session.reductionBuff = nil
 	session.shieldAmount = 0
 	session.shieldExpiresAt = 0
 	session.stanceUntil = 0
@@ -404,14 +426,15 @@ local function healAmount(
 	player: Player,
 	character: CharacterRules.CharacterData,
 	skillId: string,
-	factor: number
+	factor: number,
+	mainClass: string
 ): number
 	local summary = CharacterService.summary(player)
 	if summary == nil then
 		return 0
 	end
 	local attacker = CombatRules.playerAttacker(getRules(), getCombat(), character)
-	local attribute = SkillCast.attributeOf(getConfig(), skillId, character.startClass)
+	local attribute = SkillCast.attributeOf(getConfig(), skillId, mainClass)
 	local raw = DerivedStats.healing(
 		getRules().derived,
 		attacker.weaponDamage,
@@ -557,7 +580,14 @@ local function hitAll(cast: Cast, list: { CombatService.MonsterInfo }, now: numb
 	local factor = cast.plan.factor
 	for _, monster in list do
 		if factor then
-			CombatService.hitMonster(cast.player, monster.id, factor, hitOptions(cast, nil, nil))
+			for _ = 1, cast.plan.multiHit do
+				CombatService.hitMonster(
+					cast.player,
+					monster.id,
+					factor,
+					hitOptions(cast, nil, nil)
+				)
+			end
 		end
 		applyStatuses(cast, monster, now)
 	end
@@ -606,14 +636,19 @@ local function runGroundZone(cast: Cast, center: Vector3)
 					table.insert(list, monster)
 				end
 			end
-			if factor then
-				for _, monster in list do
+			local now = os.clock()
+			for _, monster in list do
+				if factor then
 					CombatService.hitMonster(
 						cast.player,
 						monster.id,
 						factor,
 						hitOptions(cast, nil, nil)
 					)
+				end
+				-- Verlangsamung und Festhalten wirken bei der ersten Welle für die Dauer der Fläche.
+				if wave == 1 then
+					applyStatuses(cast, monster, now)
 				end
 			end
 		end
@@ -625,15 +660,16 @@ local function runHealZone(cast: Cast)
 	local seconds = plan.healSeconds
 	local factor = plan.factor
 	local radius = plan.healRadius
-	if seconds == nil or factor == nil or radius == nil then
+	if seconds == nil or factor == nil or (radius == nil and not plan.healSelfOnly) then
 		return
 	end
 	local tick = getConfig().cast.healTickSeconds
-	local ticks = math.max(1, math.floor(seconds / tick + 0.5))
+	local ticks = plan.healTicks or math.max(1, math.floor(seconds / tick + 0.5))
+	local interval = seconds / ticks
 	local perTick = if plan.healTotal then factor / ticks else factor
 	task.spawn(function()
 		for _ = 1, ticks do
-			task.wait(tick)
+			task.wait(interval)
 			if not stillHere(cast.player) then
 				return
 			end
@@ -641,10 +677,15 @@ local function runHealZone(cast: Cast)
 			if root == nil then
 				return
 			end
-			for _, ally in alliesWithin(root.Position, radius) do
+			local recipients: { Player } = { cast.player }
+			if not plan.healSelfOnly and radius then
+				recipients = alliesWithin(root.Position, radius)
+			end
+			for _, ally in recipients do
 				local character = CharacterService.get(ally)
 				if character then
-					local amount = healAmount(ally, character, plan.id, perTick)
+					local amount =
+						healAmount(ally, character, plan.id, perTick, cast.found.mainClass)
 					heal(ally, amount, cast.slot, plan.id)
 				end
 			end
@@ -667,7 +708,14 @@ local function applyBuff(cast: Cast, now: number)
 	for _, recipient in recipients do
 		local session = sessionOf(recipient)
 		-- Gleiche Wirkung aus verschiedenen Quellen stapelt nicht: der höhere Wert gilt, die Dauer wird erneuert.
-		local current = if kind == "damageBonus" then session.damageBuff else session.speedBuff
+		local current: Buff? = nil
+		if kind == "damageBonus" then
+			current = session.damageBuff
+		elseif kind == "damageReduction" then
+			current = session.reductionBuff
+		else
+			current = session.speedBuff
+		end
 		local newValue = value
 		if current and current.expiresAt > now then
 			newValue = math.max(current.value, value)
@@ -675,6 +723,8 @@ local function applyBuff(cast: Cast, now: number)
 		local buff: Buff = { value = newValue, expiresAt = now + seconds }
 		if kind == "damageBonus" then
 			session.damageBuff = buff
+		elseif kind == "damageReduction" then
+			session.reductionBuff = buff
 		else
 			session.speedBuff = buff
 		end
@@ -701,12 +751,14 @@ local function execute(cast: Cast, now: number)
 		if monster then
 			local factor = plan.factor
 			if factor then
-				CombatService.hitMonster(
-					cast.player,
-					monster.id,
-					factor,
-					hitOptions(cast, nil, nil)
-				)
+				for _ = 1, plan.multiHit do
+					CombatService.hitMonster(
+						cast.player,
+						monster.id,
+						factor,
+						hitOptions(cast, nil, nil)
+					)
+				end
 			end
 			applyStatuses(cast, monster, now)
 			runPoison(cast, monster.id)
@@ -717,6 +769,26 @@ local function execute(cast: Cast, now: number)
 		for _, candidate in CombatService.monstersWithin(root.Position, radius) do
 			if
 				SkillGeometry.inCircle(root.Position, radius, candidate.position, candidate.radius)
+			then
+				table.insert(list, candidate)
+			end
+		end
+		hitAll(cast, list, now)
+	elseif shape == "sector" then
+		-- Flächenkegel (Klassen-Skills): alle Gegner im Kegel vor der Figur.
+		local direction = aimDirection(cast)
+		local range = SkillCast.rangeOf(cfg, plan.id)
+		local list: { CombatService.MonsterInfo } = {}
+		for _, candidate in CombatService.monstersWithin(root.Position, range) do
+			if
+				SkillGeometry.inCone(
+					root.Position,
+					direction,
+					plan.coneDegrees or 0,
+					range,
+					candidate.position,
+					candidate.radius
+				)
 			then
 				table.insert(list, candidate)
 			end
@@ -794,7 +866,11 @@ local function execute(cast: Cast, now: number)
 			end
 		end
 	elseif shape == "ground" then
+		-- Ohne Zielpunkt (Fläche um die eigene Figur, Zielart "self") liegt die Mitte an der Figur.
 		local position = cast.position
+		if plan.targeting == "self" then
+			position = root.Position
+		end
 		if position then
 			local range = SkillCast.rangeOf(cfg, plan.id)
 			local offset =
@@ -819,12 +895,14 @@ local function execute(cast: Cast, now: number)
 			end
 			local factor = plan.factor
 			if factor then
-				CombatService.hitMonster(
-					cast.player,
-					monster.id,
-					factor,
-					hitOptions(cast, nil, nil)
-				)
+				for _ = 1, plan.multiHit do
+					CombatService.hitMonster(
+						cast.player,
+						monster.id,
+						factor,
+						hitOptions(cast, nil, nil)
+					)
+				end
 			end
 			applyStatuses(cast, monster, now)
 		end
@@ -860,22 +938,30 @@ local function execute(cast: Cast, now: number)
 		local fraction = plan.shieldFraction
 		local seconds = plan.shieldSeconds
 		if humanoid and fraction and seconds then
-			cast.session.shieldAmount = humanoid.MaxHealth * fraction
-			cast.session.shieldExpiresAt = now + seconds
-			publishBuffs(cast.player, cast.session, now)
-			emit("ShieldGained", {
-				player = cast.player,
-				skillId = plan.id,
-				amount = cast.session.shieldAmount,
-				seconds = seconds,
-			})
+			local amount = humanoid.MaxHealth * fraction
+			local recipients: { Player } = { cast.player }
+			if plan.shieldRadius then
+				recipients = alliesWithin(root.Position, plan.shieldRadius)
+			end
+			for _, recipient in recipients do
+				local session = sessionOf(recipient)
+				session.shieldAmount = amount
+				session.shieldExpiresAt = now + seconds
+				publishBuffs(recipient, session, now)
+				emit("ShieldGained", {
+					player = recipient,
+					skillId = plan.id,
+					amount = amount,
+					seconds = seconds,
+				})
+			end
 		end
 	elseif shape == "heal" then
 		local factor = plan.factor
 		if factor then
 			heal(
 				cast.player,
-				healAmount(cast.player, cast.found.character, plan.id, factor),
+				healAmount(cast.player, cast.found.character, plan.id, factor, cast.found.mainClass),
 				cast.slot,
 				plan.id
 			)
@@ -931,8 +1017,14 @@ local function attempt(
 		finishFailed(skillId, if skillId == nil then "emptySlot" else "dead")
 		return
 	end
-	local rank = SkillRules.effectiveRank(cfg, found.state, skillId, found.context.affinities)
-	local castSkill = cfg.cast.skills[skillId]
+	local rank = SkillRules.usableRank(cfg, found.state, found.context, skillId)
+	local castSkill = SkillRules.castOf(cfg, skillId)
+	local info = SkillRules.skillInfo(cfg, skillId)
+	if castSkill == nil or info == nil or not info.supported then
+		-- Klassen-Skill ohne Ausführung im Server (Beschwörung, Falle, Spott …) oder passiv: ohne Kosten ablehnen.
+		finishFailed(skillId, "unsupported")
+		return
+	end
 	local pools = refreshPools(player, session, now)
 	if pools == nil then
 		finishFailed(skillId, "noCharacter")
@@ -1036,7 +1128,7 @@ local function attempt(
 		root = root,
 		monster = monster,
 		position = position,
-		attribute = SkillCast.attributeOf(cfg, skillId, found.character.startClass),
+		attribute = SkillCast.attributeOf(cfg, skillId, found.mainClass),
 	}, now)
 end
 
@@ -1079,6 +1171,11 @@ local modifiers: CombatService.Modifiers = {
 				})
 			end
 			return 0
+		end
+		-- Schadensminderung (Klassen-Skills) wirkt vor dem Schild.
+		local reduction = session.reductionBuff
+		if reduction and reduction.expiresAt > now then
+			amount *= math.max(0, 1 - reduction.value)
 		end
 		if session.shieldExpiresAt > now and session.shieldAmount > 0 then
 			local absorbed = math.min(session.shieldAmount, amount)
@@ -1173,7 +1270,8 @@ function SkillService.start(): ()
 	local loadedConfig, configError = SkillRules.load(
 		balanceModule("skills"),
 		balanceModule("skillCast"),
-		balanceModule("classes")
+		balanceModule("classes"),
+		balanceModule("classSkills")
 	)
 	if loadedConfig == nil then
 		error(string.format("%s %s", LOG_PREFIX, tostring(configError)), 0)
@@ -1203,6 +1301,23 @@ function SkillService.start(): ()
 		end
 	end)
 	PlayerData.onLoaded(function(player: Player)
+		pushView(player)
+	end)
+	-- Klassenwechsel, Rangaufstieg, Kombination: Klassen-Skills, die nicht mehr freigeschaltet sind, verlassen
+	-- die Slots (die Slots bleiben leer, nichts geht verloren), dann bekommt der Client die neue Ansicht.
+	ClassService.onEvent(function(eventName: string, data: { [string]: any })
+		if eventName ~= "ClassesChanged" or typeof(data.player) ~= "Instance" then
+			return
+		end
+		local player = data.player :: Player
+		local found = lookup(player)
+		if found then
+			local pruned, removed =
+				SkillRules.pruneClassSlots(getConfig(), found.state, found.context)
+			if removed then
+				found.data.skills = pruned
+			end
+		end
 		pushView(player)
 	end)
 

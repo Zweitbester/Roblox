@@ -110,5 +110,205 @@
   "Skill.Answer.questCap": {
     "de": "Du hast alle Aufgaben-Skillpunkte erhalten.",
     "en": "You already received all quest skill points."
+  },
+  "Class.Answer.ok": {
+    "de": "Erledigt.",
+    "en": "Done."
+  },
+  "Class.Answer.notLoaded": {
+    "de": "Dein Spielstand ist noch nicht geladen.",
+    "en": "Your progress is not loaded yet."
+  },
+  "Class.Answer.noCharacter": {
+    "de": "Erstelle zuerst einen Charakter.",
+    "en": "Create a character first."
+  },
+  "Class.Answer.corrupt": {
+    "de": "Deine Klassendaten sind beschädigt. Es wurde nichts geändert.",
+    "en": "Your class data is damaged. Nothing was changed."
+  },
+  "Class.Answer.invalid": {
+    "de": "Ungültige Eingabe.",
+    "en": "Invalid input."
+  },
+  "Class.Answer.unknownClass": {
+    "de": "Diese Klasse gibt es nicht.",
+    "en": "That class does not exist."
+  },
+  "Class.Answer.notOwned": {
+    "de": "Diese Klasse gehört nicht zu deiner Sammlung.",
+    "en": "That class is not in your collection."
+  },
+  "Class.Answer.sameClass": {
+    "de": "Haupt- und Nebenklasse müssen verschieden sein.",
+    "en": "Main and sub class must differ."
+  },
+  "Class.Answer.inCombat": {
+    "de": "Im Kampf kannst du die Klasse nicht wechseln.",
+    "en": "You cannot change class during combat."
+  },
+  "Class.Answer.notAllowedHere": {
+    "de": "Das geht hier nicht. Suche eine Stadt oder einen Ordenssaal auf.",
+    "en": "Not possible here. Visit a town or order hall."
+  },
+  "Class.Answer.unknownRecipe": {
+    "de": "Dieses Rezept gibt es nicht.",
+    "en": "That recipe does not exist."
+  },
+  "Class.Answer.inputsMismatch": {
+    "de": "Diese Klassen passen nicht zum Rezept.",
+    "en": "These classes do not match the recipe."
+  },
+  "Class.Answer.recipeUnknown": {
+    "de": "Du kennst dieses Rezept noch nicht.",
+    "en": "You do not know this recipe yet."
+  },
+  "Class.Answer.notMastered": {
+    "de": "Beide Klassen brauchen Meisterschaft (Rang 10).",
+    "en": "Both classes need mastery (rank 10)."
+  },
+  "Class.Answer.alreadyOwned": {
+    "de": "Diese Klasse besitzt du schon.",
+    "en": "You already own that class."
+  },
+  "Class.Answer.tooLowLevel": {
+    "de": "Deine Stufe ist dafür zu niedrig.",
+    "en": "Your level is too low."
+  },
+  "Class.Answer.cooldown": {
+    "de": "Du hast vor kurzem erst eine epische Klasse kombiniert. Warte noch.",
+    "en": "You combined an epic class recently. Please wait."
+  },
+  "Class.Answer.noGold": {
+    "de": "Nicht genug Gold.",
+    "en": "Not enough gold."
+  },
+  "Class.Answer.requirementMissing": {
+    "de": "Es fehlt noch eine Voraussetzung (Material, Prüfung, Einklangsstein oder Gruppenprüfung).",
+    "en": "A requirement is missing (material, exam, attunement stone or group exam)."
+  },
+  "Class.Answer.unavailable": {
+    "de": "Das ist noch nicht verfügbar.",
+    "en": "That is not available yet."
+  },
+  "Class.Answer.noBook": {
+    "de": "Du hast kein passendes Klassenbuch.",
+    "en": "You do not have a matching class book."
+  },
+  "Class.Answer.unknownQuality": {
+    "de": "Dieses Buch hat eine unbekannte Qualität.",
+    "en": "This book has an unknown quality."
+  },
+  "Class.Answer.notTransferable": {
+    "de": "Diese Klasse kann nicht weitergegeben werden.",
+    "en": "This class cannot be passed on."
+  },
+  "Class.Answer.trainingOnly": {
+    "de": "Diese Klasse lässt sich nur im Training weitergeben.",
+    "en": "This class can only be taught in training."
+  },
+  "Class.Answer.bookNotAllowed": {
+    "de": "Für diese Klasse gibt es kein Buch.",
+    "en": "There is no book for this class."
+  },
+  "Class.Answer.alreadyKnown": {
+    "de": "Du kennst diese Klasse schon.",
+    "en": "You already know this class."
+  },
+  "Class.Answer.busy": {
+    "de": "Es läuft schon ein Training.",
+    "en": "A training is already running."
+  },
+  "Class.Answer.noOffer": {
+    "de": "Es gibt kein Trainingsangebot (mehr).",
+    "en": "There is no training offer (any more)."
+  },
+  "Class.Answer.unknownPlayer": {
+    "de": "Dieser Spieler ist nicht hier.",
+    "en": "That player is not here."
+  },
+  "Class.Answer.tooFar": {
+    "de": "Ihr seid zu weit voneinander entfernt.",
+    "en": "You are too far apart."
+  },
+  "Class.Answer.teacherNotMaster": {
+    "de": "Der Lehrer braucht Meisterschaft in dieser Klasse.",
+    "en": "The teacher needs mastery in this class."
+  },
+  "Class.Answer.studentLimit": {
+    "de": "Du hast diese Klasse heute schon geübt.",
+    "en": "You already practised this class today."
+  },
+  "Class.Answer.teacherLimit": {
+    "de": "Der Lehrer hat heute schon genug Schüler.",
+    "en": "The teacher already has enough students today."
+  },
+  "Class.Answer.epicTeacherLimit": {
+    "de": "Der Lehrer hat in den letzten Tagen schon eine epische Klasse weitergegeben.",
+    "en": "The teacher recently passed on an epic class."
+  },
+  "Class.Answer.capReached": {
+    "de": "Mehr als die Obergrenze lässt sich nicht weitergeben. Den Rest erspielst du dir.",
+    "en": "More cannot be passed on. Earn the rest yourself."
+  },
+  "Class.Answer.needsInputRank": {
+    "de": "Du brauchst eine Eingangsklasse auf Rang 10.",
+    "en": "You need an input class at rank 10."
+  },
+  "Class.Answer.tooShort": {
+    "de": "Das Training war zu kurz.",
+    "en": "The training was too short."
+  },
+  "Class.Answer.noSession": {
+    "de": "Es läuft kein Training.",
+    "en": "No training is running."
+  },
+  "Class.Answer.taskMissing": {
+    "de": "Die Aufgabe oder Prüfung fehlt noch.",
+    "en": "The task or exam is still missing."
+  },
+  "Class.Answer.needsBase": {
+    "de": "Deine Grundklasse braucht dafür einen höheren Rang.",
+    "en": "Your base class needs a higher rank."
+  },
+  "Class.Answer.needsPrevious": {
+    "de": "Die Vorstufe braucht dafür Meisterschaft.",
+    "en": "The previous stage needs mastery."
+  },
+  "Class.Answer.legendary": {
+    "de": "Legendäre Klassen gibt es nur über Meilensteine.",
+    "en": "Legendary classes come from milestones only."
+  },
+  "Class.Answer.needsRecipe": {
+    "de": "Diese Klasse entsteht nur durch Kombination.",
+    "en": "This class can only be made by combining."
+  },
+  "Class.Answer.alreadyLegend": {
+    "de": "Du besitzt schon eine legendäre Klasse.",
+    "en": "You already own a legendary class."
+  },
+  "Class.Answer.worldStateUnavailable": {
+    "de": "Der Weltzustand ist gerade nicht erreichbar.",
+    "en": "The world state is currently unavailable."
+  },
+  "Class.Answer.claimDenied": {
+    "de": "Diese legendäre Klasse ist schon vergeben.",
+    "en": "This legendary class is already taken."
+  },
+  "Class.Answer.notLegendary": {
+    "de": "Das ist keine legendäre Klasse.",
+    "en": "That is not a legendary class."
+  },
+  "Skill.Answer.passive": {
+    "de": "Passive Fähigkeiten brauchen keinen Slot.",
+    "en": "Passive abilities do not need a slot."
+  },
+  "Skill.Answer.subLimit": {
+    "de": "Aus der Nebenklasse passen höchstens zwei Skills in die Leiste.",
+    "en": "At most two sub class skills fit on the bar."
+  },
+  "Skill.Reject.unsupported": {
+    "de": "Dieser Skill ist noch nicht einsetzbar.",
+    "en": "This skill cannot be used yet."
   }
 }

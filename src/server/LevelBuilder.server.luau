@@ -1,20 +1,19 @@
 --!strict
 -- LevelBuilder: baut beim Serverstart aus dem ASCII-Level eine Welt aus verankerten Parts.
--- Quelle: ReplicatedStorage.Data.levels.<LEVEL_NAME> (StringValue aus data/levels/<name>.txt)
+-- Quelle: Ebenenliste data/world/layers.json (Ebene -> Typ -> Level), Auswahl, Parsen und Regelprüfung: LevelLoader;
+-- Level-Text: ReplicatedStorage.Data.levels.<Name> (StringValue aus data/levels/<name>.txt)
 -- Maße: ReplicatedStorage.Data.balance.world (aus data/balance/world.json)
 -- Koordinaten: Levelmitte = Weltursprung, Bodenoberkante bei Y = 0, Reihe nach unten = +Z.
--- Zeichen -> Bauteile: KitMapping; Bauen (Kit-Modell oder Platzhalter): KitImporter.
+-- Zeichen -> Bauteile: KitMapping; Bauen (Kit-Modell oder Platzhalter, mit Zusammenfassen): KitImporter.
 -- Details: design/tech/architecture.md, Abschnitte „Level-Format und Aufbau“ und „Modular-Kit“.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local KitMapping = require(ReplicatedStorage.Shared.KitMapping)
-local LevelParser = require(ReplicatedStorage.Shared.LevelParser)
-local KitImporter = require(ServerScriptService.Server.KitImporter)
+local KitImporter = require(script.Parent.KitImporter)
+local LevelLoader = require(script.Parent.LevelLoader)
 
-local LEVEL_NAME = "testwelt"
 local LEVEL_FOLDER_NAME = "Level"
 local LOG_PREFIX = "[LevelBuilder]"
 
@@ -40,23 +39,33 @@ local function readWorldConfig(): KitMapping.Config
 	return config
 end
 
-local function readLevel(): LevelParser.Level
+-- Welches Level gebaut wird, steht in data/world/layers.json (devLevel oder buildLayer).
+local function loadLevel(): LevelLoader.Loaded
 	local data = findChildOfClass(ReplicatedStorage, "Data", "Folder")
 	local levels = findChildOfClass(data, "levels", "Folder")
-	local source = findChildOfClass(levels, LEVEL_NAME, "StringValue") :: StringValue
-	local level, err = LevelParser.parse(source.Value)
-	if level == nil then
-		local reason = err or "unbekannter Fehler"
-		error(failure(string.format("Level %q ist ungültig: %s", LEVEL_NAME, reason)), 0)
+	local worldData = findChildOfClass(data, "world", "Folder")
+	local function readModule(name: string): any
+		return require(findChildOfClass(worldData, name, "ModuleScript") :: ModuleScript)
 	end
-	return level
+	local loaded, err = LevelLoader.load({
+		layersRaw = readModule("layers"),
+		settlementsRaw = readModule("settlements"),
+		placesRaw = readModule("places"),
+		levels = levels,
+	})
+	if loaded == nil then
+		error(failure(err or "unbekannter Fehler"), 0)
+	end
+	return loaded
 end
 
 -- Erst alles prüfen und vollständig aufbauen, dann in einem Schritt einhängen:
 -- Bei einem Fehler entsteht keine halbe Welt.
 local world = readWorldConfig()
-local level = readLevel()
-local folder, stats = KitImporter.build(level, world, KitImporter.defaultRoots(), LEVEL_FOLDER_NAME)
+local loaded = loadLevel()
+local level = loaded.level
+local folder, stats =
+	KitImporter.build(level, world, KitImporter.defaultRoots(), LEVEL_FOLDER_NAME, { merge = true })
 
 local oldFolder = Workspace:FindFirstChild(LEVEL_FOLDER_NAME)
 if oldFolder ~= nil then
@@ -64,14 +73,20 @@ if oldFolder ~= nil then
 end
 folder.Parent = Workspace
 
+local layerInfo = ""
+if loaded.layer ~= nil and loaded.kind ~= nil then
+	layerInfo = string.format(" (Ebene %d, Typ %s)", loaded.layer, loaded.kind)
+end
 local summary = string.format(
-	"%s Level %q gebaut: %d x %d Felder, %d Bauteile (%d aus dem Kit, %d Platzhalter).",
+	"%s Level %q%s gebaut: %d x %d Felder, %d Bauteile (%d aus dem Kit, %d Platzhalter, %d durch Zusammenfassen gespart).",
 	LOG_PREFIX,
-	LEVEL_NAME,
+	loaded.levelName,
+	layerInfo,
 	level.width,
 	level.height,
 	stats.parts,
 	stats.fromKit,
-	stats.placeholders
+	stats.placeholders,
+	stats.mergedAway
 )
 print(summary)

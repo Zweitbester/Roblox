@@ -58,7 +58,7 @@ export type Plan = {
 	poisonTicks: number?,
 	poisonTickFactor: number?,
 	poisonSeconds: number?,
-	buffKind: string?, -- "damageBonus" oder "attackSpeed"
+	buffKind: string?, -- "damageBonus", "attackSpeed" oder "damageReduction" (Klassen-Skills)
 	buffValue: number?,
 	buffSeconds: number?,
 	buffRadius: number?,
@@ -68,6 +68,10 @@ export type Plan = {
 	healTotal: boolean, -- Heilfaktor gilt für die ganze Dauer (Segenskreis)
 	healSeconds: number?,
 	healRadius: number?,
+	multiHit: number, -- Treffer je Ziel in einem Schlag (Klassen-Skills mit hits, sonst 1)
+	healTicks: number?, -- Zahl der Heiltakte (Klassen-Skills mit ticks), sonst aus healTickSeconds
+	healSelfOnly: boolean, -- Heilung über Zeit nur auf den Wirkenden (Ziel „ally“ gilt als „self“)
+	shieldRadius: number?, -- Gruppenschild: Spieler im Umkreis
 }
 
 -- Eingabe der Prüfung einer Einsatz-Absicht.
@@ -104,7 +108,7 @@ local function atRank(base: any, perRank: any, rank: number): number?
 end
 
 local function info(config: SkillRules.Config, skillId: string): SkillRules.SkillInfo
-	local result = config.skills[skillId]
+	local result = SkillRules.skillInfo(config, skillId)
 	assert(result, "SkillCast: unbekannter Skill " .. skillId)
 	return result
 end
@@ -137,7 +141,8 @@ end
 -- Reichweite des Skills in Studs (ohne Toleranz); 0 für Skills ohne Ziel.
 function SkillCast.rangeOf(config: SkillRules.Config, skillId: string): number
 	local skill = info(config, skillId)
-	local cast = config.cast.skills[skillId]
+	local cast = SkillRules.castOf(config, skillId)
+	assert(cast, "SkillCast: keine Einsatzdaten für " .. skillId)
 	local range = cast.rangeStuds
 		or skill.def.rangeStuds
 		or skill.def.maxRangeStuds
@@ -287,9 +292,114 @@ function SkillCast.checkUse(config: SkillRules.Config, check: UseCheck): (boolea
 	return true, "ok"
 end
 
+local BUFF_KINDS = {
+	damageDealt = "damageBonus",
+	attackSpeed = "attackSpeed",
+	damageTakenReduction = "damageReduction",
+}
+
+-- Wirkungsplan eines Klassen-Skills (classSkills.json, keine Ränge): übersetzt die Daten in dieselben
+-- Plan-Felder wie bei Zweig-Skills, damit SkillService sie ohne Sonderweg ausführt. Nur für Skills mit
+-- shape ~= "unsupported" / "passive" sinnvoll; sonst ein Plan ohne Wirkung.
+local function planClass(skill: SkillRules.SkillInfo): Plan
+	local def = skill.def
+	local cast = skill.cast :: SkillRules.CastSkill
+	local plan: Plan = {
+		id = skill.id,
+		branch = skill.branch,
+		rank = 1,
+		targeting = cast.targeting,
+		shape = cast.shape,
+		factor = if type(def.factor) == "number" then def.factor else nil,
+		hits = 1,
+		hitIntervalSeconds = 0,
+		chargeSeconds = if type(def.castSeconds) == "number" then def.castSeconds else 0,
+		healTotal = false,
+		multiHit = 1,
+		healSelfOnly = false,
+	}
+	local hits = if type(def.hits) == "number" and def.hits >= 1 then math.floor(def.hits) else 1
+	local duration: number? = if type(def.durationSeconds) == "number"
+		then def.durationSeconds
+		else nil
+	local kind: string = def.kind
+
+	if kind == "strike" then
+		plan.multiHit = hits
+		plan.distance = def.dashStuds
+		plan.knockbackStuds = def.knockbackStuds
+		plan.slow = def.slow
+		plan.slowSeconds = def.slowSeconds
+		plan.rootSeconds = def.rootSeconds
+		if type(def.dotTicks) == "number" then
+			plan.poisonTicks = def.dotTicks
+			plan.poisonTickFactor = def.dotFactor
+			plan.poisonSeconds = def.dotSeconds
+		end
+		if
+			type(def.armorBreak) == "table"
+			and type(def.armorBreak.damageTakenBonus) == "number"
+		then
+			plan.markBonus = def.armorBreak.damageTakenBonus
+			plan.markSeconds = def.armorBreak.seconds
+		end
+	elseif kind == "area" or kind == "zone" then
+		plan.radius = def.radiusStuds
+		plan.knockbackStuds = def.knockbackStuds
+		if cast.shape == "sector" then
+			plan.coneDegrees = def.coneDegrees
+			plan.multiHit = hits
+		elseif cast.shape == "line" then
+			plan.length = def.lengthStuds
+			plan.multiHit = hits
+		elseif cast.shape == "circle" then
+			plan.multiHit = hits
+		else
+			-- Bodenfläche (ground): Wellen im Abstand Dauer / Wellenzahl; Verlangsamung und Festhalten
+			-- wirken bei der ersten Welle für die Dauer der Fläche.
+			plan.hits = hits
+			if hits > 1 and duration then
+				plan.hitIntervalSeconds = duration / hits
+			end
+			plan.slow = def.slow
+			plan.slowSeconds = duration
+			plan.rootSeconds = def.rootSeconds
+		end
+	elseif kind == "heal" then
+		plan.healSeconds = duration
+		plan.healRadius = def.radiusStuds
+		plan.healTotal = duration ~= nil
+		plan.healSelfOnly = def.target ~= "group"
+		if type(def.ticks) == "number" and def.ticks >= 1 then
+			plan.healTicks = math.floor(def.ticks)
+		end
+	elseif kind == "shield" then
+		local fraction = def.absorbFractionOfCasterMaxHp
+		if type(fraction) ~= "number" then
+			fraction = def.absorbFractionOfTargetMaxHp
+		end
+		plan.shieldFraction = if type(fraction) == "number" then fraction else nil
+		plan.shieldSeconds = duration
+		if def.target == "group" then
+			plan.shieldRadius = def.radiusStuds
+		end
+	elseif kind == "buff" then
+		plan.buffKind = BUFF_KINDS[def.effect]
+		plan.buffValue = def.value
+		plan.buffSeconds = duration
+		if def.target == "group" then
+			plan.buffRadius = def.radiusStuds
+		end
+	end
+	return plan
+end
+
 -- Wirkungsplan eines Skills bei einem Rang (alle Zahlen aus skills.json; „je Rang“-Zuwächse ab Rang 2).
 function SkillCast.plan(config: SkillRules.Config, skillId: string, rank: number): Plan
 	local skill = info(config, skillId)
+	if skill.isClass then
+		return planClass(skill)
+	end
 	local def = skill.def
 	local cast = config.cast.skills[skillId]
 
@@ -304,6 +414,8 @@ function SkillCast.plan(config: SkillRules.Config, skillId: string, rank: number
 		hitIntervalSeconds = 0,
 		chargeSeconds = if type(def.chargeSeconds) == "number" then def.chargeSeconds else 0,
 		healTotal = def.factorPer == "total",
+		multiHit = 1,
+		healSelfOnly = false,
 	}
 
 	-- Bodenflächen: Wellen (Pfeilhagel) oder Takte (Flammensäule).

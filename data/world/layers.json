@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "source": "T-0024; Typen folgen dem Weltplan (design/world/world-plan.md), Ebenen mit Dorf aus settlements.json. Die Level-Dateien liegen in data/levels/<level>.txt. buildLayer 0 = devLevel bauen (ohne Ebenenregeln), sonst die Ebene aus layers.",
+  "devLevel": "testwelt",
+  "buildLayer": 0,
+  "layers": []
+}

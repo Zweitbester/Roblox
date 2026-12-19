@@ -370,21 +370,36 @@ tests["scaleDamage: Schaden × Faktor, neu gerundet, Ausgang bleibt, nie negativ
 	Expect.equal(tiny.damage, 1, "positiver Schaden bleibt mindestens 1")
 end
 
-tests["monsterXp: Grundwert, Elite-Faktor, Abzug für viel schwächere Gegner"] = function()
+tests["monsterXp: 3,5 × Stufe^1,1 gerundet, Elite-Faktor, Familienfaktor, Abzug für viel schwächere Gegner"] = function()
 	local r = rules()
 	local config = combat()
 	local base = config.monster.baseXp
-	Expect.equal(CombatRules.monsterXp(r.progression, config, 1, 1, false), base, "gleiche Stufe")
+	local exponent = config.monster.xpLevelExponent
+	Expect.equal(CombatRules.monsterXp(r.progression, config, 1, 1, false), 4, "Stufe 1: 3,5 -> 4")
+	local level10 = math.floor(base * 10 ^ exponent + 0.5)
+	Expect.equal(
+		CombatRules.monsterXp(r.progression, config, 10, 10, false),
+		level10,
+		"Stufe 10 gleiche Stufe"
+	)
+	Expect.equal(level10, 44, "3,5 × 10^1,1 = 44,06")
 	Expect.equal(
 		CombatRules.monsterXp(r.progression, config, 1, 1, true),
-		base * config.monster.eliteXpFactor,
+		math.floor(base * config.monster.eliteXpFactor + 0.5),
 		"Elite"
+	)
+	Expect.equal(
+		CombatRules.monsterXp(r.progression, config, 10, 10, false, 0.5),
+		math.floor(base * 10 ^ exponent * 0.5 + 0.5),
+		"Familienfaktor"
 	)
 	Expect.equal(
 		CombatRules.monsterXp(r.progression, config, 20, 1, false),
 		math.floor(base * 0.1 + 0.5),
 		"Mindestfaktor 10 %"
 	)
+	local withBonus = CombatRules.monsterXp(r.progression, config, 10, 10, false, 1, 1)
+	Expect.truthy(withBonus > level10, "Einstiegsbonus in Ebene 1")
 end
 
 return tests

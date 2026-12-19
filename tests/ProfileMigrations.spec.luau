@@ -1,8 +1,11 @@
 --!strict
 -- Tests für ReplicatedStorage.Shared.ProfileMigrations (T-0016; Testliste aus architecture.md „Spielerprofil“).
+-- Stand: Version 4 (v3 -> v4: Klassensammlung, T-0028).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ClassState = require(ReplicatedStorage.Shared.ClassState)
+local ClassTestData = require(script.Parent.ClassTestData)
 local Expect = require(script.Parent.Expect)
 local ProfileMigrations = require(ReplicatedStorage.Shared.ProfileMigrations)
 
@@ -10,6 +13,23 @@ local tests: { [string]: () -> () } = {}
 
 local function emptySkills(): { [string]: any }
 	return { ranks = {}, slots = {}, questPoints = 0, resetUsed = false }
+end
+
+local function emptyClasses(): { [string]: any }
+	return { owned = {}, recipes = {}, training = { day = 0, learned = {}, taught = 0 } }
+end
+
+local function profileV3(): { [string]: any }
+	local profile = {
+		v = 3,
+		gold = 250,
+		stacks = {},
+		items = {},
+		anwaerter = {},
+		cooldowns = {},
+		skills = emptySkills(),
+	}
+	return profile
 end
 
 local function profileV1(): { [string]: any }
@@ -22,19 +42,20 @@ local function profileV1(): { [string]: any }
 	}
 end
 
-tests["aktuelle Version ist 3"] = function()
-	Expect.equal(ProfileMigrations.CURRENT_VERSION, 3, "CURRENT_VERSION")
+tests["aktuelle Version ist 4"] = function()
+	Expect.equal(ProfileMigrations.CURRENT_VERSION, 4, "CURRENT_VERSION")
 end
 
-tests["v1 ohne neue Felder wird zu v3 mit leeren Tabellen und Skill-Stand, Rest unverändert"] = function()
+tests["v1 ohne neue Felder wird zu v4 mit leeren Tabellen, Skill-Stand und Klassensammlung, Rest unverändert"] = function()
 	local migrated, err = ProfileMigrations.migrate(profileV1())
 	Expect.isNil(err, "Fehler")
 	assert(migrated, "Profil fehlt")
 	local expected = profileV1()
-	expected.v = 3
+	expected.v = 4
 	expected.anwaerter = {}
 	expected.cooldowns = {}
 	expected.skills = emptySkills()
+	expected.classes = emptyClasses()
 	Expect.deepEqual(migrated, expected, "migriertes Profil")
 end
 
@@ -65,7 +86,7 @@ tests["v2 -> v3: leeres skills (Grundprofil v2) bekommt ranks, slots, questPoint
 	local migrated, err = ProfileMigrations.migrate(input)
 	Expect.isNil(err, "Fehler")
 	assert(migrated, "Profil fehlt")
-	Expect.equal(migrated.v, 3, "Version")
+	Expect.equal(migrated.v, 4, "Version")
 	Expect.deepEqual(migrated.skills, emptySkills(), "Skill-Stand")
 	Expect.deepEqual(input.skills, {}, "Eingabe unverändert")
 end
@@ -95,7 +116,119 @@ tests["v2 -> v3: beschädigtes skills (keine Tabelle) wird nicht überschrieben"
 	local migrated = ProfileMigrations.migrate(input)
 	assert(migrated, "Profil fehlt")
 	Expect.equal(migrated.skills, "kaputt", "unverändert, validate meldet es später")
-	Expect.equal(migrated.v, 3, "Version trotzdem 3")
+	Expect.equal(migrated.v, 4, "Version trotzdem 4")
+end
+
+tests["v3 -> v4: leeres Profil bekommt eine leere Klassensammlung, nichts sonst ändert sich"] = function()
+	local input = profileV3()
+	local migrated, err = ProfileMigrations.migrate(input)
+	Expect.isNil(err, "Fehler")
+	assert(migrated, "Profil fehlt")
+	Expect.equal(migrated.v, 4, "Version")
+	Expect.deepEqual(migrated.classes, emptyClasses(), "Klassensammlung")
+	local expected = profileV3()
+	expected.v = 4
+	expected.classes = emptyClasses()
+	Expect.deepEqual(migrated, expected, "Rest unverändert")
+	Expect.deepEqual(input, profileV3(), "Eingabe unverändert")
+end
+
+tests["v3 -> v4: Charakter mit Startklasse beginnt mit dieser Klasse als Hauptklasse (voll gelernt, Rang 1)"] = function()
+	local input = profileV3()
+	input.character =
+		{ race = "mensch", startClass = "krieger", level = 7, experience = 40, freePoints = 0 }
+	local migrated = ProfileMigrations.migrate(input)
+	assert(migrated, "Profil fehlt")
+	Expect.deepEqual(migrated.classes.owned, { krieger = { kp = 0 } }, "Sammlung")
+	Expect.equal(migrated.classes.main, "krieger", "Hauptklasse")
+	Expect.isNil(migrated.classes.sub, "keine Nebenklasse")
+	Expect.deepEqual(migrated.character, input.character, "Charakter unverändert")
+	local catalog = ClassTestData.catalog()
+	Expect.isNil(ClassState.validate(catalog, migrated.classes), "gültiger Stand für ClassState")
+	Expect.equal(ClassState.rankOf(catalog, migrated.classes, "krieger"), 1, "Rang 1")
+end
+
+tests["v3 -> v4: ohne Charakter oder mit ungültiger Startklasse wird nichts erfunden"] = function()
+	local noCharacter = ProfileMigrations.migrate(profileV3())
+	assert(noCharacter, "Profil fehlt")
+	Expect.deepEqual(noCharacter.classes.owned, {}, "ohne Charakter")
+	Expect.isNil(noCharacter.classes.main, "keine Hauptklasse")
+
+	local broken = profileV3()
+	broken.character = { startClass = 5 }
+	local migratedBroken = ProfileMigrations.migrate(broken)
+	assert(migratedBroken, "Profil fehlt")
+	Expect.deepEqual(migratedBroken.classes.owned, {}, "Startklasse keine Zeichenkette")
+
+	local brokenCharacter = profileV3()
+	brokenCharacter.character = "kaputt"
+	local migratedCharacter = ProfileMigrations.migrate(brokenCharacter)
+	assert(migratedCharacter, "Profil fehlt")
+	Expect.deepEqual(migratedCharacter.classes.owned, {}, "Charakter keine Tabelle")
+	Expect.equal(migratedCharacter.character, "kaputt", "Charakter bleibt")
+end
+
+tests["v3 -> v4: vorhandene classes-Einträge bleiben, nur Fehlendes wird ergänzt"] = function()
+	local input = profileV3()
+	input.character = { startClass = "krieger" }
+	input.classes = {
+		owned = { magier = { kp = 120 } },
+		main = "magier",
+		training = { taught = 2 },
+	}
+	local migrated = ProfileMigrations.migrate(input)
+	assert(migrated, "Profil fehlt")
+	Expect.deepEqual(
+		migrated.classes.owned,
+		{ magier = { kp = 120 } },
+		"Sammlung nicht um die Startklasse ergänzt"
+	)
+	Expect.equal(migrated.classes.main, "magier", "Hauptklasse bleibt")
+	Expect.deepEqual(migrated.classes.recipes, {}, "recipes ergänzt")
+	Expect.deepEqual(
+		migrated.classes.training,
+		{ day = 0, learned = {}, taught = 2 },
+		"training ergänzt, taught bleibt"
+	)
+	Expect.equal(input.classes.recipes, nil, "Eingabe unverändert")
+
+	local withRecipes = profileV3()
+	withRecipes.classes = { owned = {}, recipes = { templer = true }, lastEpicCombineAt = 123 }
+	local kept = ProfileMigrations.migrate(withRecipes)
+	assert(kept, "Profil fehlt")
+	Expect.deepEqual(kept.classes.recipes, { templer = true }, "Rezepte bleiben")
+	Expect.equal(kept.classes.lastEpicCombineAt, 123, "lastEpicCombineAt bleibt")
+end
+
+tests["v3 -> v4: leere Sammlung mit Hauptklasse wird nicht neu gesetzt"] = function()
+	local input = profileV3()
+	input.character = { startClass = "krieger" }
+	input.classes = { owned = {}, main = "magier" }
+	local migrated = ProfileMigrations.migrate(input)
+	assert(migrated, "Profil fehlt")
+	Expect.deepEqual(migrated.classes.owned, {}, "nichts ergänzt")
+	Expect.equal(migrated.classes.main, "magier", "Hauptklasse bleibt")
+end
+
+tests["v3 -> v4: beschädigtes classes (keine Tabelle) wird nicht überschrieben"] = function()
+	local input = profileV3()
+	input.character = { startClass = "krieger" }
+	input.classes = "kaputt"
+	local migrated = ProfileMigrations.migrate(input)
+	assert(migrated, "Profil fehlt")
+	Expect.equal(migrated.classes, "kaputt", "unverändert, ClassState.validate meldet es später")
+	Expect.equal(migrated.v, 4, "Version trotzdem 4")
+end
+
+tests["v4 bleibt unverändert und wird nicht erneut mit der Startklasse befüllt"] = function()
+	local input = profileV3()
+	input.v = 4
+	input.character = { startClass = "krieger" }
+	input.classes = emptyClasses()
+	local migrated = ProfileMigrations.migrate(input)
+	assert(migrated, "Profil fehlt")
+	Expect.deepEqual(migrated, input, "gleicher Inhalt")
+	Expect.truthy(migrated ~= input, "Kopie")
 end
 
 tests["Version größer als CURRENT_VERSION wird abgelehnt"] = function()

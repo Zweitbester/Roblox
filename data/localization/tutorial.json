@@ -1,0 +1,68 @@
+{
+  "tut.title": {"de": "Erste Schritte", "en": "First steps"},
+  "tut.step": {"de": "Schritt {current} von {total}", "en": "Step {current} of {total}"},
+  "tut.next": {"de": "Weiter", "en": "Next"},
+  "tut.skip": {"de": "Überspringen", "en": "Skip"},
+  "tut.done": {"de": "Geschafft!", "en": "Done!"},
+  "tut.finish.title": {"de": "Du bist bereit!", "en": "You are ready!"},
+  "tut.finish.body": {"de": "Lindenrast liegt hinter dir. Der Wispernde Forst wartet. Viel Glück, {playerName}!", "en": "Lindenrast lies behind you. The Whispering Forest awaits. Good luck, {playerName}!"},
+  "tut.replay": {"de": "Tutorial wiederholen", "en": "Replay tutorial"},
+  "tut.hint.repeatLater": {"de": "Du findest das Tutorial später im Menü.", "en": "You can find the tutorial in the menu later."},
+
+  "tut.move.title": {"de": "Bewegen", "en": "Move"},
+  "tut.move.touch": {"de": "Ziehe den Daumen auf dem linken Bildschirmteil, um zu laufen.", "en": "Drag your thumb on the left side of the screen to walk."},
+  "tut.move.kbm": {"de": "Laufe mit W, A, S und D.", "en": "Walk with W, A, S and D."},
+  "tut.move.pad": {"de": "Laufe mit dem linken Stick.", "en": "Walk with the left stick."},
+
+  "tut.camera.title": {"de": "Umschauen", "en": "Look around"},
+  "tut.camera.touch": {"de": "Wische auf der rechten Bildschirmseite, um dich umzusehen.", "en": "Swipe on the right side of the screen to look around."},
+  "tut.camera.kbm": {"de": "Halte die rechte Maustaste und bewege die Maus.", "en": "Hold the right mouse button and move the mouse."},
+  "tut.camera.pad": {"de": "Schau dich mit dem rechten Stick um.", "en": "Look around with the right stick."},
+
+  "tut.jump.title": {"de": "Springen", "en": "Jump"},
+  "tut.jump.touch": {"de": "Tippe auf den Sprungknopf unten rechts.", "en": "Tap the jump button at the bottom right."},
+  "tut.jump.kbm": {"de": "Drücke die Leertaste.", "en": "Press the space bar."},
+  "tut.jump.pad": {"de": "Drücke A.", "en": "Press A."},
+
+  "tut.target.title": {"de": "Gegner erkennen", "en": "Spot enemies"},
+  "tut.target.touch": {"de": "Gehe zu einem Dornenhasen. Er zeigt dir seinen Namen und seine Lebenspunkte.", "en": "Walk up to a Thorn Hare. It shows its name and health."},
+  "tut.target.kbm": {"de": "Gehe zu einem Dornenhasen. Er zeigt dir seinen Namen und seine Lebenspunkte.", "en": "Walk up to a Thorn Hare. It shows its name and health."},
+  "tut.target.pad": {"de": "Gehe zu einem Dornenhasen. Er zeigt dir seinen Namen und seine Lebenspunkte.", "en": "Walk up to a Thorn Hare. It shows its name and health."},
+
+  "tut.attack.title": {"de": "Angreifen", "en": "Attack"},
+  "tut.attack.touch": {"de": "Tippe auf den Angriffsknopf. Bleib nah am Gegner.", "en": "Tap the attack button. Stay close to the enemy."},
+  "tut.attack.kbm": {"de": "Klicke mit der linken Maustaste. Bleib nah am Gegner.", "en": "Click the left mouse button. Stay close to the enemy."},
+  "tut.attack.pad": {"de": "Drücke RT. Bleib nah am Gegner.", "en": "Press RT. Stay close to the enemy."},
+
+  "tut.skill.title": {"de": "Skill nutzen", "en": "Use a skill"},
+  "tut.skill.touch": {"de": "Tippe auf einen Skill-Knopf neben dem Angriffsknopf.", "en": "Tap a skill button next to the attack button."},
+  "tut.skill.kbm": {"de": "Drücke eine Zifferntaste von 1 bis 6.", "en": "Press a number key from 1 to 6."},
+  "tut.skill.pad": {"de": "Drücke X, Y oder RB. Mit LB gehalten nutzt du die zweite Reihe.", "en": "Press X, Y or RB. Hold LB to use the second row."},
+
+  "tut.resource.title": {"de": "Ausdauer und Mana", "en": "Stamina and mana"},
+  "tut.resource.touch": {"de": "Skills kosten Ausdauer oder Mana. Schau auf die Balken und warte, bis sie sich füllen.", "en": "Skills cost stamina or mana. Watch the bars and wait for them to refill."},
+  "tut.resource.kbm": {"de": "Skills kosten Ausdauer oder Mana. Schau auf die Balken und warte, bis sie sich füllen.", "en": "Skills cost stamina or mana. Watch the bars and wait for them to refill."},
+  "tut.resource.pad": {"de": "Skills kosten Ausdauer oder Mana. Schau auf die Balken und warte, bis sie sich füllen.", "en": "Skills cost stamina or mana. Watch the bars and wait for them to refill."},
+
+  "tut.treeOpen.title": {"de": "Skillbaum öffnen", "en": "Open the skill tree"},
+  "tut.treeOpen.touch": {"de": "Tippe unten rechts auf den Knopf \"Skills\".", "en": "Tap the \"Skills\" button at the bottom right."},
+  "tut.treeOpen.kbm": {"de": "Drücke K.", "en": "Press K."},
+  "tut.treeOpen.pad": {"de": "Drücke auf dem Steuerkreuz nach oben.", "en": "Press up on the D-pad."},
+
+  "tut.treeLearn.title": {"de": "Skill lernen", "en": "Learn a skill"},
+  "tut.treeLearn.touch": {"de": "Wähle einen Skill in der Liste und tippe auf \"Lernen\".", "en": "Pick a skill in the list and tap \"Learn\"."},
+  "tut.treeLearn.kbm": {"de": "Wähle einen Skill in der Liste und klicke auf \"Lernen\".", "en": "Pick a skill in the list and click \"Learn\"."},
+  "tut.treeLearn.pad": {"de": "Wähle einen Skill mit dem Stick und drücke A auf \"Lernen\". LB und RB wechseln den Zweig.", "en": "Pick a skill with the stick and press A on \"Learn\". LB and RB switch branches."},
+
+  "tut.treeAssign.title": {"de": "Skill auf einen Slot legen", "en": "Put a skill on a slot"},
+  "tut.treeAssign.touch": {"de": "Tippe bei \"Auf Slot legen\" auf eine Zahl. Der Skill erscheint in der Leiste.", "en": "Under \"Assign to slot\", tap a number. The skill appears in your bar."},
+  "tut.treeAssign.kbm": {"de": "Klicke bei \"Auf Slot legen\" auf eine Zahl. Der Skill erscheint in der Leiste.", "en": "Under \"Assign to slot\", click a number. The skill appears in your bar."},
+  "tut.treeAssign.pad": {"de": "Wähle bei \"Auf Slot legen\" eine Zahl und drücke A. B schließt das Fenster.", "en": "Under \"Assign to slot\", choose a number and press A. B closes the window."},
+
+  "tut.tip.points": {"de": "Neue Skillpunkte bekommst du mit jedem Aufstieg.", "en": "You earn new skill points with every level up."},
+  "tut.tip.reset": {"de": "Falsch gelernt? Das erste Zurücksetzen ist kostenlos.", "en": "Learned the wrong thing? Your first reset is free."},
+  "tut.tip.safe": {"de": "In Lindenrast bist du sicher. Hier kann dir nichts passieren.", "en": "You are safe in Lindenrast. Nothing can hurt you here."},
+  "tut.tip.defeat": {"de": "Wirst du besiegt, geht es in Lindenrast weiter. Probier es einfach noch mal.", "en": "If you are defeated, you wake up in Lindenrast. Just try again."},
+  "tut.tip.group": {"de": "Zu zweit oder zu dritt geht es leichter.", "en": "It is easier with a friend or two."},
+  "tut.tip.loading": {"de": "Tipp: Mit einem Gruppenmitglied wird der Wald weniger gefährlich.", "en": "Tip: The forest is less dangerous with a party member."}
+}

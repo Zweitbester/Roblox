@@ -74,5 +74,65 @@
     { "id": "hoehlen", "index": 8, "bossId": "zhul", "bossLayer": 80, "respawnHours": 24 },
     { "id": "himmel", "index": 9, "bossId": "thalassar", "bossLayer": 90, "respawnHours": 48 },
     { "id": "hoelle", "index": 10, "bossId": "vorthrax", "bossLayer": 100, "respawnHours": 48 }
-  ]
+  ],
+  "profiles": {
+    "note": "Verhalten und Werte je Boss (T-0023). LP und Schaden nach Gruppengröße kommen aus scaling; hier stehen nur Abweichungen (hpFactor) und Mechaniken. Schaden einer Fähigkeit = damageFactor x phase.damageMultiplier x Rohschaden MS(L) x scaling-Schadensfaktor (stats.md).",
+    "knorrmahd": {
+      "bossId": "knorrmahd",
+      "nameKey": "boss.knorrmahd.name",
+      "type": "theme",
+      "level": 10,
+      "family": "pflanzenwesen",
+      "role": "N",
+      "hpFactor": 2.0,
+      "hpFactorReason": "Kalibrierung auf Zielzeit solo 8 min / zu viert 5 min mit der Spielerleistung eines Stufe-10-Charakters (Basisangriff plus 3-4 Skills, 70 % Schadensanteil): tools/balance/forest_balance.py. Die globale Annahme von stats.md (1 Treffer/s) ist für Stufe 10 zu niedrig.",
+      "moveSpeed": 8,
+      "attackRange": 10,
+      "aggroRange": 45,
+      "arena": { "minRadiusStuds": 40 },
+      "phaseChange": { "invulnerableSeconds": 3, "clearsGroundMarkers": true },
+      "summon": { "monsterId": "wurzelkriecher", "level": 9, "ambush": false, "maxAlive": 10, "damageTakenFactorWhileAlive": 0.7 },
+      "addLifetimeAssumptionSeconds": 5,
+      "phases": [
+        {
+          "id": 1,
+          "nameKey": "boss.knorrmahd.phase1",
+          "fromLpFraction": 1.0,
+          "toLpFraction": 0.66,
+          "damageMultiplier": 0.9,
+          "abilities": [
+            { "id": "wurzelhieb", "kind": "singleHit", "everyAttack": true, "telegraphSeconds": 1.0, "rangeStuds": 10, "damageFactor": 1.0, "target": "aggro" },
+            { "id": "stampfer", "kind": "areaCircle", "everyNthAttack": 3, "telegraphSeconds": 1.5, "radiusStuds": 14, "center": "boss", "damageFactor": 1.0 },
+            { "id": "wurzelruf", "kind": "groundMarkers", "cooldownSeconds": 12, "telegraphSeconds": 1.5, "radiusStuds": 5, "damageFactor": 0.7, "extraMarkers": 0, "target": "randomPlayers", "slowFactor": 0.6, "slowSeconds": 3 }
+          ]
+        },
+        {
+          "id": 2,
+          "nameKey": "boss.knorrmahd.phase2",
+          "fromLpFraction": 0.66,
+          "toLpFraction": 0.33,
+          "damageMultiplier": 1.0,
+          "abilities": [
+            { "id": "wurzelhieb", "kind": "singleHit", "everyAttack": true, "telegraphSeconds": 1.0, "rangeStuds": 10, "damageFactor": 1.0, "target": "aggro" },
+            { "id": "stampfer", "kind": "areaCircle", "everyNthAttack": 3, "telegraphSeconds": 1.5, "radiusStuds": 14, "center": "boss", "damageFactor": 1.0 },
+            { "id": "wurzelruf", "kind": "groundMarkers", "cooldownSeconds": 14, "telegraphSeconds": 1.5, "radiusStuds": 5, "damageFactor": 0.7, "extraMarkers": 0, "target": "randomPlayers", "slowFactor": 0.6, "slowSeconds": 3 },
+            { "id": "broodWave", "kind": "summonWave", "cooldownSeconds": 25, "firstAfterSeconds": 3, "telegraphSeconds": 1.5, "countFrom": "scaling.summonsPerWave" }
+          ]
+        },
+        {
+          "id": 3,
+          "nameKey": "boss.knorrmahd.phase3",
+          "fromLpFraction": 0.33,
+          "toLpFraction": 0.0,
+          "damageMultiplier": 1.1,
+          "abilities": [
+            { "id": "wurzelhieb", "kind": "singleHit", "everyAttack": true, "telegraphSeconds": 1.0, "rangeStuds": 10, "damageFactor": 1.0, "target": "aggro" },
+            { "id": "stampfer", "kind": "areaCircle", "everyNthAttack": 2, "telegraphSeconds": 1.5, "radiusStuds": 14, "center": "boss", "damageFactor": 1.0 },
+            { "id": "wurzelruf", "kind": "groundMarkers", "cooldownSeconds": 9, "telegraphSeconds": 1.5, "radiusStuds": 5, "damageFactor": 0.7, "extraMarkers": 1, "target": "randomPlayers", "slowFactor": 0.6, "slowSeconds": 3 },
+            { "id": "broodWave", "kind": "summonWave", "cooldownSeconds": 20, "firstAfterSeconds": 3, "telegraphSeconds": 1.5, "countFrom": "scaling.summonsPerWave" }
+          ]
+        }
+      ]
+    }
+  }
 }

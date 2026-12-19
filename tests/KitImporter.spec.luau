@@ -15,6 +15,13 @@ local tests: { [string]: () -> () } = {}
 
 local FOLDER_NAME = "TestLevel"
 local NEAR = 0.001
+local MERGE: KitImporter.BuildOptions = { merge = true }
+-- Instanzziel je Ebene (design/art-style.md, Abschnitt 8) und Größe einer vollen Ebene (world.json mapGridSize).
+local INSTANCE_BUDGET = 5000
+local FULL_LAYER_SIZE = 64
+local RANDOM_MULTIPLIER = 1103515245
+local RANDOM_INCREMENT = 12345
+local RANDOM_MODULUS = 2147483648
 
 local CONFIG: KitMapping.Config = {
 	cellSize = 8,
@@ -27,6 +34,7 @@ local CONFIG: KitMapping.Config = {
 	markerFootprint = 0.75,
 	waystoneHeight = 6,
 	waystoneFootprint = 0.5,
+	mergeMaxCells = 16,
 }
 
 local function parseOk(text: string): LevelParser.Level
@@ -85,6 +93,31 @@ end
 
 local function build(text: string, roots: { Instance }): (Folder, KitImporter.Stats)
 	return KitImporter.build(parseOk(text), CONFIG, roots, FOLDER_NAME)
+end
+
+local function buildMerged(text: string, roots: { Instance }): (Folder, KitImporter.Stats)
+	return KitImporter.build(parseOk(text), CONFIG, roots, FOLDER_NAME, MERGE)
+end
+
+-- Summe der Grundflächen aller Parts, deren Name mit dem Anfang beginnt, in Feldern.
+local function areaInCells(folder: Instance, prefix: string): number
+	local area = 0
+	for _, instance in folder:GetChildren() do
+		if instance:IsA("BasePart") and string.sub(instance.Name, 1, #prefix) == prefix then
+			area += instance.Size.X * instance.Size.Z / (CONFIG.cellSize * CONFIG.cellSize)
+		end
+	end
+	return area
+end
+
+local function countKinds(level: LevelParser.Level, kinds: { [string]: boolean }): number
+	local count = 0
+	for _, cell in level.cells do
+		if kinds[cell.kind] then
+			count += 1
+		end
+	end
+	return count
 end
 
 tests["ohne Kit entstehen Platzhalter mit richtiger Größe und Lage"] = function()
@@ -298,6 +331,240 @@ tests["Probewelt baut alle Zeichen"] = function()
 	for steps = 1, 9 do
 		Expect.equal(stats.placeholderNames["Block" .. steps], 1, "Block" .. steps)
 	end
+	folder:Destroy()
+end
+
+tests["Zusammenfassen: Raum aus 5 x 5 Feldern wird zu 9 Parts"] = function()
+	local folder, stats = buildMerged("#####\n#...#\n#.P.#\n#...#\n#####", {})
+	-- Der Boden um den Start ist ein Ring: kleinste Zerlegung sind 4 Rechtecke (5x2 oben, 2x3 links,
+	-- 2x3 rechts, 1x2 unter dem Start), nicht 3.
+	Expect.equal(#folder:GetChildren(), 9, "Instanzen (4 Böden, 4 Wände, 1 Start)")
+	Expect.equal(stats.parts, 9, "Stats.parts")
+	Expect.equal(stats.placeholders, 9, "Stats.placeholders")
+	-- 24 Böden + 16 Wände = 40 Bauteile, davon 8 Rechtecke: 32 gespart
+	Expect.equal(stats.mergedAway, 32, "Stats.mergedAway")
+
+	local top = part(folder, "Floor_1_1_5x2")
+	expectNear(top.Size, Vector3.new(40, 1, 16), "Boden oben: Größe")
+	expectNear(top.Position, Vector3.new(0, -0.5, -12), "Boden oben: Lage")
+	part(folder, "Floor_1_3_2x3")
+	part(folder, "Floor_4_3_2x3")
+	part(folder, "Floor_3_4_1x2")
+
+	local side = part(folder, "Wall_1_2_1x4")
+	expectNear(side.Size, Vector3.new(8, 12, 32), "Seitenwand: Größe")
+	expectNear(side.Position, Vector3.new(-16, 6, 4), "Seitenwand: Lage")
+	Expect.equal(side.Anchored, true, "verankert")
+	part(folder, "Wall_1_1_5x1")
+	part(folder, "Wall_5_2_1x4")
+	part(folder, "Wall_2_5_3x1")
+
+	local spawnPart = child(folder, "Spawn_3_3")
+	assert(spawnPart:IsA("SpawnLocation"), "Spawn_3_3 ist keine SpawnLocation")
+	Expect.isNil(folder:FindFirstChild("Floor_3_3"), "kein Boden unter dem Start")
+	folder:Destroy()
+end
+
+tests["Zusammenfassen: ein einzelnes Feld behält seinen Namen"] = function()
+	local folder = buildMerged("P~~\n.~~", {})
+	part(folder, "Floor_1_2")
+	Expect.isNil(folder:FindFirstChild("Floor_1_2_1x1"), "kein Anhang bei einem Feld")
+	local bed = part(folder, "WaterBed_2_1_2x2")
+	expectNear(bed.Position, Vector3.new(4, -3.5, 0), "Bett: Lage")
+	expectNear(bed.Size, Vector3.new(16, 1, 16), "Bett: Größe")
+	local water = part(folder, "Water_2_1_2x2")
+	expectNear(water.Size, Vector3.new(16, 2.5, 16), "Wasser: Größe")
+	Expect.equal(water.CanCollide, false, "Wasser ohne Kollision")
+	folder:Destroy()
+end
+
+tests["Zusammenfassen: Kit-Modelle bleiben einzeln, Platzhalter daneben werden zusammengefasst"] = function()
+	local kit = makeKit()
+	local folder, stats = buildMerged("#P.3#", { kit })
+	local wall = child(folder, "Wall_1_1")
+	assert(wall:IsA("Model"), "Wall_1_1 ist kein Model")
+	child(folder, "Wall_5_1")
+	part(folder, "Block_4_1")
+	part(folder, "Floor_1_1")
+	part(folder, "Floor_3_1_3x1")
+	Expect.equal(#folder:GetChildren(), 6, "Instanzen (2 Wände, 1 Block, 2 Böden, 1 Start)")
+	Expect.equal(stats.fromKit, 3, "Stats.fromKit")
+	Expect.equal(stats.placeholders, 3, "Stats.placeholders (2 Boden-Rechtecke, Start)")
+	Expect.equal(stats.kitNamesUsed.Wall, 2, "zwei Wände aus dem Kit")
+	Expect.equal(stats.mergedAway, 2, "vier Böden zu zwei Rechtecken")
+	kit:Destroy()
+	folder:Destroy()
+end
+
+tests["Zusammenfassen: Markierungen bleiben einzeln mit Tag"] = function()
+	local folder, stats = buildMerged("#PR<>MHW#", {})
+	local expected: { [string]: string } = {
+		Return_3_1 = "ReturnPoint",
+		ExitDown_4_1 = "ExitDown",
+		ExitUp_5_1 = "ExitUp",
+		MonsterSpawn_6_1 = "MonsterSpawn",
+		Hort_7_1 = "Hort",
+		Waystone_8_1 = "Waystone",
+	}
+	for name, tag in expected do
+		Expect.truthy(
+			CollectionService:HasTag(child(folder, name), tag),
+			name .. " hat Tag " .. tag
+		)
+	end
+	-- 2 Boden-Rechtecke, 2 Wände, 6 Markierungen, 1 Start
+	Expect.equal(stats.parts, 11, "Stats.parts")
+	part(folder, "Floor_3_1_7x1")
+	folder:Destroy()
+end
+
+tests["Zusammenfassen: Boss-Arena wird ein getaggter Bereich"] = function()
+	local folder, stats = buildMerged("P.BBB\n..BBB", {})
+	local arena = part(folder, "BossArena_3_1_3x2")
+	Expect.truthy(CollectionService:HasTag(arena, "BossArena"), "Tag")
+	expectNear(arena.Size, Vector3.new(24, 0.4, 16), "Größe (ganze Felder)")
+	expectNear(arena.Position, Vector3.new(8, 0.2, 0), "Lage")
+	Expect.equal(arena.CanCollide, false, "ohne Kollision")
+	Expect.equal(stats.placeholderNames.BossArena, 1, "ein Bereich")
+	folder:Destroy()
+
+	-- ohne Zusammenfassen: ein Teil je Feld
+	local single = build("P.BBB\n..BBB", {})
+	local count = 0
+	for _, instance in single:GetChildren() do
+		if CollectionService:HasTag(instance, "BossArena") then
+			count += 1
+		end
+	end
+	Expect.equal(count, 6, "sechs Felder ohne Zusammenfassen")
+	single:Destroy()
+end
+
+tests["Zusammenfassen: mergeMaxCells begrenzt die Kantenlänge"] = function()
+	local config: KitMapping.Config = table.clone(CONFIG)
+	config.mergeMaxCells = 2
+	local folder = KitImporter.build(parseOk("P...."), config, {}, FOLDER_NAME, MERGE)
+	part(folder, "Floor_2_1_2x1")
+	part(folder, "Floor_4_1_2x1")
+	folder:Destroy()
+end
+
+tests["Zusammenfassen ist nur auf Wunsch an (options.merge = true)"] = function()
+	local text = "#####\n#...#\n#.P.#\n#...#\n#####"
+	local plain = build(text, {})
+	local withNil = KitImporter.build(
+		parseOk(text),
+		CONFIG,
+		{},
+		FOLDER_NAME,
+		{ merge = nil } :: KitImporter.BuildOptions
+	)
+	local withFalse = KitImporter.build(
+		parseOk(text),
+		CONFIG,
+		{},
+		FOLDER_NAME,
+		{ merge = false } :: KitImporter.BuildOptions
+	)
+	Expect.equal(#plain:GetChildren(), 41, "ohne Option: 24 + 16 + 1")
+	Expect.equal(#withNil:GetChildren(), 41, "merge = nil gilt als aus")
+	Expect.equal(#withFalse:GetChildren(), 41, "merge = false")
+	plain:Destroy()
+	withNil:Destroy()
+	withFalse:Destroy()
+end
+
+tests["Zusammenfassen: Testwelt baut weiter, alle Böden und Wände bleiben bedeckt"] = function()
+	local level = parseOk(readDataLevel("testwelt"))
+	local plain, plainStats = KitImporter.build(level, CONFIG, {}, FOLDER_NAME)
+	local folder, stats = KitImporter.build(level, CONFIG, {}, FOLDER_NAME, MERGE)
+	Expect.truthy(stats.parts < plainStats.parts, "weniger Instanzen als einzeln")
+	Expect.equal(#folder:GetChildren(), stats.parts, "Stats.parts")
+	Expect.equal(stats.parts + stats.mergedAway, plainStats.parts, "Summe der Bauteile gleich")
+
+	local spawnPart = child(folder, "Spawn_4_3")
+	assert(spawnPart:IsA("SpawnLocation"), "Spawn_4_3 ist keine SpawnLocation")
+	expectNear(spawnPart.Position, Vector3.new((4 - 12.5) * 8, -0.5, (3 - 6.5) * 8), "Spawn Lage")
+
+	local floorCells = countKinds(level, { floor = true, wall = true, block = true })
+	Expect.near(areaInCells(folder, "Floor_"), floorCells, NEAR, "Bodenfläche in Feldern")
+	Expect.near(
+		areaInCells(folder, "Wall_"),
+		countKinds(level, { wall = true }),
+		NEAR,
+		"Wandfläche"
+	)
+	plain:Destroy()
+	folder:Destroy()
+end
+
+tests["Zusammenfassen: Probewelt behält alle Markierungen"] = function()
+	local level = parseOk(readDataLevel("probewelt"))
+	local plain = KitImporter.build(level, CONFIG, {}, FOLDER_NAME)
+	local folder, stats = KitImporter.build(level, CONFIG, {}, FOLDER_NAME, MERGE)
+	local function tagCounts(root: Instance): { [string]: number }
+		local counts: { [string]: number } = {}
+		for _, instance in root:GetChildren() do
+			for _, tag in CollectionService:GetTags(instance) do
+				counts[tag] = (counts[tag] or 0) + 1
+			end
+		end
+		return counts
+	end
+	Expect.deepEqual(tagCounts(folder), tagCounts(plain), "gleiche Tags wie einzeln gebaut")
+	for steps = 1, 9 do
+		Expect.equal(
+			stats.placeholderNames["Block" .. steps],
+			1,
+			"Block" .. steps .. " bleibt eigen"
+		)
+	end
+	plain:Destroy()
+	folder:Destroy()
+end
+
+tests["volle 64 x 64 Probeebene bleibt unter dem Instanzbudget"] = function()
+	local level = parseOk(readDataLevel("probeebene"))
+	Expect.equal(level.width, FULL_LAYER_SIZE, "Breite")
+	Expect.equal(level.height, FULL_LAYER_SIZE, "Höhe")
+	local ok, err = LevelParser.checkRules(level, "normal")
+	Expect.equal(ok, true, "Probeebene erfüllt die Regeln: " .. tostring(err))
+
+	local plain, plainStats = KitImporter.build(level, CONFIG, {}, FOLDER_NAME)
+	local folder, stats = KitImporter.build(level, CONFIG, {}, FOLDER_NAME, MERGE)
+	Expect.equal(#folder:GetChildren(), stats.parts, "Anzahl Instanzen")
+	Expect.truthy(stats.parts < INSTANCE_BUDGET, "unter 5000 Instanzen, ist " .. stats.parts)
+	Expect.truthy(
+		stats.parts * 4 < plainStats.parts,
+		"mindestens 4 mal weniger als einzeln ("
+			.. stats.parts
+			.. " gegen "
+			.. plainStats.parts
+			.. ")"
+	)
+	local floorCells = FULL_LAYER_SIZE * FULL_LAYER_SIZE - 1 - countKinds(level, { water = true })
+	Expect.near(areaInCells(folder, "Floor_"), floorCells, NEAR, "Boden lückenlos")
+	plain:Destroy()
+	folder:Destroy()
+end
+
+-- Schlechtester Fall ohne Wasser: jedes Feld ein anderer Aufbau (Wand, Block, Markierung, Boden).
+-- Böden liegen unter allem und fassen sich trotzdem zusammen: höchstens ein Part je Feld plus wenige Böden.
+tests["Zufallsebene 64 x 64 ohne Wasser bleibt unter dem Instanzbudget"] = function()
+	local chars = { ".", "#", "1", "2", "3", "4", "5", "6", "7", "8", "9", "M" }
+	local seed = 24
+	local rows: { string } = {}
+	for row = 1, FULL_LAYER_SIZE do
+		local line: { string } = {}
+		for column = 1, FULL_LAYER_SIZE do
+			seed = (seed * RANDOM_MULTIPLIER + RANDOM_INCREMENT) % RANDOM_MODULUS
+			local char = chars[(seed // 65536) % #chars + 1]
+			table.insert(line, if row == 1 and column == 1 then "P" else char)
+		end
+		table.insert(rows, table.concat(line))
+	end
+	local folder, stats = buildMerged(table.concat(rows, "\n"), {})
+	Expect.truthy(stats.parts < INSTANCE_BUDGET, "unter 5000 Instanzen, ist " .. stats.parts)
 	folder:Destroy()
 end
 

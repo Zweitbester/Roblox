@@ -100,7 +100,7 @@ tests["unbekanntes Zeichen nennt die erlaubten Zeichen"] = function()
 	local level, err = LevelParser.parse("P.x")
 	Expect.isNil(level, "Level")
 	Expect.contains(err, "Reihe 1, Spalte 3", "Position")
-	for _, char in { "R", "M", "H", "W", "~", "<", ">" } do
+	for _, char in { "R", "M", "H", "W", "~", "<", ">", "O", "T", "B" } do
 		Expect.contains(err, '"' .. char .. '"', "erlaubtes Zeichen " .. char)
 	end
 end
@@ -182,8 +182,8 @@ local VALID_LAYERS: { [string]: string } = {
 	normal = "#P<>#",
 	waystone = "#PW<>#",
 	village = "#PR<>#",
-	capital = "#PW>#",
-	boss = "#PR<#",
+	capital = "#PWO>#",
+	boss = "#PR<TB#",
 }
 
 tests["checkRules: je Ebenentyp ein gültiges Level"] = function()
@@ -211,14 +211,26 @@ tests["checkRules: Verstöße werden benannt"] = function()
 			text = "#PWR>#",
 			expected = 'Rückkehrpunkt "R" ist hier nicht erlaubt',
 		},
-		{ kind = "capital", text = "#PW<#", expected = 'Ausgang zur höheren Ebene ">" fehlt' },
+		{ kind = "capital", text = "#PWO<#", expected = 'Ausgang zur höheren Ebene ">" fehlt' },
 		{ kind = "capital", text = "#PW>H#", expected = 'Hort-Bereich "H" ist hier nicht erlaubt' },
 		{
 			kind = "boss",
 			text = "#PR<>#",
 			expected = 'Ausgang zur höheren Ebene ">" ist hier nicht erlaubt',
 		},
-		{ kind = "boss", text = "#P<#", expected = 'Rückkehrpunkt "R" fehlt' },
+		{ kind = "boss", text = "#P<TB#", expected = 'Rückkehrpunkt "R" fehlt' },
+		{ kind = "capital", text = "#PW>#", expected = 'Portal "O" fehlt' },
+		{ kind = "normal", text = "#P<>O#", expected = 'Portal "O" ist hier nicht erlaubt' },
+		{ kind = "village", text = "#PR<>O#", expected = 'Portal "O" ist hier nicht erlaubt' },
+		{ kind = "waystone", text = "#PW<>O#", expected = 'Portal "O" ist hier nicht erlaubt' },
+		{ kind = "boss", text = "#PR<TBO#", expected = 'Portal "O" ist hier nicht erlaubt' },
+		{ kind = "boss", text = "#PR<B#", expected = 'Themen-Tor "T" fehlt' },
+		{ kind = "boss", text = "#PR<T#", expected = 'Boss-Arena "B" fehlt' },
+		{ kind = "normal", text = "#P<>T#", expected = 'Themen-Tor "T" ist hier nicht erlaubt' },
+		{ kind = "capital", text = "#PWO>T#", expected = 'Themen-Tor "T" ist hier nicht erlaubt' },
+		{ kind = "normal", text = "#P<>B#", expected = 'Boss-Arena "B" ist hier nicht erlaubt' },
+		{ kind = "village", text = "#PR<>B#", expected = 'Boss-Arena "B" ist hier nicht erlaubt' },
+		{ kind = "capital", text = "#PWO>B#", expected = 'Boss-Arena "B" ist hier nicht erlaubt' },
 	}
 	for _, case in cases do
 		local ok, err = LevelParser.checkRules(parseOk(case.text), case.kind)
@@ -243,7 +255,52 @@ tests["checkRules: Hort ist auf normalen Ebenen und im Dorf erlaubt, mehrere Ver
 	Expect.contains(err, 'Ausgang zur höheren Ebene ">" fehlt', "dritter Verstoß")
 end
 
+tests["neue Zeichen: Portal O, Themen-Tor T und Boss-Arena B werden erkannt"] = function()
+	local level = parseOk("#PWOO>\n#R<TB#\n....B")
+	Expect.equal(cellAt(level, 4, 1).kind, "portal", "O")
+	Expect.equal(cellAt(level, 4, 2).kind, "themeGate", "T")
+	Expect.equal(cellAt(level, 5, 2).kind, "bossArena", "B")
+	Expect.equal(#level.portals, 2, "Portal-Felder")
+	Expect.equal(#level.themeGates, 1, "Themen-Tor-Felder")
+	Expect.equal(#level.bossArenaCells, 2, "Arena-Felder")
+	Expect.equal(cellAt(level, 5, 3).steps, 0, "Arena ohne Stufen")
+
+	local plain = parseOk("#P.#")
+	Expect.equal(#plain.portals, 0, "ohne O")
+	Expect.equal(#plain.themeGates, 0, "ohne T")
+	Expect.equal(#plain.bossArenaCells, 0, "ohne B")
+end
+
+tests["neue Zeichen: Portal, Themen-Tor und Arena sind je eine zusammenhängende Gruppe"] = function()
+	local cases: { { char: string, label: string, ok: string, split: string } } = {
+		{ char = "O", label = "Portal", ok = "PO\n.O", split = "PO.O" },
+		{ char = "T", label = "Themen-Tor", ok = "PTT\n.T.", split = "PT\n..\nT" },
+		{ char = "B", label = "Boss-Arena", ok = "PBB\n.BB", split = "PB.B" },
+	}
+	for _, case in cases do
+		local good = LevelParser.parse(case.ok)
+		Expect.truthy(good, case.label .. " zusammenhängend")
+		local level, err = LevelParser.parse(case.split)
+		Expect.isNil(level, case.label .. " getrennt")
+		Expect.contains(err, '"' .. case.char .. '"', case.label .. " Zeichen")
+		Expect.contains(err, "2 getrennte Gruppen", case.label .. " Anzahl")
+	end
+end
+
+tests["checkRules: Hauptstadt mit Portal, Boss-Ebene mit Tor und Arena"] = function()
+	Expect.equal(LevelParser.checkRules(parseOk("#PWOO>\n#...#"), "capital"), true, "Hauptstadt")
+	local ok, err = LevelParser.checkRules(parseOk("#PW>#"), "capital")
+	Expect.equal(ok, false, "Hauptstadt ohne Portal")
+	Expect.contains(err, 'Portal "O" fehlt', "Meldung")
+
+	local boss = parseOk("#PR<\n.TB")
+	Expect.equal(LevelParser.checkRules(boss, "boss"), true, "Boss-Ebene")
+end
+
 tests["checkRules: unbekannter Ebenentyp"] = function()
+	Expect.equal(LevelParser.isLayerKind("boss"), true, "boss ist ein Typ")
+	Expect.equal(LevelParser.isLayerKind("dungeon"), false, "dungeon ist kein Typ")
+	Expect.equal(LevelParser.isLayerKind(5), false, "Zahl ist kein Typ")
 	local ok, err = LevelParser.checkRules(parseOk("#P#"), "dungeon")
 	Expect.equal(ok, false, "Ergebnis")
 	Expect.contains(err, "dungeon", "genannter Typ")

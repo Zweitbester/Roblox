@@ -10,5 +10,6 @@
   "markerHeight": 0.4,
   "markerFootprint": 0.75,
   "waystoneHeight": 6,
-  "waystoneFootprint": 0.5
+  "waystoneFootprint": 0.5,
+  "mergeMaxCells": 16
 }

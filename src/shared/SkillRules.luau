@@ -3,7 +3,12 @@
 -- Rein: keine Roblox-Dienste, keine Zeit, keine Zufallszahlen. Alle Zahlen aus data/balance/skills.json
 -- und skillCast.json; die Funktionen ändern ihre Eingaben nie und liefern neue Tabellen.
 -- Einsatz, Abklingzeit, Kosten und Wirkung: SkillCast. Server: ServerScriptService.Server.SkillService.
+-- Klassen-Skills (T-0028, data/balance/classSkills.json) laufen als zweite Quelle von Skills durch dieselben
+-- Regeln: sie haben keine Ränge und keine Tiers, werden über den Klassenrang freigeschaltet (Context.classSkills)
+-- und belegen Slots wie Zweig-Skills. Passive Skills brauchen keinen Slot.
 -- Tests: tests/SkillRules.spec.luau. Der Client darf dieselben Funktionen für Anzeigen nutzen (nur Vorschau).
+
+local ClassSkillCast = require(script.Parent.ClassSkillCast)
 
 -- Gespeichert im Profil unter ProfileData.skills (Migration v2 -> v3, ProfileMigrations).
 export type State = {
@@ -20,6 +25,9 @@ export type Context = {
 	level: number,
 	affinities: { string }, -- Zweige mit Affinität der Klasse(n) (melee, ranged, magic)
 	extraPoints: ExtraPoints?,
+	-- Klassen-Skills, die der Klassenrang freischaltet: [skillId] = "main" (Hauptklasse) oder "sub" (nur
+	-- Nebenklasse, höchstens Config.maxSubSkills davon in Slots). nil = keine Klassen-Skills.
+	classSkills: { [string]: string }?,
 }
 
 export type TierRule = { tier: number, pointsInBranch: number, minLevel: number }
@@ -36,8 +44,13 @@ export type BranchInfo = {
 export type SkillInfo = {
 	id: string,
 	branch: string,
-	tier: number,
-	def: { [string]: any }, -- Rohwerte aus skills.json
+	tier: number, -- Klassen-Skills: 0 (keine Tiers)
+	def: { [string]: any }, -- Rohwerte aus skills.json bzw. classSkills.json
+	isClass: boolean, -- Klassen-Skill (classSkills.json)
+	cast: CastSkill?, -- nur Klassen-Skills: aus den Daten abgeleitete Einsatzdaten (ClassSkillCast)
+	supported: boolean, -- Server kann den Einsatz ausführen (Zweig-Skills immer, Klassen-Skills teilweise)
+	passive: boolean, -- passiver Klassen-Skill: kein Slot, kein Einsatz
+	ignored: { string }, -- Datenfelder eines Klassen-Skills ohne Wirkung im Server
 }
 
 export type CastSkill = {
@@ -90,6 +103,8 @@ export type Config = {
 	branchIds: { string }, -- feste Reihenfolge: melee, ranged, magic
 	branches: { [string]: BranchInfo },
 	skills: { [string]: SkillInfo },
+	classSkills: { [string]: SkillInfo }, -- Klassen-Skills (leer ohne classSkills.json)
+	maxSubSkills: number, -- höchstens so viele Skills nur der Nebenklasse in Slots
 	affinity: { [string]: { string } }, -- [klassenId] = Zweige mit Affinität
 	cast: CastConfig,
 }
@@ -106,6 +121,7 @@ export type View = {
 	slots: { [string]: string }, -- ["1".."6"] = skillId
 	affinities: { string },
 	resetCost: number, -- Gold für das nächste Zurücksetzen (0 = kostenlos)
+	classSkills: { [string]: string }, -- freigeschaltete Klassen-Skills: [skillId] = "main" | "sub"
 }
 
 local SkillRules = {}
@@ -117,6 +133,7 @@ local SHAPES = {
 	circle = true,
 	line = true,
 	cone = true,
+	sector = true,
 	chain = true,
 	ground = true,
 	dash = true,
@@ -198,9 +215,78 @@ local function loadAffinity(classesRaw: any): ({ [string]: { string } }, string?
 	return result, nil
 end
 
+-- Klassen-Skills aus classSkills.json: Zweig, Kosten, Abklingzeit prüfen, Einsatzdaten ableiten.
+local function loadClassSkills(
+	raw: any,
+	branchSkills: { [string]: SkillInfo },
+	branches: { [string]: BranchInfo }
+): ({ [string]: SkillInfo }?, string?)
+	if type(raw) ~= "table" or type(raw.skills) ~= "table" then
+		return nil, "classSkills.json: skills fehlt"
+	end
+	local castConfig, castError = ClassSkillCast.load(raw.cast)
+	if castConfig == nil then
+		return nil, castError
+	end
+	local result: { [string]: SkillInfo } = {}
+	for skillId, def in raw.skills do
+		if type(skillId) ~= "string" or type(def) ~= "table" then
+			return nil, "classSkills.json: skills enthält einen ungültigen Eintrag"
+		end
+		if branchSkills[skillId] ~= nil then
+			return nil, string.format("classSkills.json: %s kommt auch in skills.json vor", skillId)
+		end
+		if type(def.branch) ~= "string" or branches[def.branch] == nil then
+			return nil, string.format("classSkills.json: %s: branch ungültig", skillId)
+		end
+		if not isFiniteNumber(def.cost) or def.cost < 0 then
+			return nil, string.format("classSkills.json: %s: cost fehlt", skillId)
+		end
+		if not isFiniteNumber(def.cooldownSeconds) or def.cooldownSeconds < 0 then
+			return nil, string.format("classSkills.json: %s: cooldownSeconds fehlt", skillId)
+		end
+		local derived = ClassSkillCast.derive(def, castConfig)
+		if derived.supported then
+			if def.cooldownSeconds <= 0 then
+				return nil,
+					string.format("classSkills.json: %s: cooldownSeconds muss > 0 sein", skillId)
+			end
+			if
+				(derived.targeting == "target" or derived.targeting == "ground")
+				and not isPositive(derived.rangeStuds)
+			then
+				return nil, string.format("classSkills.json: %s: keine Reichweite", skillId)
+			end
+		end
+		local passive = derived.shape == "passive"
+		result[skillId] = {
+			id = skillId,
+			branch = def.branch,
+			tier = 0,
+			def = def,
+			isClass = true,
+			cast = {
+				targeting = derived.targeting,
+				shape = derived.shape,
+				rangeStuds = derived.rangeStuds,
+			},
+			supported = derived.supported,
+			passive = passive,
+			ignored = derived.ignored,
+		}
+	end
+	return result, nil
+end
+
 -- Lädt und prüft skills.json und skillCast.json (Zweige, Skills, Tiers, Einsatzdaten) und entnimmt die
--- Affinitäten aus classes.json. Fehler: (nil, Meldung); der Server bricht dann den Start ab.
-function SkillRules.load(skillsRaw: any, castRaw: any, classesRaw: any): (Config?, string?)
+-- Affinitäten aus classes.json. Mit classSkillsRaw (classSkills.json) kommen die Klassen-Skills dazu.
+-- Fehler: (nil, Meldung); der Server bricht dann den Start ab.
+function SkillRules.load(
+	skillsRaw: any,
+	castRaw: any,
+	classesRaw: any,
+	classSkillsRaw: any?
+): (Config?, string?)
 	if type(skillsRaw) ~= "table" then
 		return nil, "skills.json: keine Tabelle"
 	end
@@ -395,7 +481,17 @@ function SkillRules.load(skillsRaw: any, castRaw: any, classesRaw: any): (Config
 			end
 			perTier[def.tier] = (perTier[def.tier] or 0) + 1
 			table.insert(skillIds, skillId)
-			skills[skillId] = { id = skillId, branch = branchId, tier = def.tier, def = def }
+			skills[skillId] = {
+				id = skillId,
+				branch = branchId,
+				tier = def.tier,
+				def = def,
+				isClass = false,
+				cast = nil,
+				supported = true,
+				passive = false,
+				ignored = {},
+			}
 		end
 		for tier = 1, #tiers do
 			if perTier[tier] ~= 2 then
@@ -442,6 +538,25 @@ function SkillRules.load(skillsRaw: any, castRaw: any, classesRaw: any): (Config
 		return nil, affinityError
 	end
 
+	local classSkills: { [string]: SkillInfo } = {}
+	local maxSubSkills = 0
+	if classSkillsRaw ~= nil then
+		local loaded, loadError = loadClassSkills(classSkillsRaw, skills, branches)
+		if loaded == nil then
+			return nil, loadError
+		end
+		classSkills = loaded
+		local sub = if type(classesRaw) == "table" then classesRaw.subClass else nil
+		if
+			type(sub) ~= "table"
+			or not isWhole(sub.maxSkillsInSlots)
+			or sub.maxSkillsInSlots < 0
+		then
+			return nil, "classes.json: subClass.maxSkillsInSlots fehlt"
+		end
+		maxSubSkills = sub.maxSkillsInSlots
+	end
+
 	local costPerRank: { number } = table.clone(ranks.costPerRank)
 	return {
 		points = {
@@ -472,6 +587,8 @@ function SkillRules.load(skillsRaw: any, castRaw: any, classesRaw: any): (Config
 		branchIds = table.clone(BRANCH_IDS),
 		branches = branches,
 		skills = skills,
+		classSkills = classSkills,
+		maxSubSkills = maxSubSkills,
 		affinity = affinity,
 		cast = castRaw :: any,
 	},
@@ -499,6 +616,27 @@ function SkillRules.affinities(config: Config, classId: any): { string }
 	end
 	local list = config.affinity[classId]
 	return if list then table.clone(list) else {}
+end
+
+-- Info zu einem Zweig- oder Klassen-Skill; nil, wenn unbekannt.
+function SkillRules.skillInfo(config: Config, skillId: any): SkillInfo?
+	if type(skillId) ~= "string" then
+		return nil
+	end
+	return config.skills[skillId] or config.classSkills[skillId]
+end
+
+function SkillRules.isClassSkill(config: Config, skillId: any): boolean
+	return type(skillId) == "string" and config.classSkills[skillId] ~= nil
+end
+
+-- Einsatzdaten eines Skills (Zweig-Skills aus skillCast.json, Klassen-Skills abgeleitet); nil, wenn unbekannt.
+function SkillRules.castOf(config: Config, skillId: string): CastSkill?
+	local info = config.classSkills[skillId]
+	if info then
+		return info.cast
+	end
+	return config.cast.skills[skillId]
 end
 
 -- Skillpunkte insgesamt: je Stufenaufstieg 1, je 10. Stufe 1 extra, dazu Aufgabenpunkte und Rassenbonus.
@@ -591,6 +729,20 @@ function SkillRules.effectiveRank(
 		return 0
 	end
 	return math.min(rank, SkillRules.rankCap(config, info.branch, affinities))
+end
+
+-- Wirksamer Rang beim Einsatz: Zweig-Skills wie effectiveRank, Klassen-Skills 1, wenn der Klassenrang sie
+-- freischaltet (ctx.classSkills), sonst 0. Passive Klassen-Skills sind nie einsetzbar (0).
+function SkillRules.usableRank(config: Config, state: State, ctx: Context, skillId: string): number
+	local classSkill = config.classSkills[skillId]
+	if classSkill then
+		local unlocked = ctx.classSkills
+		if classSkill.passive or unlocked == nil or unlocked[skillId] == nil then
+			return 0
+		end
+		return 1
+	end
+	return SkillRules.effectiveRank(config, state, skillId, ctx.affinities)
 end
 
 -- Ist Tier `tier` im Zweig frei? Rückgabe (ok, Code); Codes "tierLevel", "tierPoints", "unknownTier".
@@ -711,10 +863,14 @@ function SkillRules.assign(
 		updated.slots[key] = nil
 		return updated, nil
 	end
-	if type(skillId) ~= "string" or config.skills[skillId] == nil then
+	if type(skillId) ~= "string" or SkillRules.skillInfo(config, skillId) == nil then
 		return nil, "unknownSkill"
 	end
-	if SkillRules.effectiveRank(config, state, skillId, ctx.affinities) < 1 then
+	local classSkill = config.classSkills[skillId]
+	if classSkill and classSkill.passive then
+		return nil, "passive"
+	end
+	if SkillRules.usableRank(config, state, ctx, skillId) < 1 then
 		return nil, "notLearned"
 	end
 	for otherKey, id in updated.slots do
@@ -723,7 +879,53 @@ function SkillRules.assign(
 		end
 	end
 	updated.slots[key] = skillId
+	if SkillRules.subSkillsInSlots(config, updated, ctx) > config.maxSubSkills then
+		return nil, "subLimit"
+	end
 	return updated, nil
+end
+
+-- Wie viele Skills in Slots gehören nur zur Nebenklasse (Grenze: Config.maxSubSkills, Regel 7).
+function SkillRules.subSkillsInSlots(config: Config, state: State, ctx: Context): number
+	local unlocked = ctx.classSkills
+	if unlocked == nil then
+		return 0
+	end
+	local count = 0
+	for _, id in state.slots do
+		if config.classSkills[id] ~= nil and unlocked[id] == "sub" then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Entfernt Klassen-Skills aus den Slots, die der Klassenrang nicht (mehr) freischaltet (Klassenwechsel,
+-- Kombination), und kürzt überzählige Nebenklassen-Skills (höchste Slots zuerst). Zweig-Skills bleiben.
+-- Liefert einen neuen Stand; changed ist wahr, wenn etwas entfernt wurde.
+function SkillRules.pruneClassSlots(config: Config, state: State, ctx: Context): (State, boolean)
+	local updated = copyState(state)
+	local unlocked = ctx.classSkills or {}
+	local changed = false
+	for key, id in state.slots do
+		if config.classSkills[id] ~= nil and unlocked[id] == nil then
+			updated.slots[key] = nil
+			changed = true
+		end
+	end
+	local subKeys: { number } = {}
+	for key, id in updated.slots do
+		if config.classSkills[id] ~= nil and unlocked[id] == "sub" then
+			table.insert(subKeys, tonumber(key) or 0)
+		end
+	end
+	table.sort(subKeys)
+	while #subKeys > config.maxSubSkills do
+		local last = table.remove(subKeys) :: number
+		updated.slots[tostring(last)] = nil
+		changed = true
+	end
+	return updated, changed
 end
 
 -- Kosten des Zurücksetzens in Gold: das erste Mal frei, danach goldPerLevel × Stufe.
@@ -809,8 +1011,12 @@ function SkillRules.validate(config: Config, state: any, ctx: Context): string?
 		if tostring(slot) ~= key then
 			return "ungültiger Slot-Schlüssel: " .. tostring(key)
 		end
-		if type(skillId) ~= "string" or state.ranks[skillId] == nil then
+		local isClass = type(skillId) == "string" and config.classSkills[skillId] ~= nil
+		if type(skillId) ~= "string" or (state.ranks[skillId] == nil and not isClass) then
 			return "Slot " .. key .. " enthält keinen gelernten Skill"
+		end
+		if isClass and config.classSkills[skillId].passive then
+			return "Slot " .. key .. " enthält einen passiven Skill"
 		end
 		if seen[skillId] then
 			return "Skill in zwei Slots: " .. skillId
@@ -827,7 +1033,7 @@ end
 
 -- Kosten in Ressource für einen Einsatz (Ausdauer fest, Mana = Grundkosten × (1 + Stufe / 10), aufgerundet).
 function SkillRules.resourceCost(config: Config, skillId: string, level: number): number
-	local info = config.skills[skillId]
+	local info = SkillRules.skillInfo(config, skillId)
 	assert(info, "SkillRules: unbekannter Skill " .. skillId)
 	local base: number = info.def.cost
 	if config.branches[info.branch].resource == "mana" then

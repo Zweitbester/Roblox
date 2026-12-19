@@ -355,6 +355,75 @@ check(market["merchants"]["buchKarten"]["buyRate"] == bk_["merchant"]["buyRate"]
 check(market["merchants"]["production"]["buchKarten"]["baseStock"] == bk_["merchant"]["sells"], "Basisbestand Buch- und Kartenhaendler != books.json")
 check(bk_["learn"]["teacherGoldMultipleOfItemValue"] == rec["learn"]["teacherGoldMultipleOfItemValue"], "Lehrerpreis-Faktor Buecher")
 
+# --- Kampf, Wald-Gegner, Boss Knorrmahd, Kartografie (T-0023) --------------------------------------
+import contextlib  # noqa: E402
+import io  # noqa: E402
+import re  # noqa: E402
+
+import explore_time as et  # noqa: E402
+import forest_balance as fb  # noqa: E402
+
+combat_ = load("combat")
+forest = load("forestMonsters")
+cart = load("cartography")
+world_ = load("world")
+mon_ = combat_["monster"]
+check(mon_["leashDistance"] >= max(mon_["aggroRange"], mon_["attackRange"]), "combat.json: Leine kuerzer als Aggro/Angriffsreichweite")
+check(combat_["basicAttack"]["cooldownToleranceSeconds"] < combat_["basicAttack"]["cooldownSeconds"], "combat.json: Toleranz >= Abklingzeit")
+check(mon_["xpLevelExponent"] == prog["xpPerMinute"]["exponent"], "combat.json: XP-Stufenexponent != progression.json xpPerMinute.exponent")
+primary = {c["primaryAttribute"] for c in classes["classes"].values() if "primaryAttribute" in c}
+check(combat_["regen"]["combatSeconds"] == load("skillCast")["combatSeconds"] and combat_["regen"]["combatTriggers"] == load("skillCast")["combatTriggers"], "combat.json regen != skillCast.json Kampfdefinition")
+check(primary <= set(combat_["basicAttack"]["rangeByAttribute"]), f"combat.json: Reichweite fehlt fuer {sorted(primary - set(combat_['basicAttack']['rangeByAttribute']))}")
+
+# Wald-Gegner gegen design/world/bestiary.md (Abschnitt 1 Waelder)
+bestiary = (ROOT / "design" / "world" / "bestiary.md").read_text(encoding="utf-8")
+section = bestiary.split("## 1 W")[1].split("\n## ")[0]
+names = {"Dornenhase": "dornenhase", "Wurzelkriecher": "wurzelkriecher", "Waldr\u00e4uber": "waldraeuber", "Grauwolf": "grauwolf", "Sporling": "sporling", "Hornkeiler": "hornkeiler", "Baumhexe": "baumhexe", "Nachtkauz": "nachtkauz", "Rindenw\u00e4chter": "rindenwaechter", "Gl\u00fchwisp": "gluehwisp"}
+rows = {}
+for line in section.splitlines():
+    m = re.match(r"\| (?!\*\*Boss)([^|]+?) \|[^|]*\| ([NFMU]) \| (\d+)-(\d+) \|", line)
+    if m:
+        rows[re.sub(r" \(Elite\)", "", m.group(1))] = (m.group(2), int(m.group(3)), int(m.group(4)), "(Elite)" in m.group(1))
+check(set(forest["monsters"]) == set(names.values()) and len(forest["monsters"]) == 10, "forestMonsters.json: nicht genau die 10 Wald-Gegner")
+check(set(rows) == set(names), f"bestiary.md: Wald-Zeilen nicht lesbar ({sorted(rows)})")
+for de, mid in names.items():
+    if de in rows and mid in forest["monsters"]:
+        fm = forest["monsters"][mid]
+        check((fm["role"], fm["levelMin"], fm["levelMax"], fm["elite"]) == rows[de], f"{mid}: Rolle/Stufen/Elite != bestiary.md {rows[de]}")
+        grp = fm.get("group", forest["defaults"]["group"])
+        check(1 <= grp["min"] <= grp["max"] <= 4, f"{mid}: Gruppengroesse")
+        check(fm["nameKey"] == f"enemy.{mid}.name", f"{mid}: nameKey")
+        for ab in fm.get("abilities", []):
+            check(ab["kind"] in {"leap", "flee", "ambush", "reposition", "surround", "dotZone", "healAllies", "charge", "groundMarker", "healCurse", "dive", "nightActivity", "shieldAllies", "projectile", "keepDistance", "lureToHazards"}, f"{mid}: unbekannte Faehigkeit {ab['kind']}")
+
+# Boss Knorrmahd
+kn = bosses["profiles"]["knorrmahd"]
+th = {t["bossId"]: t for t in bosses["themes"]}["knorrmahd"]
+check(kn["level"] == th["bossLayer"] == 10 and kn["type"] == "theme", "Knorrmahd: Stufe/Ebene/Art")
+check(len(kn["phases"]) == 3, "Knorrmahd: Phasen != 3")
+check(all(a["telegraphSeconds"] >= sc["fairness"]["minTelegraphSeconds"] for ph in kn["phases"] for a in ph["abilities"] if "telegraphSeconds" in a), "Knorrmahd: Vorwarnung kuerzer als fairness.minTelegraphSeconds")
+check(kn["summon"]["monsterId"] in forest["monsters"], "Knorrmahd: Add-Art unbekannt")
+check(forest["monsters"][kn["summon"]["monsterId"]]["family"] == kn["family"], "Knorrmahd: Adds nicht aus der Familie des Bosses")
+
+# Kartografie
+check(cart["sightings"]["maxPerLayer"] >= bk_["maps"]["markersMaxAbsolute"], "Sichtungen je Ebene < Markierungsgrenze")
+check(cart["sightings"]["maxTotal"] * cart["sightings"]["bytesPerSightingEstimate"] <= 100_000, "Sichtungen im Profil > 100 KB")
+check(set(cart["markerSelection"]["priorityOrder"]) == set(cart["markerSelection"]["kinds"]) and len(cart["markerSelection"]["priorityOrder"]) == 5, "Markierungsarten/Prioritaet")
+side_cells = world_["mapGridSize"]
+check(all(int(side_cells * f["sideShare"]) % cart["cutout"]["snapCells"] == 0 for f in bk_["maps"]["formats"].values()), "Kartenausschnitt: Seitenlaenge kein Vielfaches von snapCells")
+check(cart["kontor"]["categoryCount"] == len(cart["kontor"]["categoriesAfterSplit"]) == len(equip["kontorCategories"]) + 2, "Kontor: 10 Kategorien nach Teilung")
+check(set(cart["kontor"]["categoriesAfterSplit"]) >= {"klassenbuecher", "skillbuecher", "karten"}, "Kontor: Buecher-Teilung")
+check(cart["forgery"]["check"]["minChance"] <= cart["forgery"]["check"]["baseChance"] <= cart["forgery"]["check"]["maxChance"], "Faelschen: Chancen")
+check(cart["forgery"]["npcChecker"]["level"] <= crafting["professionRules"]["maxLevel"], "Kartograf-NPC: Stufe ueber Berufsmaximum")
+check(abs(cart["exploration"]["targetMinutesPerLayer"] / 60 - bk_["maps"]["exploreHoursPerLayer"]) < 1e-9, "Aufdeckzeit je Ebene != books.json maps.exploreHoursPerLayer")
+
+# Simulationen: Ziele aus forest_balance.py und explore_time.py
+with contextlib.redirect_stdout(io.StringIO()):
+    fb.main()
+    et_rc = et.main()
+errors.extend(f"Simulation: {f}" for f in fb.failures)
+check(et_rc == 0, "Simulation explore_time.py: Basisradius verfehlt die Zielzeit")
+
 if errors:
     print("FEHLER:")
     for e in errors:

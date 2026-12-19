@@ -222,7 +222,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: game-designer (a), systems-programmer (b)
 - Meilenstein: Fundament
 - Priorität: Kann (spätestens vor AP-14 bzw. AP-30)
-- Status: offen
+- Status: erledigt (a: T-0023/D-0019, b: T-0020)
 - Ziel: (a) Karten als Einzelstücke bestätigen; Kartenausschnitt und Markierungsauswahl bei kleinen/mittleren Karten; Obergrenze Sichtungen je Ebene; Fälschen-Fertigkeit (`forged.level`); Sichtradius-Basiswert; Kontor-Kategorie „Bücher“ teilen (10 statt 8 Kategorien). (b) Zeichen `R` und ein Zeichen für Ebenen-Ausgänge im LevelParser (mit level-designer). Details: offene Punkte in `production/handoffs/T-0014.md`
 
 ## Phase 1 – Fundament (vorbereitet 2026-12-18)
@@ -265,7 +265,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer, ui-ux-designer
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: Studio: 253 bestanden, Selene lokal grün; CI offen
+- Status: erledigt (CI grün, Studio: 253 bestanden)
 - Abhängig von: T-0018
 - Kontext lesen: `design/systems/skills.md`, `class-skills.md`, `data/balance/skills.json`, `classSkills.json`
 - Ziel: drei Zweige, 6 Slots, Ränge, Skillpunkte, Abklingzeiten, Bedienung auf allen Geräten
@@ -299,3 +299,139 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
   - [x] Nur offizielle GitHub-Actions (`actions/*`) oder Installation über die offiziellen Releases; Fremd-Actions nur mit fester Commit-SHA und Begründung
   - [x] Keine Secrets nötig, minimale Rechte (`permissions: contents: read`)
   - [x] Ergebnis per `gh run list` lesbar
+
+## Phase 2 – Erster spielbarer Abschnitt: Wälder, Ebenen 1–10 (vorbereitet 2026-12-19)
+
+> Profil-Migrationen (T-0028 Klassen, T-0030 Inventar) laufen nacheinander, nie parallel. Modelle baut der Mensch über den 3D-Importer ein und speichert sie als `.rbxm` unter `assets/kit/` (Rojo-Pfad aus T-0024).
+
+### T-0023 – Platzhalterwerte bestätigen, Wald-Gegnerwerte
+- Agent: game-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: erledigt (Prüfskript grün, D-0019)
+- Abhängig von: –
+- Kontext lesen: `production/handoffs/T-0018.md`, `T-0019.md`, D-0017, `data/balance/combat.json`, `skillCast.json`, `design/world/bestiary.md`
+- Ziel: Platzhalter aus Kampf (Reichweiten je Hauptattribut, Abklingzeit, Gegner-XP, Aggro, Leine) und Skills (Annahmen D-0017) bestätigen oder korrigieren; Werte der 10 Wald-Gegner und des Bosses Urahn Knorrmahd (3 Phasen) als Daten; dazu T-0015 Teil a
+- Akzeptanzkriterien: Werte in `data/balance/`, `check_balance_data.py` grün, Annahmen in den Specs als bestätigt markiert
+
+### T-0024 – Level-Pipeline für echte Ebenen
+- Agent: systems-programmer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: Studio: 382 bestanden, CI offen
+- Abhängig von: –
+- Kontext lesen: `production/handoffs/T-0020.md` (offene Punkte), `design/art-style.md` Abschnitt 8, `design/levels/legend.md`
+- Ziel: Böden und Wände zu größeren Teilen zusammenfassen (Instanzbudget 5000 bei 64×64); Ebenenliste (Ebene → Typ → Level-Datei) und `checkRules` im LevelBuilder; Zeichen für Portal, Themen-Tor und Boss-Arena; Rojo-Pfad `assets/kit/` → `ReplicatedStorage.Kit`
+- Akzeptanzkriterien: volle 64×64-Probeebene unter Budget, Tests grün, Testwelt baut weiter
+
+### T-0025 – AP-20 Zehn Wald-Ebenen und Lindenrast
+- Agent: level-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0024
+- Kontext lesen: `design/world/themes/` (Wälder), `world-plan.md`, `design/levels/legend.md`, `data/world/settlements.json`
+- Ziel: Ebenen 1–10 als ASCII-Level inkl. Hauptstadt Lindenrast (1), Dörfer Moosbruck (3) und Eulenhalt (8), Boss-Arena (10); jede Ebene unterscheidet sich in mindestens 3 Aspekten
+- Akzeptanzkriterien: alle Ebenen bestehen `checkRules`, bauen unter Budget, Playtest-Weg je Ebene beschrieben
+
+### T-0026 – AP-21 Wald-Kit, Gegner und Boss als Modelle
+- Agent: 3d-artist, technical-artist
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0024 (Bauteil-Namen), T-0023 (Gegnerliste)
+- Kontext lesen: `design/art-style.md`, `design/tech/architecture.md` Abschnitt „Modular-Kit“, `src/shared/KitMapping.luau`, `design/world/bestiary.md`
+- Ziel: Wald-Modular-Kit (alle Bauteil-Namen aus KitMapping), 10 Gegner und Boss als Low-Poly-Modelle mit Rig und Grundanimationen; Export FBX/glTF nach `assets/models/`; Import-Anleitung für den Menschen
+- Akzeptanzkriterien: Skripte reproduzierbar, Polygon- und Instanzbudget eingehalten, eigene Gestaltung
+
+### T-0027 – AP-22 Wald-Gegner und Boss Urahn Knorrmahd
+- Agent: gameplay-programmer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0023, T-0026 (Platzhalter erlaubt, bis Modelle da sind)
+- Kontext lesen: `production/handoffs/T-0018.md`, `T-0019.md`, `design/world/bestiary.md`, `data/balance/bosses.json`
+- Ziel: 10 Gegnertypen mit Verhalten, Spawns über `M`/Horte; Boss mit 3 Phasen, Skalierung nach Gruppengröße (D-0009), Respawn und Themen-Tor
+- Akzeptanzkriterien: Studio-Tests für Phasenwechsel und Skalierung, Playtest-Schritte
+- Zusatz aus T-0023 (Punkte 1–4 in `production/handoffs/T-0023.md`): `CombatRules.monsterXp` auf `baseXp × Stufe^xpLevelExponent` umstellen; Roblox-Standardheilung abschalten, `regen`-Block und `combatTriggers` umsetzen; Aggro-Tabelle (`threat`), Unterbrechen, Vorwarnung; Gegnerwerte aus `forestMonsters.json`; Boss-Phasenwechsel mit Unverwundbarkeit und Brutwelle
+- Zusatz D-0021: Todesregeln (Wälder ohne Strafe, Wiedererscheinen am Rückkehrpunkt; ab Ebene 11 Erfahrungsschuld 5 %)
+
+### T-0028 – AP-23 Klassen-System (MVP)
+- Agent: systems-programmer, gameplay-programmer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: Logik: Studio 382 bestanden, CI offen; UI in T-0034
+- Abhängig von: –
+- Kontext lesen: `design/systems/classes.md`, `class-skills.md`, `data/balance/classes.json`, `classSkills.json`, D-0008, D-0009, D-0017
+- Ziel: 10 Grundklassen mit Rängen und Seltenheit, Kombination nach Rezept, Weitergabe per Buch/Training (Teil-Erlernen), Klassen-Skills an die Skill-Logik anbinden; Profil-Migration
+- Akzeptanzkriterien: Regeln mit Studio-Tests; legendäre Klassen nur als Datenhaken (Weltzustand folgt in Phase 3)
+
+### T-0029 – AP-24 Crafting (MVP)
+- Agent: gameplay-programmer, ui-ux-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0030 (Inventar)
+- Kontext lesen: `design/systems/crafting.md`, `items.md`, `data/balance/crafting.json`, `data/items/`
+- Ziel: 2 Berufe, 1 Minispiel mit Qualitätsformel, Ruhiger Modus ohne Minispiel; Bedienung auf allen Geräten
+- Akzeptanzkriterien: Qualitätsformel mit Studio-Tests, Minispiel im Playtest
+
+### T-0030 – AP-25 Inventar, Gold und NPC-Händler
+- Agent: gameplay-programmer, ui-ux-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0028 (wegen Profil-Migration nacheinander)
+- Kontext lesen: `design/systems/market.md`, `items.md`, `data/balance/market.json`, `data/items/`, `production/handoffs/T-0016.md` (Item-Registry)
+- Ziel: Inventar und Ausrüstung im Profil, Gold, Händler in Lindenrast mit festem Bestand (Kaufen/Verkaufen serverseitig geprüft), Inventar-UI
+- Akzeptanzkriterien: Kauf/Verkauf und Gold mit Studio-Tests, keine Duplikate
+- Zusatz aus T-0023: Kontor-Kategorien von 8 auf 10 (`market.json`, `data/items/equipment.json`, Prüfung in `check_balance_data.py`)
+
+### T-0031 – AP-26 Texte, Tutorial, Musik und Sounds Wälder
+- Agent: narrative-designer, composer, sound-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: in Arbeit (Texte); Audio wartet auf .venv
+- Abhängig von: –
+- Kontext lesen: `design/world/themes/` (Wälder), `design/audio-style.md`, `data/localization/`
+- Ziel: Tutorial- und Ortstexte, Gegner- und Item-Namen (de/en) in der Lokalisierung, englische Texte aus T-0017/T-0019 prüfen; Musik (Lindenrast, Wald, Boss) und Wald-SFX nach `assets/audio/`
+- Akzeptanzkriterien: Skripte reproduzierbar, Lizenzen dokumentiert, Lautheitsziele eingehalten
+
+### T-0032 – AP-27 Playtest-Leitfaden und Abnahme Wälder
+- Agent: qa-tester
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0025 bis T-0031
+- Ziel: Playtest-Leitfaden für den Menschen, Prüfung aller Akzeptanzkriterien, Bugreports
+- Akzeptanzkriterien: Leitfaden in `production/qa/`, Abnahmebericht
+
+### T-0033 – Klasse im Kampf einrechnen, restliche Klassen-Skills
+- Agent: gameplay-programmer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0027 (gleiche Dateien CombatRules/CombatService – danach)
+- Kontext lesen: `production/handoffs/T-0028.md` (offene Punkte), D-0020
+- Ziel: Attributbonus, LP-Faktor, Rüstungsart und Passive der Hauptklasse in `CharacterRules.summary`/`CombatRules` einrechnen (statt `startClass`); die 41 als `unsupported` abgelehnten Klassen-Skills schrittweise umsetzen (zuerst die der 10 Grundklassen bis Rang 3)
+- Akzeptanzkriterien: Studio-Tests für Bonus-Einrechnung und neue Wirkungen
+
+### T-0034 – UI für Klassen
+- Agent: ui-ux-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0028
+- Kontext lesen: `production/handoffs/T-0028.md` (Client-Schlüssel), `src/client/SkillClient.luau`, `design/ui/skills.md`
+- Ziel: Klassenfenster (Haupt-/Nebenklasse wählen, Ränge, Kombination mit Vorschau und Bestätigung, Buch lesen, Training anbieten/annehmen), Bedienung auf allen Geräten, Texte in `client.json`
+- Akzeptanzkriterien: Playtest-Schritte inkl. Geräte-Emulator
+
+### T-0035 – Starterbonus weich auslaufen lassen
+- Agent: game-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Soll
+- Status: offen
+- Abhängig von: –
+- Kontext lesen: D-0021, `design/systems/combat.md`, `data/balance/progression.json`, `production/handoffs/T-0023.md`
+- Ziel: Starterbonus schrittweise bis etwa Stufe 10 auf 0; Todesregeln (D-0021) in `combat.md` festhalten
+- Akzeptanzkriterien: Prüfskript grün, Zeit je Stufe ohne Sprung (Simulation)

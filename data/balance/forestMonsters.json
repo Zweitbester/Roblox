@@ -1,0 +1,246 @@
+{
+  "version": 1,
+  "source": "design/world/bestiary.md (Abschnitt 1 Wälder), design/systems/stats.md (Gegner-Referenz), design/systems/combat.md (Gegner-Verhalten, T-0023); Simulation: tools/balance/forest_balance.py",
+  "note": "Alle Faktoren beziehen sich auf die Gegner-Referenz aus stats.json (monster.hp, monster.damage): LP = hpFactor x ML(L), Rohschaden je Treffer = damageFactor x MS(L). Elite: Faktoren aus stats.json (monster.elite) kommen dazu. Werte ohne Vorgabe in den Specs sind Startwerte und im Playtest zu prüfen.",
+  "levelRule": "Stufe des Gegners = Nummer der Ebene, begrenzt auf levelMin..levelMax (stats.md Regel 5). Level-Designer setzt nur die Art (M, Hort); die Stufe berechnet der Server.",
+  "defaults": {
+    "attackKind": "melee",
+    "attackRange": 6,
+    "aggroRange": 20,
+    "leashDistance": 45,
+    "attackIntervalSeconds": 1.5,
+    "moveSpeed": 12,
+    "respawnSeconds": 40,
+    "eliteRespawnSeconds": 120,
+    "socialAggroRadius": 0,
+    "group": { "min": 1, "max": 1 },
+    "xpFactor": 1.0,
+    "armor": { "base": 0, "perLevel": 0 },
+    "minTelegraphSeconds": 0.6
+  },
+  "groupRules": {
+    "note": "Gruppen entstehen am selben M-Zeichen bzw. Hort: Größe zufällig zwischen min und max beim Erscheinen. Alle Mitglieder einer Gruppe teilen die Aggro, wenn socialAggroRadius > 0 (ein Mitglied im Kampf zieht Gruppenmitglieder im Radius mit).",
+    "respawnStartsWhenAllDead": true
+  },
+  "monsters": {
+    "dornenhase": {
+      "nameKey": "enemy.dornenhase.name",
+      "family": "waldtiere",
+      "role": "N",
+      "elite": false,
+      "levelMin": 1,
+      "levelMax": 5,
+      "hpFactor": 0.7,
+      "damageFactor": 0.7,
+      "attackKind": "melee",
+      "attackRange": 5,
+      "aggroRange": 18,
+      "moveSpeed": 14,
+      "attackIntervalSeconds": 1.3,
+      "group": { "min": 1, "max": 2 },
+      "socialAggroRadius": 10,
+      "xpFactor": 0.8,
+      "respawnSeconds": 25,
+      "abilities": [
+        { "id": "leap", "kind": "leap", "cooldownSeconds": 10, "telegraphSeconds": 0.6, "rangeStuds": 14, "damageFactor": 1.0 },
+        { "id": "flee", "kind": "flee", "belowLpFraction": 0.25, "fleeSeconds": 4, "healFractionOnReturn": 0.1, "once": true }
+      ]
+    },
+    "wurzelkriecher": {
+      "nameKey": "enemy.wurzelkriecher.name",
+      "family": "pflanzenwesen",
+      "role": "N",
+      "elite": false,
+      "levelMin": 1,
+      "levelMax": 6,
+      "hpFactor": 1.0,
+      "damageFactor": 1.0,
+      "attackKind": "melee",
+      "attackRange": 6,
+      "aggroRange": 10,
+      "moveSpeed": 10,
+      "attackIntervalSeconds": 1.5,
+      "xpFactor": 1.0,
+      "respawnSeconds": 35,
+      "abilities": [
+        { "id": "ambush", "kind": "ambush", "hiddenUntilRadius": 10, "firstHitDamageFactor": 1.5, "telegraphSeconds": 0.6 }
+      ]
+    },
+    "waldraeuber": {
+      "nameKey": "enemy.waldraeuber.name",
+      "family": "raeuber",
+      "role": "F",
+      "elite": false,
+      "levelMin": 2,
+      "levelMax": 9,
+      "hpFactor": 0.8,
+      "damageFactor": 0.7,
+      "attackKind": "ranged",
+      "attackRange": 32,
+      "aggroRange": 28,
+      "moveSpeed": 13,
+      "attackIntervalSeconds": 2.0,
+      "group": { "min": 1, "max": 2 },
+      "socialAggroRadius": 15,
+      "xpFactor": 1.0,
+      "respawnSeconds": 40,
+      "abilities": [
+        { "id": "reposition", "kind": "reposition", "everySeconds": 6, "distanceStuds": 10, "seekCover": true }
+      ]
+    },
+    "grauwolf": {
+      "nameKey": "enemy.grauwolf.name",
+      "family": "waldtiere",
+      "role": "N",
+      "elite": false,
+      "levelMin": 2,
+      "levelMax": 8,
+      "hpFactor": 0.6,
+      "damageFactor": 0.4,
+      "attackKind": "melee",
+      "attackRange": 6,
+      "aggroRange": 22,
+      "moveSpeed": 16,
+      "attackIntervalSeconds": 1.2,
+      "group": { "min": 2, "max": 3 },
+      "socialAggroRadius": 20,
+      "xpFactor": 0.9,
+      "respawnSeconds": 45,
+      "abilities": [
+        { "id": "surround", "kind": "surround", "minSpacingDegrees": 60 }
+      ]
+    },
+    "sporling": {
+      "nameKey": "enemy.sporling.name",
+      "family": "pilzvolk",
+      "role": "U",
+      "elite": false,
+      "levelMin": 3,
+      "levelMax": 8,
+      "hpFactor": 0.8,
+      "damageFactor": 0.3,
+      "attackKind": "ranged",
+      "attackRange": 20,
+      "aggroRange": 22,
+      "moveSpeed": 11,
+      "attackIntervalSeconds": 2.0,
+      "group": { "min": 2, "max": 3 },
+      "socialAggroRadius": 15,
+      "xpFactor": 1.0,
+      "respawnSeconds": 40,
+      "abilities": [
+        { "id": "sporeCloud", "kind": "dotZone", "cooldownSeconds": 10, "telegraphSeconds": 0.8, "rangeStuds": 20, "radiusStuds": 6, "zoneSeconds": 5, "tickSeconds": 1, "tickDamageFactor": 0.15 },
+        { "id": "mend", "kind": "healAllies", "cooldownSeconds": 8, "castSeconds": 1.2, "radiusStuds": 15, "healFractionOfMaxHp": 0.15, "targetFamilies": ["pilzvolk"] }
+      ]
+    },
+    "hornkeiler": {
+      "nameKey": "enemy.hornkeiler.name",
+      "family": "waldtiere",
+      "role": "N",
+      "elite": true,
+      "levelMin": 4,
+      "levelMax": 8,
+      "hpFactor": 1.0,
+      "damageFactor": 0.8,
+      "attackKind": "melee",
+      "attackRange": 7,
+      "aggroRange": 24,
+      "moveSpeed": 12,
+      "attackIntervalSeconds": 2.0,
+      "xpFactor": 1.0,
+      "respawnSeconds": 120,
+      "abilities": [
+        { "id": "charge", "kind": "charge", "cooldownSeconds": 10, "telegraphSeconds": 1.2, "lengthStuds": 24, "widthStuds": 4, "speed": 40, "damageFactor": 1.3, "breaksProps": true, "selfStunSecondsOnObstacle": 2 }
+      ]
+    },
+    "baumhexe": {
+      "nameKey": "enemy.baumhexe.name",
+      "family": "waldgeister",
+      "role": "M",
+      "elite": false,
+      "levelMin": 5,
+      "levelMax": 9,
+      "hpFactor": 0.8,
+      "damageFactor": 1.0,
+      "attackKind": "magic",
+      "attackRange": 30,
+      "aggroRange": 26,
+      "moveSpeed": 10,
+      "attackIntervalSeconds": 2.5,
+      "xpFactor": 1.2,
+      "respawnSeconds": 60,
+      "abilities": [
+        { "id": "rootVines", "kind": "groundMarker", "cooldownSeconds": 12, "telegraphSeconds": 1.5, "rangeStuds": 30, "radiusStuds": 4, "damageFactor": 0.8, "slowFactor": 0.6, "slowSeconds": 3 },
+        { "id": "healCurse", "kind": "healCurse", "cooldownSeconds": 16, "castSeconds": 1.0, "rangeStuds": 30, "healingFactor": 0.5, "seconds": 8 }
+      ]
+    },
+    "nachtkauz": {
+      "nameKey": "enemy.nachtkauz.name",
+      "family": "waldtiere",
+      "role": "F",
+      "elite": false,
+      "levelMin": 6,
+      "levelMax": 9,
+      "hpFactor": 0.7,
+      "damageFactor": 1.0,
+      "attackKind": "air",
+      "attackRange": 22,
+      "aggroRange": 30,
+      "moveSpeed": 18,
+      "attackIntervalSeconds": 3.0,
+      "group": { "min": 1, "max": 2 },
+      "socialAggroRadius": 15,
+      "xpFactor": 1.0,
+      "respawnSeconds": 40,
+      "abilities": [
+        { "id": "dive", "kind": "dive", "telegraphSeconds": 1.0, "radiusStuds": 3, "damageFactor": 1.2, "retreatHeightStuds": 14 },
+        { "id": "night", "kind": "nightActivity", "attackIntervalFactor": 0.5, "requiresDayNightCycle": true }
+      ]
+    },
+    "rindenwaechter": {
+      "nameKey": "enemy.rindenwaechter.name",
+      "family": "pflanzenwesen",
+      "role": "N",
+      "elite": false,
+      "levelMin": 5,
+      "levelMax": 10,
+      "hpFactor": 1.2,
+      "damageFactor": 0.7,
+      "attackKind": "melee",
+      "attackRange": 7,
+      "aggroRange": 16,
+      "moveSpeed": 8,
+      "attackIntervalSeconds": 2.0,
+      "xpFactor": 1.5,
+      "respawnSeconds": 60,
+      "armor": { "base": 6, "perLevel": 6 },
+      "abilities": [
+        { "id": "barkShield", "kind": "shieldAllies", "cooldownSeconds": 12, "castSeconds": 1.0, "radiusStuds": 12, "shieldFractionOfTargetMaxHp": 0.15, "seconds": 6, "includesSelf": false }
+      ]
+    },
+    "gluehwisp": {
+      "nameKey": "enemy.gluehwisp.name",
+      "family": "waldgeister",
+      "role": "M",
+      "elite": false,
+      "levelMin": 6,
+      "levelMax": 10,
+      "hpFactor": 0.6,
+      "damageFactor": 0.8,
+      "attackKind": "magic",
+      "attackRange": 30,
+      "aggroRange": 26,
+      "moveSpeed": 10,
+      "attackIntervalSeconds": 2.0,
+      "group": { "min": 1, "max": 2 },
+      "socialAggroRadius": 12,
+      "xpFactor": 1.1,
+      "respawnSeconds": 45,
+      "abilities": [
+        { "id": "lightOrb", "kind": "projectile", "projectileSpeed": 24, "damageFactor": 0.8 },
+        { "id": "kite", "kind": "keepDistance", "distanceStuds": 18 },
+        { "id": "lure", "kind": "lureToHazards", "optional": true, "note": "Level-Interaktion; im ersten Wurf weglassen" }
+      ]
+    }
+  }
+}

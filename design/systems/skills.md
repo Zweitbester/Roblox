@@ -2,7 +2,7 @@
 
 > Ticket T-0005 · Stand 2026-12-18 · Status: Entwurf (Startwerte, im Playtest prüfen)
 > Grundlage: R-0001, `stats.md` (Schadensformel), `classes.md` (Affinität, Klassen-Skills)
-> Werte: `data/balance/skills.json` (T-0009); Klassen-Skills (Zahlen, Budget): `class-skills.md`, `data/balance/classSkills.json` (T-0011)
+> Werte: `data/balance/skills.json` (T-0009), `skillCast.json` (Einsatz, T-0019, bestätigt in T-0023); Klassen-Skills (Zahlen, Budget): `class-skills.md`, `data/balance/classSkills.json` (T-0011)
 
 ## Ziel / Spielgefühl
 - Drei klar getrennte Zweige: **Nahkampf** (nah dran, Ausdauer), **Fernkampf** (Abstand halten, Ausdauer), **Magie** (Wirkung auf Fläche/Verbündete, Mana).
@@ -114,6 +114,25 @@ Prüfung Mana: Magier Stufe 50 (627 Mana, `stats.md`) – Funkenlanze kostet 6 �
 - [ ] Alle Skills mit Touch, Maus/Tastatur und Gamepad auslösbar; nie mehr als 6 aktive Slots
 - [ ] Server lehnt Skill-Anfragen bei Abklingzeit, fehlender Ressource, zu großer Reichweite oder fehlender Sichtlinie ab (Test mit manipulierter Anfrage)
 - [ ] Mit 119 Punkten sind höchstens zwei Zweige voll ausbaubar
+
+## Bestätigte Annahmen (T-0023, zu D-0017 und T-0019)
+Geprüft gegen Formeln und Simulation (`tools/balance/forest_balance.py`, Stufe-10-Charaktere mit 3 bis 4 Skills: Krieger rund 2,4 Faktoren je Sekunde im Dauerbetrieb, Magier rund 2,6 in den ersten 40 s und danach rund 2,1, weil das Mana (im Kampf halbe Regeneration) für Dauerfeuer nicht reicht und er teilweise auf den Basisangriff zurückfällt; die Ausdauer des Kriegers ist nie lange blockiert, volle Leiste in rund 7 s). Werte: `data/balance/skillCast.json`.
+
+| Annahme | Ergebnis | Anmerkung |
+|---|---|---|
+| Affinität der Startklasse (Rang-Obergrenze 5 sonst 3), bis das Klassen-System sie liefert | **bestätigt, vorläufig** | T-0028 ersetzt sie durch Haupt- und Nebenklasse |
+| Skillpunkte aus Stufe, Aufgabenpunkten (höchstens 10) und Rassenbonus, nicht gespeichert | **bestätigt** | entspricht der Tabelle „Aufbau“ |
+| Reichweiten ohne Vorgabe: 8 (Nahkampf-Einzelziel), 40 (Rückzugsschuss, Fächerschuss, Fangnetz, Frostfessel, Kettenblitz, Flammensäule), 50 (Giftpfeil, Markieren) | **bestätigt** | Reihenfolge bleibt stimmig: Basisangriff 36 < Skills 40 bis 50 < Gezielter Schuss 60 < Durchschlagsschuss 80 |
+| Linienbreite 4 Studs, Kettensprung höchstens 20 Studs, Gift trifft immer und kritisch nie, Fächerschuss trifft das nächste Ziel je Bahn | **bestätigt** | Kettensprung 20 deckt ein Rudel im Radius der Gruppenaggro (12 bis 20) |
+| Mana-Kosten aufgerundet | **bestätigt** | Stufe 1: Funkenlanze 7 statt 6,6 |
+| Abklingzeit-Toleranz 0,1 s; globale Abklingzeit 0,5 s gilt nur für Skills, nicht für den Basisangriff | **bestätigt** | |
+| Heilende Hand nur auf die eigene Figur | **bestätigt für den Prototyp** | Verbündeten-Zielwahl mit dem Gruppen-System nachrüsten |
+| Kampfschrei und Segenskreis wirken auf alle Spieler im Umkreis | **bestätigt für den Prototyp** | Gruppen-System schränkt später auf die Gruppe ein |
+| Konterhaltung kontert jeden Treffer in 1,5 s | **bestätigt** | Wortlaut der Tabelle; gegen Bosse erlaubt, weil der Zeitpunkt vorhersehbar ist (Vorwarnung 1,0 s) |
+| Fußtritt „unterbricht Zauber“ | **ergänzt** | Wald-Gegner mit `castSeconds` sind unterbrechbar (`combat.md`); Elite und Bosse nicht |
+| Mana-Regeneration „im Kampf“ erst 5 s nach dem letzten Skill-Einsatz | **korrigiert** | „Im Kampf“ ist, wer in den letzten 5 s Schaden verursacht, erlitten oder einen Skill eingesetzt hat (`combatTriggers`). Sonst hätte ein Magier mit dem Basisangriff volle Regeneration mitten im Kampf |
+| Ressourcen nach Respawn voll, Abklingzeiten nicht im Profil | **bestätigt** | |
+| Zurücksetzen: erstes Mal frei, danach 50 × Stufe Gold, nur mit Bestätigung | **bestätigt** | `skills.md` Tabelle |
 
 ## Offene Fragen an den Menschen
 1. Reichen 6 aktive Slots, oder soll es (ab höherer Stufe) eine zweite, umschaltbare Leiste geben?

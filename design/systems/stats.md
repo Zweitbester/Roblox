@@ -67,6 +67,8 @@ Monster einer Stufe `L` (normal, ohne Entwicklung):
 | Hort-Boss (Brutstätte, eroberte Siedlung) | skaliert mit der Gruppengröße, siehe Abschnitt „Bosse“ |
 | Themen-Boss (Ebene x0) | skaliert mit der Gruppengröße, siehe Abschnitt „Bosse“ |
 
+Erfahrung je Kill (T-0023): `XP(Kill) = baseXp × Gegnerstufe^1,1 × xpFactor des Gegners` mit `baseXp = 3,5` (`combat.json`), Elite × 3, danach Stufenunterschied (Regel 6) und Starterbonus (+50 % bis Ebene 5). Herleitung und Tabelle für Stufe 1 bis 10: `combat.md`. Gegnerwerte der Wälder: `data/balance/forestMonsters.json`, `bestiary.md`.
+
 Monster-Entwicklung (Roaming, T-0007): Monster erhalten bei Entwicklung Stufen und je Stufe 2 Statpunkte nach einem Familienprofil – gleiche Regeln wie Spieler.
 
 ## Level-Kurve
@@ -151,6 +153,8 @@ Themen-Boss:
 | 20 (Raid) | 607 | 595 341 | 2,80 | 2,9 min | 4,8 | 2,2 |
 
 Hort-Boss: solo 24 Monster-LP / 2,3 min; zu viert 60 / 1,4 min; Raid 20: 174 / 0,8 min; Schadensfaktor 1,6 bis 2,4.
+
+**Hinweis T-0023:** Die Annahme „1 Treffer je Sekunde“ gilt nur für den Basisangriff allein; mit Skills erbringt ein Stufe-10-Charakter rund das 2,4-Fache (`boss-knorrmahd.md`). Für den ersten Boss (Knorrmahd) gleicht `hpFactor` 2,0 den Unterschied aus; die Tabelle oben bleibt die Grundformel für alle anderen Bosse, bis der Playtest eine globale Anhebung begründet.
 
 **Warum „solo extrem schwer, aber möglich“:** Solo dauert der Kampf 8 Minuten. In dieser Zeit greift der Boss den Spieler rund 256-mal an (Einzel- und Flächenangriffe). Ein Krieger muss **83 %** davon ausweichen und alle 30 s einen Trank nehmen (ohne Tränke 97 %); ein Magier braucht auf Distanz noch mehr. Zu viert verteilt sich der Druck: Der Krieger hält die Aggro, ein Heiler stützt ihn, die anderen weichen nur den Flächenangriffen aus. Zielzeiten sind auf Stufe 10, 50 und 100 gleich (Kontrollläufe im Skript), die Solo-Quote liegt zwischen 79 % (Stufe 10) und 83 % (Stufe 50/100). Hort-Boss solo: 72 % – schwer, aber für geübte Spieler gut machbar.
 

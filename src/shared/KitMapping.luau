@@ -19,6 +19,7 @@ export type Config = {
 	markerFootprint: number, -- Anteil der Feldkante, den eine Markierungsplatte belegt
 	waystoneHeight: number,
 	waystoneFootprint: number,
+	mergeMaxCells: number, -- größte Kantenlänge (in Feldern) eines zusammengefassten Bauteils
 }
 
 export type Role = "floor" | "structure" | "water" | "marker" | "spawn"
@@ -26,12 +27,14 @@ export type Role = "floor" | "structure" | "water" | "marker" | "spawn"
 export type Piece = {
 	kitName: string, -- Name des Bauteils im Kit, z. B. "Wall" oder "Block3"
 	partName: string, -- Name der erzeugten Instanz, z. B. "Wall_3_4"
+	namePrefix: string, -- Teil des Namens vor "_Spalte_Reihe", z. B. "Wall"
 	role: Role,
 	style: string, -- Schlüssel für das Platzhalter-Aussehen
 	tag: string?, -- CollectionService-Tag für Spielcode (Marker)
 	bottom: number, -- Y der Unterkante
 	height: number, -- Höhe des Platzhalters
 	footprint: number, -- Anteil der Feldkante (0 bis 1), den das Bauteil belegt
+	mergeable: boolean, -- benachbarte Felder gleicher Art dürfen zu einem Part werden
 }
 
 type MarkerInfo = {
@@ -39,6 +42,8 @@ type MarkerInfo = {
 	prefix: string,
 	style: string,
 	tag: string,
+	fullFootprint: boolean?, -- true: belegt das ganze Feld (sonst markerFootprint)
+	mergeable: boolean?, -- true: Felder werden zu einem Bereich zusammengefasst
 }
 
 -- Zeichen mit Markierung: Boden plus ein Bauteil auf dem Boden.
@@ -59,6 +64,22 @@ local MARKERS: { [string]: MarkerInfo } = {
 	hort = { kitName = "Hort", prefix = "Hort", style = "hort", tag = "Hort" },
 	exitDown = { kitName = "ExitDown", prefix = "ExitDown", style = "exitDown", tag = "ExitDown" },
 	exitUp = { kitName = "ExitUp", prefix = "ExitUp", style = "exitUp", tag = "ExitUp" },
+	portal = { kitName = "Portal", prefix = "Portal", style = "portal", tag = "Portal" },
+	themeGate = {
+		kitName = "ThemeGate",
+		prefix = "ThemeGate",
+		style = "themeGate",
+		tag = "ThemeGate",
+	},
+	-- Die Arena ist ein Bereich: Spielcode prüft "Spieler in der Arena", also ein Part je Rechteck.
+	bossArena = {
+		kitName = "BossArena",
+		prefix = "BossArena",
+		style = "bossArena",
+		tag = "BossArena",
+		fullFootprint = true,
+		mergeable = true,
+	},
 }
 
 local CONFIG_KEYS: { string } = {
@@ -71,6 +92,7 @@ local CONFIG_KEYS: { string } = {
 	"markerFootprint",
 	"waystoneHeight",
 	"waystoneFootprint",
+	"mergeMaxCells",
 }
 local MAX_FOOTPRINT = 1
 local MAX_BLOCK_STEPS = 9
@@ -107,6 +129,13 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 				)
 		end
 	end
+	if raw.mergeMaxCells % 1 ~= 0 then
+		return nil,
+			string.format(
+				'data/balance/world.json: "mergeMaxCells" muss eine ganze Zahl sein (ist %s).',
+				tostring(raw.mergeMaxCells)
+			)
+	end
 	local drop = raw.waterSurfaceDrop
 	if type(drop) ~= "number" or drop ~= drop or drop < 0 or drop >= raw.waterDepth then
 		return nil,
@@ -126,6 +155,7 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 		markerFootprint = raw.markerFootprint,
 		waystoneHeight = raw.waystoneHeight,
 		waystoneFootprint = raw.waystoneFootprint,
+		mergeMaxCells = raw.mergeMaxCells,
 	},
 		nil
 end
@@ -151,12 +181,14 @@ local function floorPiece(cell: LevelParser.Cell, config: Config): Piece
 	return {
 		kitName = "Floor",
 		partName = "Floor" .. suffix(cell),
+		namePrefix = "Floor",
 		role = "floor",
 		style = "floor",
 		tag = nil,
 		bottom = -config.floorThickness,
 		height = config.floorThickness,
 		footprint = 1,
+		mergeable = true,
 	}
 end
 
@@ -169,12 +201,14 @@ function KitMapping.piecesFor(cell: LevelParser.Cell, config: Config): { Piece }
 			{
 				kitName = "PlayerSpawn",
 				partName = "Spawn" .. suffix(cell),
+				namePrefix = "Spawn",
 				role = "spawn",
 				style = "spawn",
 				tag = nil,
 				bottom = -config.floorThickness,
 				height = config.floorThickness,
 				footprint = 1,
+				mergeable = false,
 			},
 		}
 	elseif kind == "water" then
@@ -182,22 +216,26 @@ function KitMapping.piecesFor(cell: LevelParser.Cell, config: Config): { Piece }
 			{
 				kitName = "WaterBed",
 				partName = "WaterBed" .. suffix(cell),
+				namePrefix = "WaterBed",
 				role = "floor",
 				style = "waterBed",
 				tag = nil,
 				bottom = -config.waterDepth - config.floorThickness,
 				height = config.floorThickness,
 				footprint = 1,
+				mergeable = true,
 			},
 			{
 				kitName = "Water",
 				partName = "Water" .. suffix(cell),
+				namePrefix = "Water",
 				role = "water",
 				style = "water",
 				tag = nil,
 				bottom = -config.waterDepth,
 				height = config.waterDepth - config.waterSurfaceDrop,
 				footprint = 1,
+				mergeable = true,
 			},
 		}
 	end
@@ -207,41 +245,66 @@ function KitMapping.piecesFor(cell: LevelParser.Cell, config: Config): { Piece }
 		table.insert(pieces, {
 			kitName = "Wall",
 			partName = "Wall" .. suffix(cell),
+			namePrefix = "Wall",
 			role = "structure",
 			style = "wall",
 			tag = nil,
 			bottom = 0,
 			height = config.wallHeight,
 			footprint = 1,
+			mergeable = true,
 		})
 	elseif kind == "block" then
 		table.insert(pieces, {
 			kitName = "Block" .. cell.steps,
 			partName = "Block" .. suffix(cell),
+			namePrefix = "Block",
 			role = "structure",
 			style = "block",
 			tag = nil,
 			bottom = 0,
 			height = cell.steps * config.stepHeight,
 			footprint = 1,
+			mergeable = true,
 		})
 	else
 		local info = MARKERS[kind]
 		if info ~= nil then
 			local isWaystone = kind == "waystone"
+			local footprint = config.markerFootprint
+			if isWaystone then
+				footprint = config.waystoneFootprint
+			elseif info.fullFootprint == true then
+				footprint = 1
+			end
 			table.insert(pieces, {
 				kitName = info.kitName,
 				partName = info.prefix .. suffix(cell),
+				namePrefix = info.prefix,
 				role = "marker",
 				style = info.style,
 				tag = info.tag,
 				bottom = 0,
 				height = if isWaystone then config.waystoneHeight else config.markerHeight,
-				footprint = if isWaystone then config.waystoneFootprint else config.markerFootprint,
+				footprint = footprint,
+				mergeable = info.mergeable == true,
 			})
 		end
 	end
 	return pieces
+end
+
+-- Schlüssel für das Zusammenfassen: gleiche Bauteile mit gleicher Höhenlage und Größe. Felder mit
+-- gleichem Schlüssel dürfen zu einem Part werden (nur wenn piece.mergeable).
+function KitMapping.mergeKey(piece: Piece): string
+	return string.format(
+		"%s|%s|%g|%g|%g",
+		piece.kitName,
+		piece.style,
+		piece.bottom,
+		piece.height,
+		piece.footprint
+	)
 end
 
 return KitMapping

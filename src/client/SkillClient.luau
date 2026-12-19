@@ -63,8 +63,12 @@ local function balance(name: string): any
 	return require(module :: ModuleScript)
 end
 
-local config, loadError =
-	SkillRules.load(balance("skills"), balance("skillCast"), balance("classes"))
+local config, loadError = SkillRules.load(
+	balance("skills"),
+	balance("skillCast"),
+	balance("classes"),
+	balance("classSkills")
+)
 if config == nil then
 	error(string.format("%s Balancing-Daten ungültig: %s", LOG_PREFIX, tostring(loadError)), 0)
 end
@@ -103,6 +107,11 @@ local function notifyChanged()
 	end
 end
 
+-- Einsatzdaten eines Skills (Zweig-Skill aus skillCast.json, Klassen-Skill abgeleitet).
+local function castOf(skillId: string): SkillRules.CastSkill
+	return assert(SkillRules.castOf(cfg, skillId), "keine Einsatzdaten für " .. skillId)
+end
+
 -- Aktuelle Konfiguration (Zweige, Skills, Tiers, Kosten) für Anzeige und Skillbaum.
 function SkillClient.getConfig(): SkillRules.Config
 	return cfg
@@ -115,7 +124,7 @@ end
 
 -- Statische Daten eines Skills (Zweig, Tier, Rohwerte aus skills.json) oder nil.
 function SkillClient.getSkillInfo(skillId: string): SkillRules.SkillInfo?
-	return cfg.skills[skillId]
+	return SkillRules.skillInfo(cfg, skillId)
 end
 
 -- Ressourcen aus den Attributen am Spieler (der Server setzt sie im Takt).
@@ -140,7 +149,11 @@ function SkillClient.getSlots(): { SlotState }
 	local slots: { SlotState } = {}
 	for slot = 1, cfg.maxSlots do
 		local skillId = if view then view.slots[tostring(slot)] else nil
-		local rank = if view and skillId then (view.effectiveRanks[skillId] or 0) else 0
+		-- Klassen-Skills haben keine Ränge: freigeschaltet = 1.
+		local rank = 0
+		if view and skillId then
+			rank = view.effectiveRanks[skillId] or (if view.classSkills[skillId] then 1 else 0)
+		end
 		if skillId == nil or rank < 1 then
 			table.insert(slots, {
 				slot = slot,
@@ -157,7 +170,7 @@ function SkillClient.getSlots(): { SlotState }
 				state = "empty",
 			})
 		else
-			local info = cfg.skills[skillId]
+			local info = assert(SkillRules.skillInfo(cfg, skillId), "unbekannter Skill")
 			local resource = SkillCast.resourceOf(cfg, skillId)
 			local cost = SkillRules.resourceCost(cfg, skillId, level)
 			local available = if resource == "mana" then resources.mana else resources.stamina
@@ -177,7 +190,7 @@ function SkillClient.getSlots(): { SlotState }
 				skillId = skillId,
 				rank = rank,
 				branch = info.branch,
-				targeting = cfg.cast.skills[skillId].targeting,
+				targeting = castOf(skillId).targeting,
 				resource = resource,
 				cost = cost,
 				cooldownTotal = SkillCast.cooldownSeconds(cfg, skillId, rank),
@@ -240,7 +253,7 @@ end
 -- Wählt Ziel und Zielpunkt für einen Skill. Maus: Gegner unter dem Zeiger und Zeigerposition; Touch und
 -- Gamepad: Zielhilfe (nächster Gegner im Kegel vor der Figur, in Reichweite des Skills).
 local function aim(root: BasePart, skillId: string, aimPosition: Vector3?): (number?, Vector3?)
-	local targeting = cfg.cast.skills[skillId].targeting
+	local targeting = castOf(skillId).targeting
 	if targeting == "self" then
 		return nil, nil
 	end

@@ -2,7 +2,7 @@
 
 > Ticket T-0013 Teil c · Stand 2026-12-18 · Status: Entwurf (Startwerte, im Playtest prüfen)
 > Grundlage: `crafting.md` (Beruf Schreiber, Runenfolge, Qualität), `classes.md` (Klassenbuch, Lernanteil, Obergrenze 60 %), `skills.md` (Fremd-Skills, Skillbuch), `items.md` (Material, Zwischenprodukte), `market.md` (Grundwerte, Händler, Kontor), `design/tech/feasibility.md` Abschnitt 2 (Karteninhalt)
-> Werte: `data/items/books.json`; Preise werden aus Formeln berechnet (`tools/balance/scribe_prices.py`), nicht einzeln gespeichert.
+> Werte: `data/items/books.json`; Preise werden aus Formeln berechnet (`tools/balance/scribe_prices.py`), nicht einzeln gespeichert. Kartografie-Festlegungen (Sichtradius, Ausschnitt, Sichtungen, Fälschen, Kontor-Kategorien; T-0023 / T-0015 a): `data/balance/cartography.json`, Simulation `tools/balance/explore_time.py`.
 
 ## Ziel / Spielgefühl
 - Wissen weitergeben lohnt sich: Ein Meister verdient mit seinem Können Gold, ein Lernender spart Stunden und zahlt weniger, als die Zeit wert wäre.
@@ -101,19 +101,32 @@ Eine Karte ist ein Ausschnitt einer Ebene (Raster aus `feasibility.md` 2.1) mit 
 
 - **Stadtplan:** Der Buch- und Kartenhändler jeder Siedlung verkauft eine große gewöhnliche Karte seiner Siedlungsebene **ohne Markierungen** (unbegrenzt, Preis = Erkundungswert, Tabelle rechts). Das ist der Boden für Neulinge und ersetzt keine Spielerkarte.
 - **Abklingzeit** je Schreiber: 20 s zwischen zwei Karten (gegen Massenherstellung, `feasibility.md` 2.5).
+
+### Kartografie: Festlegungen (T-0015 a, bestätigt in T-0023)
+Werte: `data/balance/cartography.json`. Diese Punkte schließen die offenen Fragen aus `feasibility.md` 2.7 und `production/handoffs/T-0014.md`.
+
+| Frage | Festlegung | Begründung |
+|---|---|---|
+| Einzelstück oder Stapelware | **Karten sind Einzelstücke** im Profil (templateId, Qualität, `contentId`, `copyNo`); „Stapelware“ gilt nur für die Preisgruppe im Kontor. Bücher und Rohlinge bleiben Zähler je Vorlage und Qualität. | Der Inhalt jeder Karte ist eigen; ein Zähler ginge nicht |
+| Sichtradius (Basiswert) | **3 Felder** im Kreis um die Figur, ohne Sichtlinie (Wände verdecken nicht), nur bei plausibler Bewegung | `explore_time.py`: Idealweg zum Aufdecken von 95 % einer 64 × 64-Ebene 7 bis 8 Minuten; ein echter Spieler (Wirkungsgrad 30 %) plus 6 Minuten Kämpfe braucht 29 bis 32 Minuten: passt zu den Annahmen 0,5 h je Ebene (`books.json`) |
+| Ausschnitt kleiner und mittlerer Karten | Der Client sendet die Ecke `x0, y0` in Feldern. Server prüft: Ganzzahlen, im Raster, **Vielfaches von 4** (`snapCells`), und mindestens **25 %** der Felder des Ausschnitts sind dem Spieler bekannt (sonst „zu wenig erkundet“). Große Karte: keine Ecke | 13 Positionen je Achse bei klein (16 × 16 Felder), 9 bei mittel (32 × 32); ein Raster 32 × 32 funktioniert ebenso |
+| Auswahl der Markierungen über der Grenze | Der Server nimmt alle gesehenen Markierungen im Ausschnitt, sortiert nach **Art** (Hort, Nest, Gefahr, Rohstoff, Weg) und dann nach **Aktualität** (`seenAt`, neueste zuerst) und schneidet bei der Markierungsgrenze ab. Der Client darf einzelne Arten ausschließen, nie einzelne Markierungen wählen | wertvollste Auskunft zuerst; Client bleibt unvertrauenswürdig |
+| Obergrenze der Sichtungen | **48 je Ebene, 2 000 insgesamt** (höchstens rund 80 KB im Profil); bei Überlauf fällt die älteste Sichtung (`seenAt`) heraus; gleiche Art auf demselben Feld erneuert nur `seenAt` | 48 liegt über der größten Markierungsgrenze (32), die Auswahl hat Spielraum |
+| Fertigkeit beim Fälschen (`forged.level`) | = **Berufsstufe Schreiber** (1 bis 50) des Fälschers beim Fälschen. Prüfen („Echtheit prüfen“): Erfolgschance `0,5 + 0,02 × (Stufe des Prüfers − forged.level)`, begrenzt auf 10 bis 95 %, vom Server gewürfelt. Ergebnis wird je Prüfer und Karte gemerkt; neue Prüfung erst nach 5 weiteren Berufsstufen. Kartograf-NPC: Stufe 25, Gebühr 10 % des Grundwerts der Karte (Goldsenke) | keine neue Fertigkeit nötig; Dauerwürfeln ausgeschlossen |
+| Kontor-Kategorien | **10 statt 8**: „Bücher“ wird geteilt in `klassenbuecher` (Klassenbücher), `skillbuecher` (Skillbücher, Schriftrollen, Rezepte, leere Bücher) und `karten` (Karten, leere Karten) | Last verteilt (kein heißer Schlüssel in einer Hauptstadt); 350 Schlüssel je Experience (`feasibility.md`) |
 - **Kopieren** (Vollversion): Zutaten 50 % (aufgerundet), Minispiel, Qualität höchstens die des Originals; Kopien teilen den Inhalt.
 - **Fälschen** (Zutaten, Abklingzeit; Mechanik: `feasibility.md` 2.4): Zutaten ×1,5 (aufgerundet), Abklingzeit 600 s je Fälschung. Händler prüfen die Echtheit nicht und zahlen den normalen Ankaufpreis (25 %); weil die Zutaten (×1,5) höchstens rund 72 % des Grundwerts kosten, der Händler aber nur 25 % zahlt, lohnt sich Fälschen nur im Spielerhandel. Eine gelesene Fälschung kostet nie Gegenstände (D-0008 Punkt 10); Zuwachs an „aus Karten bekannt“ wird bei Entlarvung nicht zurückgenommen.
 
 ## Händler und Kontor
 - **Buch- & Kartenhändler:** verkauft nur Rohlinge, Stadtplan und Rezepte (über den Berufslehrer-Preis, nicht über den Händler). Kauft Bücher und Karten für **25 % des Grundwerts**, Sättigung wie `market.md` mit Zielbestand 5 je Vorlage; er verkauft sie **nicht** weiter (keine NPC-Konkurrenz zu Schreibern; angekaufte Ware verfällt mit 5 %/h). Er ist der Bodenpreis für Schreiber.
-- **Kontor:** Kategorie „Bücher“. Bücher und Karten sind Stapelware (Vorlage `book.class.<id>`, `book.skill.<id>`, `map.<Ebene>.<Format>` plus Qualität), Karten-Exemplare tragen `contentId`. Referenzpreis: Median je Vorlage und Qualität (`market.md`), ohne Verkäufe Grundwert. Preisgrenzen 0,2× bis 20×.
+- **Kontor:** Kategorien `klassenbuecher`, `skillbuecher`, `karten` (Teilung der früheren Kategorie „Bücher“, T-0015 a). Bücher sind Stapelware (Vorlage `book.class.<id>`, `book.skill.<id>` plus Qualität), Karten sind Einzelstücke mit `contentId` (Vorlage `map.<Ebene>.<Format>` plus Qualität bildet nur die Preisgruppe). Referenzpreis: Median je Vorlage und Qualität (`market.md`), ohne Verkäufe Grundwert. Preisgrenzen 0,2× bis 20×.
 - Spielerpreise werden frei gesetzt; der Grundwert ist Orientierung und Quelle der Händler-Ankaufspreise.
 
 ## Wirtschaftsprüfung
 - Zutatenanteil am Grundwert (gewöhnliche Qualität): Bücher 20–60 %, Karten 24–48 %; Regel im Prüfskript: 15–77 % (Obergrenze folgt aus dem Aufschlag 1,3: Herstellung ist nie Verlustgeschäft, wenn man zum Grundwert verkauft).
 - Beim Händler verkauft ein Schreiber zu 25 % des Grundwerts: bei Mindestqualität also immer unter Herstellkosten. Wer Gewinn will, verkauft an Spieler. Das gewünschte Verhalten.
 - Goldsenken: Verkaufssteuer und Einstellgebühr im Kontor (`market.md`), Materialverbrauch, Lehrer für Rezepte (`recipesTeachers`). Neue Senke durch Bücher ist klein (rund 1 % der Senken, Schätzung); keine Änderung an `market.json` → `economy` nötig.
-- Analytics (Playtest): tatsächliche Kontor-Medianpreise je Buchart im Verhältnis zum Grundwert (Ziel 0,7–2×); Zeit zum Aufdecken einer Ebene (Annahme 0,5 h); Markierungen je gefertigter Karte.
+- Analytics (Playtest): tatsächliche Kontor-Medianpreise je Buchart im Verhältnis zum Grundwert (Ziel 0,7–2×); Zeit zum Aufdecken einer Ebene (Annahme 0,5 h, Simulation mit Sichtradius 3: 29 bis 32 min; im Playtest mit dem Basisradius messen und bei Abweichung über 20 % den Radius anpassen); Markierungen je gefertigter Karte.
 
 ## Zustände
 Buch/Karte: `Rohling` → (Schreiben) → `fertig (Qualität)` → `gelesen (verbraucht)` | `verkauft`. Karteninhalt: unveränderlich nach Erstellung (`feasibility.md`). Schreibsitzung: wie `crafting.md` (bereit → läuft → abgeschlossen | abgebrochen | verfallen).

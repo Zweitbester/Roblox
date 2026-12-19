@@ -334,7 +334,13 @@ local function killMonster(monster: Monster, killer: Player?)
 	monster.alive = false
 	monstersById[monster.id] = nil
 	local position = monster.root.Position
-	emit("TargetDied", { targetId = monster.id, player = killer, position = position })
+	emit("TargetDied", {
+		targetId = monster.id,
+		player = killer,
+		position = position,
+		level = monster.level,
+		elite = monster.elite,
+	})
 	if killer then
 		feedback(killer, "TargetDied", monster.id, 0, "")
 		local character = CharacterService.get(killer)

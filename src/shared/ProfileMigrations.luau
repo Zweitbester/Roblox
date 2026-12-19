@@ -17,7 +17,7 @@ export type MigrationError = {
 
 type Migration = (ProfileData) -> ProfileData
 
-local CURRENT_VERSION = 3
+local CURRENT_VERSION = 4
 
 -- migrations[v] hebt ein Profil von Version v auf v + 1.
 local migrations: { [number]: Migration } = {
@@ -54,6 +54,52 @@ local migrations: { [number]: Migration } = {
 			end
 		end
 		data.v = 3
+		return data
+	end,
+	-- v3 -> v4: Klassensammlung (T-0028): classes bekommt owned, recipes, training (nur fehlende Teile). Hat der
+	-- Charakter schon eine Startklasse und die Sammlung ist noch leer, beginnt sie mit dieser Klasse (voll
+	-- gelernt, Rang 1, Hauptklasse). Ist classes keine Tabelle (beschädigt), bleibt es unberührt
+	-- (ClassState.validate meldet es). Nichts wird gelöscht.
+	[3] = function(data: ProfileData): ProfileData
+		if data.classes == nil then
+			data.classes = {}
+		end
+		local classes = data.classes
+		if type(classes) == "table" then
+			if classes.owned == nil then
+				classes.owned = {}
+			end
+			if classes.recipes == nil then
+				classes.recipes = {}
+			end
+			if classes.training == nil then
+				classes.training = {}
+			end
+			local training = classes.training
+			if type(training) == "table" then
+				if training.day == nil then
+					training.day = 0
+				end
+				if training.learned == nil then
+					training.learned = {}
+				end
+				if training.taught == nil then
+					training.taught = 0
+				end
+			end
+			local character = data.character
+			if
+				type(character) == "table"
+				and type(character.startClass) == "string"
+				and type(classes.owned) == "table"
+				and next(classes.owned) == nil
+				and classes.main == nil
+			then
+				classes.owned[character.startClass] = { kp = 0 }
+				classes.main = character.startClass
+			end
+		end
+		data.v = 4
 		return data
 	end,
 }

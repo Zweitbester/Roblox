@@ -137,7 +137,7 @@
   },
   "derived.critChance": {
     "de": "Kritische Treffer",
-    "en": "Critical hits"
+    "en": "Crit chance"
   },
   "derived.merchantDiscount": {
     "de": "Händlerrabatt",
@@ -201,7 +201,7 @@
   },
   "race.elf.desc": {
     "de": "Schlank, langlebig, mit feinen Sinnen.",
-    "en": "Slender, long-lived, with keen senses."
+    "en": "Slender and long-lived, with sharp senses."
   },
   "race.zwerg.name": {
     "de": "Zwerg",
@@ -269,7 +269,7 @@
   },
   "race.steinhuenen.name": {
     "de": "Steinhünen",
-    "en": "Stone giants"
+    "en": "Stone Giant"
   },
   "race.steinhuenen.desc": {
     "de": "Hünenhafte Bergbewohner, ruhig und unerschütterlich.",
@@ -297,11 +297,11 @@
   },
   "race.elf.trait.leiserSchritt": {
     "de": "Leiser Schritt: Gegner bemerken dich 15 % später",
-    "en": "Light steps: enemies notice you 15% less far away"
+    "en": "Light steps: enemies notice you 15% later"
   },
   "race.zwerg.trait.zaeh": {
     "de": "Zäh: Giftschaden -25 %",
-    "en": "Tough: -25% poison damage"
+    "en": "Tough: 25% less poison damage"
   },
   "race.zwerg.trait.erzgespuer": {
     "de": "Erzgespür: 15 % Chance auf +1 Erz beim Abbau",
@@ -393,7 +393,7 @@
   },
   "class.berserker.desc": {
     "de": "Hoher Nahkampfschaden, wird mit Treffern stärker.",
-    "en": "High melee damage that grows with every hit taken."
+    "en": "High melee damage. Grows stronger as you take hits."
   },
   "class.faustkaempfer.name": {
     "de": "Faustkämpfer",
@@ -421,7 +421,7 @@
   },
   "class.bolzenschuetze.name": {
     "de": "Bolzenschütze",
-    "en": "Bolt shooter"
+    "en": "Crossbowman"
   },
   "class.bolzenschuetze.desc": {
     "de": "Fernkampf mit der Armbrust, Kontrolle.",
@@ -749,7 +749,7 @@
   },
   "skill.answer.affinityCap": {
     "de": "Ohne Affinität zu diesem Zweig ist hier Rang 3 das Maximum.",
-    "en": "Without affinity to this branch, rank 3 is the maximum."
+    "en": "Without affinity for this branch, rank 3 is the highest you can reach."
   },
   "skill.answer.tierLevel": {
     "de": "Deine Stufe ist noch zu niedrig für diese Reihe.",
@@ -909,7 +909,7 @@
   },
   "ui.skill.assign": {
     "de": "Auf Slot legen",
-    "en": "Put on slot"
+    "en": "Assign to slot"
   },
   "ui.skill.slotLabel": {
     "de": "Slot {slot}",
@@ -921,7 +921,7 @@
   },
   "ui.skill.inSlot": {
     "de": "Liegt auf Slot {slot}",
-    "en": "On slot {slot}"
+    "en": "Assigned to slot {slot}"
   },
   "ui.skill.reset": {
     "de": "Zurücksetzen",

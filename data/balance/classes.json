@@ -22,7 +22,7 @@
     "epic": { "order": 4, "kpBase": 400, "attributeBonus": 10, "acquisitionNeedKp": 9000, "minLevelToLearn": 60, "trainingOnly": true, "trainingSharePerSession": 0.05, "acquisitionCapBookAndTraining": 0.5 },
     "legendary": { "order": 5, "kpBase": 400, "attributeBonus": 15, "transferable": false, "combinable": false, "auraEffects": 1 }
   },
-  "acquisition": { "usableAtShare": 1.0, "usableRank": 1, "kpFlowsWhileActive": true, "teacherFee": { "gold": 200, "minLevel": 5, "note": "weitere gewoehnliche Klassen beim Klassenlehrer" } },
+  "acquisition": { "usableAtShare": 1.0, "usableRank": 1, "kpFlowsWhileActive": true, "teacherFee": { "gold": 200, "minLevel": 5, "note": "weitere gewoehnliche Klassen beim Klassenlehrer" }, "pathBaseRank": 5, "pathPreviousRank": 10 },
   "books": {
     "qualityShare": { "common": 0.2, "uncommon": 0.35, "rare": 0.5, "epic": 0.65, "legendary": 0.8 },
     "startShareRounding": "halfUp",
@@ -41,7 +41,9 @@
     "maxSessionsPerStudentAndClassPerDay": 1,
     "teacherMaxStudentsPerDay": 3,
     "epicTeacherMaxStudentsPerDays": { "students": 1, "days": 7 },
-    "studentNeedsInputClassRank": 10
+    "studentNeedsInputClassRank": 10,
+    "proximityStuds": 30,
+    "offerSeconds": 60
   },
   "combination": {
     "requiredInputRank": 10,

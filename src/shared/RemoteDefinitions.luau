@@ -38,6 +38,8 @@ local skillsData: any = require(
 
 local ID_MAX_LENGTH = 32 -- Bytes; Rassen-, Klassen- und Skill-Ids (T-0017, T-0019)
 local WORLD_MAX_MAGNITUDE = 100000 -- Studs: größte erlaubte Zielposition (Abstand zum Ursprung)
+local ITEM_ID_MAX_LENGTH = 64 -- Bytes; Gegenstands-Ids (Klassenbücher, T-0028)
+local USER_ID_MAX = 1e13 -- größte erlaubte Roblox-UserId in Anfragen (T-0028 Training)
 
 -- AllocateStats: je Attribut (Reihenfolge wie stats.json) die zusätzlichen Punkte, 0 bis Obergrenze.
 local allocateParams: { RemoteValidator.ParamSpec } = {}
@@ -156,6 +158,81 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 	-- Aufladezeit), Cancelled, Rejected (code = Grund), Healed (value = Menge). Der Client sendet nie.
 	{
 		name = "SkillFeedback",
+		kind = "event",
+		params = {},
+		rate = { burst = 1, perSecond = 1 },
+	},
+	-- T-0028 Klassen. Antworten der Funktionen: (ok: boolean, code: string); Codes in architecture.md.
+	{
+		name = "GetClasses", -- Klassensammlung (ClassView) oder nil
+		kind = "function",
+		params = {},
+		rate = { burst = 3, perSecond = 1 },
+	},
+	{
+		name = "SetClasses", -- Haupt- und Nebenklasse wählen (sub leer oder fehlend = keine)
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- main
+			{ kind = "string", maxLength = ID_MAX_LENGTH, optional = true }, -- sub
+		},
+		rate = { burst = 3, perSecond = 1 },
+	},
+	{
+		name = "CombineClasses", -- zwei gemeisterte Klassen nach Rezept kombinieren
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- a
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- b
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- recipeId
+		},
+		rate = { burst = 2, perSecond = 0.5 },
+	},
+	{
+		name = "ReadBook", -- ein Klassenbuch aus dem Inventar lesen (Inventar: T-0030)
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ITEM_ID_MAX_LENGTH }, -- itemId
+		},
+		rate = { burst = 2, perSecond = 0.5 },
+	},
+	{
+		name = "OfferTraining", -- Lehrer bietet einem Spieler eine Trainingssitzung an
+		kind = "function",
+		params = {
+			{ kind = "integer", min = 1, max = USER_ID_MAX }, -- studentUserId
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- classId
+		},
+		rate = { burst = 2, perSecond = 0.5 },
+	},
+	{
+		name = "StartTraining", -- Schüler nimmt das Angebot an und startet die Sitzung
+		kind = "function",
+		params = {
+			{ kind = "integer", min = 1, max = USER_ID_MAX }, -- teacherUserId
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- classId
+		},
+		rate = { burst = 2, perSecond = 0.5 },
+	},
+	{
+		name = "StopTraining", -- laufende Sitzung beenden (Lehrer oder Schüler)
+		kind = "function",
+		params = {},
+		rate = { burst = 2, perSecond = 0.5 },
+	},
+	-- Server -> Client: Klassensammlung hat sich geändert (Argument: ClassView). Der Client sendet nie.
+	{
+		name = "ClassesChanged",
+		kind = "event",
+		params = {},
+		rate = { burst = 1, perSecond = 1 },
+	},
+	-- Server -> Client: Klassen-Rückmeldung (eventName: string, classId: string, value: number, code:
+	-- string). eventName: RankUp (value = neuer Rang), AcquisitionComplete, Combined (classId = Ergebnis),
+	-- BookRead (value = Anteil), TrainingOffered, TrainingStarted, TrainingEnded (value = Anteil gutgeschrieben,
+	-- code = Grund). Der Client sendet nie.
+	{
+		name = "ClassFeedback",
 		kind = "event",
 		params = {},
 		rate = { burst = 1, perSecond = 1 },

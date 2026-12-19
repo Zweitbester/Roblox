@@ -10,7 +10,8 @@
     },
     "ReplicatedStorage": {
       "Shared": { "$path": "src/shared" },
-      "Data": { "$path": "data" }
+      "Data": { "$path": "data" },
+      "Kit": { "$path": "assets/kit" }
     },
     "ServerScriptService": {
       "Server": { "$path": "src/server" },

@@ -12,6 +12,53 @@
 - Folgen:
 ```
 
+### D-0021 – Todesregeln, Starterbonus, Boss-Kalibrierung
+- Datum: 2026-12-19
+- Entschieden von: Mensch
+- Kontext: Offene Fragen aus T-0023 (`design/systems/combat.md`, offene Fragen 1–3)
+- Entscheidung:
+  1. Tod: Ebenen 1–10 ohne Strafe, Wiedererscheinen am Rückkehrpunkt. Ab Ebene 11: 5 % der Stufen-Erfahrung als Schuld, die durch Spielen abgearbeitet wird; nie Stufenverlust.
+  2. Starterbonus läuft weich aus (schrittweise bis etwa Stufe 10 auf 0) statt abrupt bei Stufe 5.
+  3. Grundformel der Themen-Bosse 2–10 wird erst nach dem ersten Wald-Playtest angepasst; bis dahin gleicht nur Knorrmahds `hpFactor` aus.
+- Folgen: game-designer passt `progression.json` und `combat.md` an; Todesregeln setzt der gameplay-programmer um (T-0027).
+- Betroffen: `data/balance/progression.json`, `design/systems/combat.md`, T-0027
+
+### D-0020 – Klassen-System: Profil-Version 4, Klassen-Skills als zweite Skill-Quelle, Hooks für Inventar und Weltzustand (T-0028, Logik)
+- Datum: 2026-12-19
+- Entschieden von: systems-programmer (Vorschlag an den Teamlead)
+- Kontext: T-0028 braucht Klassenränge, Seltenheit, Kombination (D-0008: Eingänge werden verbraucht), Weitergabe und die Anbindung der 132 Klassen-Skills an die Skill-Logik (D-0017). Inventar (T-0030), Städte/Orte und der Weltzustand für legendäre Klassen (Phase 3) gibt es noch nicht.
+- Entscheidung:
+  1. **Profil-Version 4:** `classes = { owned, main?, sub?, recipes, lastEpicCombineAt?, training }`, Migration `v3 → v4` ergänzt nur Fehlendes und beginnt eine leere Sammlung mit der Startklasse des Charakters (Hauptklasse, Rang 1). Die Migration für T-0030 wird Version 5.
+  2. **Regeln als reine Module** (`ClassCatalog`, `ClassState`, `ClassCombine`, `ClassTransfer`, `ClassSkillCast`), dünner Dienst `ClassService`. Alle Zahlen aus `classes.json`/`classSkills.json`; vier Schlüssel neu in `classes.json` (`training.proximityStuds` 30, `training.offerSeconds` 60, `acquisition.pathBaseRank` 5, `acquisition.pathPreviousRank` 10) und `classSkills.json` (`cast.zoneRangeStuds` 30).
+  3. **Klassen-Skills laufen als zweite Quelle durch `SkillRules`/`SkillCast`/`SkillService`:** keine Ränge (nutzbar = Rang 1, wenn der Klassenrang ihn freischaltet), nur ausführbare Wirkungsarten (`strike`, `area`, `zone`, `heal`, `shield`, `buff` mit Schadensbonus/Tempo/Schadensminderung); der Rest bekommt `unsupported` (lernbar, Einsatz wird ohne Kosten abgelehnt), Passive haben keinen Slot. Datenfelder ohne Wirkung stehen in `SkillInfo.ignored`, damit nichts stillschweigend verfälscht wird.
+  4. **Hooks statt Vorgriff:** Anforderungen der Kombination (`setRequirementProvider`), Klassenbücher (`setBookProvider`), weltweiter Anspruch auf legendäre Klassen (`setWorldClaimProvider`) und Ortsprüfung (`setLocationCheck`, Standard: überall erlaubt). Ohne Provider sind die Funktionen gesperrt bzw. die Anforderung gilt als nicht erfüllt.
+  5. **Annahmen:** Affinität der Skills nur von der Hauptklasse; Nebenklasse liefert höchstens 2 Skills in Slots; Buch + Training zusammen höchstens bis zur Obergrenze der Seltenheit (die Tabelle in classes.md nennt für „legendäres Buch auf gewöhnliche Klasse“ 80 %, die Obergrenze 60 % gewinnt); mehrere epische Klassen sind erlaubt (Begrenzung durch die 14-Tage-Abklingzeit); Training zählt nur Nähe + Leben als Tätigkeit; der Attributbonus der Hauptklasse ist berechnet (`ClassState.attributeBonus`), aber noch nicht in `CharacterRules.summary`/Kampfwerte eingerechnet (Kampf läuft mit `character.startClass`, `combat.json` liegt beim game-designer).
+- Verworfene Alternativen: Skill-Ränge für Klassen-Skills (widerspricht `class-skills.md`); alle 17 Wirkungsarten sofort ausführen (Spott, Beschwörung, Fallen, Duell brauchen Gegner-KI-Haken, eigene Tickets); Weltzustand-Stub für legendäre Klassen (würde Phase 3 vorwegnehmen).
+- Folgen: Spieler mit Profil v3 werden beim Laden auf v4 gehoben; ältere Server lehnen v4 ab (`tooNew`). T-0030 baut auf Version 5 auf und setzt die Hooks `setBookProvider`/`setRequirementProvider`. Ein Folgeticket muss den Attributbonus und die Passiven in Kampfwerte einrechnen und die `unsupported`-Wirkungsarten umsetzen (Liste im Übergabebericht).
+
+### D-0019 – Kampfwerte bestätigt, Wald-Gegner, Boss Knorrmahd, Kartografie-Festlegungen (T-0023, T-0015 a)
+- Datum: 2026-12-19
+- Entschieden von: game-designer (Vorschlag an den Teamlead)
+- Kontext: Die Platzhalter aus T-0018 (Kampf) und D-0017 (Skills) mussten geprüft werden, die 10 Wald-Gegner und der Boss Urahn Knorrmahd brauchten Daten, und die offenen Kartografie-Punkte aus T-0014 a wurden geschlossen.
+- Entscheidung:
+  1. **Kampf:** Reichweiten (8/36/36/28/16), Abklingzeit 0,6 s, Aggro 20, Leine 45, Schlagabstand 1,5 s, Tempo 12 bestätigt. **Korrigiert:** (a) Erfahrung je Kill = `3,5 × Gegnerstufe^1,1` (statt flach 10), Elite × 3, Starterbonus bis Ebene 5; (b) Standard-Heilung von Roblox aus, eigene Regeneration (im Kampf keine, danach 2 %/s nach 5 s); (c) „im Kampf“ = Schaden verursacht, erlitten oder Skill in den letzten 5 s (gilt auch für Mana); (d) Aggro-Tabelle statt „zuletzt Treffender“ (`combat.json` → `threat`); (e) Respawn je Gegner im Wald 25 bis 120 s.
+  2. **D-0017 (Skills):** alle Annahmen bestätigt, eine korrigiert (Kampfdefinition, siehe 1c); Tabelle in `design/systems/skills.md`.
+  3. **Wald-Gegner:** Werte in `data/balance/forestMonsters.json` (neue Datei); Faktoren auf der Gegner-Referenz aus `stats.md`; jede Fähigkeit mit mindestens 0,6 s Vorwarnung.
+  4. **Boss Knorrmahd:** 3 Phasen (66 %/33 %), Werte in `data/balance/bosses.json` → `profiles.knorrmahd`. **`hpFactor` 2,0**, weil die Annahme „1 Treffer/s“ in `stats.md` für einen Stufe-10-Charakter mit Skills um das 2,4-Fache zu niedrig ist (Simulation). Gilt nur für diesen Boss; globale Anhebung der Boss-Formel bleibt dem Menschen nach dem Playtest.
+  5. **Kartografie (T-0015 a):** Karten sind Einzelstücke; Sichtradius 3 Felder; Ausschnitt per Ecke `x0, y0` (Vielfaches von 4, mindestens 25 % bekannt); Auswahl der Markierungen nach Art und Aktualität; Sichtungen 48 je Ebene und 2 000 insgesamt; `forged.level` = Berufsstufe Schreiber, Prüfchance `0,5 + 0,02 × Stufendifferenz`; Kontor-Kategorie „Bücher“ in drei geteilt (10 Kategorien). Werte: `data/balance/cartography.json`.
+- Verworfene Alternativen: flache Boss-Formel für alle Themen sofort anheben (ohne Playtest-Daten zu riskant); Basisangriff auf 1,0 s verlangsamen (nimmt dem Kampf das Tempo); Sichtradius 4 (Aufdeckzeit 26 statt 30 min, passt schlechter zur Annahme 0,5 h).
+- Folgen: Code: `CombatRules.monsterXp` braucht die Gegnerstufe und `xpLevelExponent`, Roblox-Standardheilung abschalten, Aggro-Tabelle und Fähigkeiten in T-0027, Kontor-Kategorien in `market.json`/`equipment.json`/`check_balance_data.py` auf 10 (bei der Kontor-Umsetzung). Das T-0018-Playtest-Kriterium „Stufe 2 nach 5 Siegen“ gilt nicht mehr (jetzt 10 Siege), solange der Code `baseXp` flach liest, gibt jeder Kill 4 XP. Übergabe: `production/handoffs/T-0023.md`.
+- Betroffen: `data/balance/combat.json`, `skillCast.json`, `forestMonsters.json`, `bosses.json`, `cartography.json`, `design/systems/combat.md`, `boss-knorrmahd.md`, `skills.md`, `stats.md`, `scribe.md`, `market.md`, `design/world/bestiary.md`, `tools/balance/forest_balance.py`, `explore_time.py`, `check_balance_data.py`
+
+### D-0018 – Level-Pipeline für echte Ebenen: Zusammenfassen, Ebenenliste, Zeichen O, T, B (T-0024)
+- Datum: 2026-12-19
+- Entschieden von: systems-programmer (Vorschlag an den Teamlead)
+- Kontext: Eine volle 64 × 64-Ebene käme einzeln gebaut auf rund 5000 Instanzen; es gab keine Ebenenliste, keinen Ebenentyp im Aufbau und keine Zeichen für Portal, Themen-Tor und Boss-Arena. Das Kit hatte keinen Rojo-Pfad.
+- Entscheidung: (1) Der `KitImporter` fasst Platzhalter gleicher Art (Boden, Wand, Block, Wasser, Boss-Arena) mit einem Greedy-Verfahren (`CellMerge`) zu Rechtecken zusammen, höchstens `mergeMaxCells` = 16 Felder je Kante; Markierungen, Spielerstart und Kit-Modelle bleiben einzeln. (2) Ebenenliste `data/world/layers.json` (Ebene -> Typ -> Level) mit Prüfung des Typs gegen den Weltplan; `buildLayer` 0 baut das `devLevel` ohne Regeln, sonst prüft der `LevelLoader` mit `checkRules`. (3) Neue Zeichen `O` Portal (nur Hauptstadt, Pflicht), `T` Themen-Tor und `B` Boss-Arena (nur Boss-Ebene, Pflicht); jeweils eine zusammenhängende Gruppe. (4) Rojo: `assets/kit/` -> `ReplicatedStorage.Kit`.
+- Verworfene Alternativen: Mehrfeld-Kit-Module sofort (kein Modell vorhanden, später möglich); Typ im Level-Text statt in der Ebenenliste (der Typ ist Weltplan-Wissen, nicht Level-Wissen); Terrain statt Parts (Entscheidung offen, `art-style.md` Abschnitt 9).
+- Folgen: `LevelParser.Level` hat drei neue Felder (`portals`, `themeGates`, `bossArenaCells`), `world.json` den Schlüssel `mergeMaxCells`, `KitMapping.kitNames()` 23 statt 20 Namen. Kit-Modelle zählen weiter je Feld (offener Punkt für den 3d-artist). Falls die Nummer D-0018 parallel doppelt vergeben wurde, bitte umnummerieren.
+- Betroffen: `src/shared/CellMerge.luau`, `LayerPlan.luau`, `LevelParser.luau`, `KitMapping.luau`, `src/server/KitImporter.luau`, `LevelLoader.luau`, `LevelBuilder.server.luau`, `default.project.json`, `data/world/layers.json`, `design/levels/legend.md`, `design/tech/architecture.md`
+
 ### D-0017 – Skills: Profil-Version 3, Annahmen aus T-0019
 - Datum: 2026-12-19
 - Entschieden von: Teamlead

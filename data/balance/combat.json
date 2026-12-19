@@ -1,6 +1,7 @@
 {
   "version": 1,
-  "source": "design/systems/skills.md (Basisangriff, Server prüft) und stats.md (Trefferchance, Krit, Streiftreffer); alle Werte ohne Vorgabe in den Specs sind Platzhalter (T-0018) und im Playtest zu prüfen",
+  "source": "design/systems/skills.md (Basisangriff, Server prüft) und stats.md (Trefferchance, Krit, Streiftreffer); Spec der Werte und Begründung: design/systems/combat.md. T-0023: alle Platzhalter aus T-0018 geprüft und bestätigt, außer baseXp (korrigiert, jetzt Grundwert der Stufe 1 mit Stufenexponent); weiterhin im Playtest zu prüfen",
+  "confirmedBy": "T-0023",
   "basicAttack": {
     "skillFactor": 1.0,
     "cooldownSeconds": 0.6,
@@ -16,6 +17,21 @@
     "weaponItemLevelPerCharacterLevel": 1
   },
   "targeting": { "coneDegrees": 60 },
+  "regen": {
+    "note": "Die Standard-Heilung von Roblox (1 % der max. LP je Sekunde, immer) wird abgeschaltet: im Kampf keine Regeneration, danach schnelle Erholung. Heiltränke (consumables.json) und Heilskills bleiben die Heilung im Kampf.",
+    "combatSeconds": 5,
+    "delayAfterCombatSeconds": 5,
+    "fractionOfMaxPerSecond": 0.02,
+    "combatTriggers": ["damageDealt", "damageTaken", "skillUsed"]
+  },
+  "threat": {
+    "note": "Aggro-Tabelle je Gegner: Bedrohung = Schaden x perDamage + Heilung auf Verbündete x perHealing; Spott setzt die Bedrohung des Spotters auf die höchste der Tabelle. Ein neues Ziel übernimmt erst bei switchFactor x Bedrohung des aktuellen Ziels (Nahkampf-Reichweite des Gegners).",
+    "perDamage": 1.0,
+    "perHealing": 0.5,
+    "switchFactor": 1.3,
+    "decayPerSecond": 0,
+    "resetOnLeash": true
+  },
   "limits": { "maxTargetId": 1000000 },
   "monster": {
     "aggroRange": 20,
@@ -31,8 +47,10 @@
     "attribute": 0,
     "armor": 0,
     "critChance": 0,
-    "baseXp": 10,
+    "baseXp": 3.5,
+    "xpLevelExponent": 1.1,
     "eliteXpFactor": 3,
+    "interruptLockSeconds": 3,
     "bodyHeight": 5,
     "bodyWidth": 3
   },

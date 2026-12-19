@@ -1,0 +1,30 @@
+# Übergabe T-0031 – Texte Wälder (Text-Teil)
+- Agent: narrative-designer
+- Ergebnis: teilweise (Texte erledigt; Musik und Sounds stehen aus: composer/sound-designer)
+- Geänderte/neue Dateien:
+  - `data/localization/tutorial.json` – neu, 55 Schlüssel
+  - `data/localization/world.json` – neu, ca. 134 Schlüssel
+  - `data/localization/client.json` – nur englische Texte verbessert (Schlüssel unverändert, 11 Einträge)
+  - `design/narrative/forest-texts.md` – Ton, Ablauf, Längenbudget
+- Neue Schlüssel-Gruppen:
+  - `tut.*`: Rahmen (title, step, next, skip, done, finish.*, replay), je Schritt `tut.<move|camera|jump|target|attack|skill|resource|treeOpen|treeLearn|treeAssign>.<title|touch|kbm|pad>`, Tipps `tut.tip.*`
+  - `theme.1.*`; `place.<lindenrast|moosbruck|eulenhalt>.*` (name, tagline, desc, enter, state.threatened/conquered/freed, Lindenrast: unlock, safe, siege, siegeOver)
+  - `service.*` (Dienste der Siedlungen)
+  - `level.label`, `level.1..10.name/desc`, `level.<n>.goal`, `level.hazard.*`
+  - `family.*`, `enemy.<id>.name/desc` (10 Gegner plus Hort-Anführer ilzwe, scharfzahn), `enemy.elite/level/boss`
+  - `boss.knorrmahd.*` (name, title, desc, intro, phase1-3, defeat, victory), `boss.gate.*`, `boss.groupHint`
+  - `npc.merchant.lindenrast.*`, `dlg.merchant.lindenrast.*` (greet.1-3, greetFirst, buy, sell, tips, tip.1-2, bought, sold, noGold, fullBag, bye.1-2, closed, leave)
+- Änderungen client.json (en): leiserSchritt, berserker.desc, bolzenschuetze.name (Crossbowman), steinhuenen.name (Stone Giant), elf.desc, zwerg.zaeh, derived.critChance (Crit chance), skill.answer.affinityCap, ui.skill.assign (Assign to slot), ui.skill.inSlot.
+- Akzeptanzkriterien: de/en vollständig für alle neuen Schlüssel. JSON-Validierung konnte ich nicht ausführen (kein Shell-Zugriff): bitte `C:/Python315/python.exe -c "import json; ..."` über die drei Dateien laufen lassen.
+- Getroffene Annahmen:
+  - Händlerin "Tilda Weidenkorb" frei erfunden. Level-Ziele und Boss-Phasentexte folgen den Themenplänen.
+  - Taste "Angriff" Maus links / RT, Skills 1-6 und X/Y/RB, Skillbaum K bzw. Steuerkreuz oben (aus `design/ui/skills.md` und `CombatInput`).
+  - Tutorial-Schritt "Springen" setzt einen Sprungknopf/Taste voraus (Roblox-Standard).
+- Offene Punkte / Risiken:
+  - Tutorial-Texte `tut.target.*` und `tut.resource.*` sind je Gerät gleich (bewusst).
+  - Tutorial nennt "Dornenhase" als Übungsgegner: game-designer/level-designer bestätigen.
+  - Längenbudgets sind Annahme (siehe `design/narrative/forest-texts.md`), ui-ux-designer bitte prüfen.
+  - Dialog-JSON für Tilda (`data/dialogue/`) noch nicht angelegt; Format mit systems-programmer klären.
+  - Item-Namen der Wald-Ressourcen nicht Teil dieses Auftrags.
+  - Alte Texte `tut.finish.body` nutzt "{playerName}": Client muss ersetzen.
+- Vorschlag für Folge-Tickets: gameplay-programmer: Tutorial-Ablauf und Geräteerkennung; systems-programmer: Dialogformat; composer/sound-designer: Musik und SFX Wälder.

@@ -20,6 +20,10 @@
     "manaCost": { "base": 5, "perCooldown": 0.8, "max": 60 },
     "costBand": { "min": 0.5, "max": 1.5 }
   },
+  "cast": {
+    "zoneRangeStuds": 30,
+    "note": "Annahmen T-0028: Bodenflaechen ohne rangeStuds werden bis zu dieser Entfernung gesetzt; Flaechen ohne hits wirken einmal (Verlangsamung/Festhalten gelten fuer die Dauer)"
+  },
   "rules": { "noSkillRanks": true, "bossControl": "wie skills.json control", "attributeFrom": "Zweig des Skills (skills.json branches.<branch>.attribute)", "heroicSlotLimit": 6 },
   "skills": {
     "herausfordern": { "branch": "melee", "kind": "taunt", "cost": 15, "cooldownSeconds": 12, "radiusStuds": 12, "durationSeconds": 4, "bossDurationFactor": 0.5 },

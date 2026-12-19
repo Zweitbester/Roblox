@@ -15,6 +15,9 @@ export type CellKind =
 	| "hort"
 	| "exitDown"
 	| "exitUp"
+	| "portal"
+	| "themeGate"
+	| "bossArena"
 
 export type Cell = {
 	column: number, -- 1-basiert, von links
@@ -34,6 +37,9 @@ export type Level = {
 	hortCells: { Cell }, -- alle Felder mit „H“ (ein zusammenhängender Bereich)
 	exitsDown: { Cell }, -- alle Felder mit „<“ (Ausgang zur Ebene n-1, eine Gruppe)
 	exitsUp: { Cell }, -- alle Felder mit „>“ (Ausgang zur Ebene n+1, eine Gruppe)
+	portals: { Cell }, -- alle Felder mit „O“ (Portal der Hauptstadt, eine Gruppe)
+	themeGates: { Cell }, -- alle Felder mit „T“ (Themen-Tor hinter der Boss-Arena, eine Gruppe)
+	bossArenaCells: { Cell }, -- alle Felder mit „B“ (Boss-Arena, ein zusammenhängender Bereich)
 }
 
 -- Ebenentypen für checkRules (design/levels/legend.md, Abschnitt „Regeln je Ebenentyp“).
@@ -41,7 +47,15 @@ export type LayerKind = "normal" | "waystone" | "village" | "capital" | "boss"
 
 type Need = "required" | "forbidden" | "optional"
 
-type Feature = "returnPoint" | "waystone" | "exitDown" | "exitUp" | "hort"
+type Feature =
+	"returnPoint"
+	| "waystone"
+	| "exitDown"
+	| "exitUp"
+	| "hort"
+	| "portal"
+	| "themeGate"
+	| "bossArena"
 
 type LayerRules = { [Feature]: Need }
 
@@ -53,7 +67,8 @@ type LegendEntry = {
 local EMPTY_CHAR = " "
 local UTF8_BOM = "\u{FEFF}"
 local MAX_BLOCK_STEPS = 9
-local ALLOWED_CHARS = 'Leerzeichen, ".", "#", "P", "R", "M", "H", "W", "~", "<", ">", "1" bis "9"'
+local ALLOWED_CHARS =
+	'Leerzeichen, ".", "#", "P", "R", "M", "H", "W", "~", "<", ">", "O", "T", "B", "1" bis "9"'
 
 -- Nachbarschaft für „zusammenhängend“: nur über Kanten, nicht diagonal.
 local NEIGHBOURS = {
@@ -76,12 +91,24 @@ local LEGEND: { [string]: LegendEntry } = {
 	["~"] = { kind = "water", steps = 0 },
 	["<"] = { kind = "exitDown", steps = 0 },
 	[">"] = { kind = "exitUp", steps = 0 },
+	["O"] = { kind = "portal", steps = 0 },
+	["T"] = { kind = "themeGate", steps = 0 },
+	["B"] = { kind = "bossArena", steps = 0 },
 }
 for steps = 1, MAX_BLOCK_STEPS do
 	LEGEND[tostring(steps)] = { kind = "block", steps = steps }
 end
 
-local FEATURE_ORDER: { Feature } = { "returnPoint", "waystone", "exitDown", "exitUp", "hort" }
+local FEATURE_ORDER: { Feature } = {
+	"returnPoint",
+	"waystone",
+	"exitDown",
+	"exitUp",
+	"hort",
+	"portal",
+	"themeGate",
+	"bossArena",
+}
 
 local FEATURE_LABELS: { [Feature]: string } = {
 	returnPoint = 'Rückkehrpunkt "R"',
@@ -89,6 +116,9 @@ local FEATURE_LABELS: { [Feature]: string } = {
 	exitDown = 'Ausgang zur niedrigeren Ebene "<"',
 	exitUp = 'Ausgang zur höheren Ebene ">"',
 	hort = 'Hort-Bereich "H"',
+	portal = 'Portal "O"',
+	themeGate = 'Themen-Tor "T"',
+	bossArena = 'Boss-Arena "B"',
 }
 
 -- Regeln je Ebenentyp (Quelle: design/levels/legend.md und design/world/world-plan.md).
@@ -99,6 +129,9 @@ local LAYER_RULES: { [string]: LayerRules } = {
 		exitDown = "required",
 		exitUp = "required",
 		hort = "optional",
+		portal = "forbidden",
+		themeGate = "forbidden",
+		bossArena = "forbidden",
 	},
 	-- Ebenen 5, 15 ... 95
 	waystone = {
@@ -107,6 +140,9 @@ local LAYER_RULES: { [string]: LayerRules } = {
 		exitDown = "required",
 		exitUp = "required",
 		hort = "optional",
+		portal = "forbidden",
+		themeGate = "forbidden",
+		bossArena = "forbidden",
 	},
 	-- Dorf-Ebene; der Hort-Bereich ist die Zone, die das Dorf bei Eroberung belegt.
 	village = {
@@ -115,22 +151,32 @@ local LAYER_RULES: { [string]: LayerRules } = {
 		exitDown = "required",
 		exitUp = "required",
 		hort = "optional",
+		portal = "forbidden",
+		themeGate = "forbidden",
+		bossArena = "forbidden",
 	},
-	-- Hauptstadt x1: Zugang von unten über das Themen-Tor bzw. Portal, daher "<" optional.
+	-- Hauptstadt x1: Zugang von unten über das Themen-Tor bzw. Portal, daher "<" optional; das Portal
+	-- steht nur hier.
 	capital = {
 		returnPoint = "forbidden",
 		waystone = "required",
 		exitDown = "optional",
 		exitUp = "required",
 		hort = "forbidden",
+		portal = "required",
+		themeGate = "forbidden",
+		bossArena = "forbidden",
 	},
-	-- Boss-Ebene x0: kein Ausgang nach oben (Themen-Tor liegt hinter der Arena).
+	-- Boss-Ebene x0: kein Ausgang nach oben (das Themen-Tor "T" liegt hinter der Arena "B").
 	boss = {
 		returnPoint = "required",
 		waystone = "forbidden",
 		exitDown = "required",
 		exitUp = "forbidden",
 		hort = "forbidden",
+		portal = "forbidden",
+		themeGate = "required",
+		bossArena = "required",
 	},
 }
 
@@ -213,6 +259,11 @@ local function duplicateMessage(cells: { Cell }, char: string, meaning: string):
 	)
 end
 
+-- Ist name ein bekannter Ebenentyp (normal, waystone, village, capital, boss)?
+function LevelParser.isLayerKind(name: any): boolean
+	return type(name) == "string" and LAYER_RULES[name] ~= nil
+end
+
 -- Liest einen Level-Text. Gibt bei Erfolg (level, nil) zurück, sonst (nil, Fehlermeldung).
 -- Zeilenenden LF oder CRLF; eine führende UTF-8-BOM wird ignoriert.
 function LevelParser.parse(text: string): (Level?, string?)
@@ -230,6 +281,9 @@ function LevelParser.parse(text: string): (Level?, string?)
 		hort = {},
 		exitDown = {},
 		exitUp = {},
+		portal = {},
+		themeGate = {},
+		bossArena = {},
 	}
 	local width = 0
 	local height = 0
@@ -299,6 +353,18 @@ function LevelParser.parse(text: string): (Level?, string?)
 		byKind.exitUp,
 		'Ausgang ">"',
 		"Ein Ausgang ist eine zusammenhängende Gruppe von Feldern (Tor, Treppe)."
+	) or splitGroupsMessage(
+		byKind.portal,
+		'Portal "O"',
+		"Ein Portal ist eine zusammenhängende Gruppe von Feldern."
+	) or splitGroupsMessage(
+		byKind.themeGate,
+		'Themen-Tor "T"',
+		"Ein Themen-Tor ist eine zusammenhängende Gruppe von Feldern."
+	) or splitGroupsMessage(
+		byKind.bossArena,
+		'Boss-Arena "B"',
+		"Eine Boss-Arena ist ein einziger zusammenhängender Bereich."
 	)
 	if split ~= nil then
 		return nil, split
@@ -315,6 +381,9 @@ function LevelParser.parse(text: string): (Level?, string?)
 		hortCells = byKind.hort,
 		exitsDown = byKind.exitDown,
 		exitsUp = byKind.exitUp,
+		portals = byKind.portal,
+		themeGates = byKind.themeGate,
+		bossArenaCells = byKind.bossArena,
 	}
 	return level, nil
 end
@@ -338,6 +407,9 @@ function LevelParser.checkRules(level: Level, layerKind: string): (boolean, stri
 		exitDown = #level.exitsDown > 0,
 		exitUp = #level.exitsUp > 0,
 		hort = #level.hortCells > 0,
+		portal = #level.portals > 0,
+		themeGate = #level.themeGates > 0,
+		bossArena = #level.bossArenaCells > 0,
 	}
 
 	local problems: { string } = {}

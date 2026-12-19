@@ -22,14 +22,16 @@ Startreihenfolge auf dem Server: `Bootstrap.server.luau` bestimmt die Place-Roll
 |---|---|---|---|
 | `ProfileMigrations` | `src/shared/` | ja | `ProfileMigrations.spec` |
 | `RemoteValidator`, `RateLimiter`, `RemoteDefinitions` | `src/shared/` | ja | `RemoteValidator.spec`, `RateLimiter.spec` |
-| `LevelParser`, `KitMapping` | `src/shared/` | ja | `LevelParser.spec`, `KitMapping.spec` |
-| `KitImporter` | `src/server/` | Instanzen ohne Welt (Studio) | `KitImporter.spec` |
+| `LevelParser`, `KitMapping`, `CellMerge`, `LayerPlan` | `src/shared/` | ja | `LevelParser.spec`, `KitMapping.spec`, `CellMerge.spec`, `LayerPlan.spec` |
+| `KitImporter`, `LevelLoader` | `src/server/` | Instanzen ohne Welt (Studio) | `KitImporter.spec`, `LevelLoader.spec` |
 | `RegionGrid` | `src/shared/` | ja | `RegionGrid.spec` |
 | `PlaceRules` | `src/shared/` | ja | `PlaceRules.spec` |
 | `UniqueItemRules` | `src/server/` | ja | `UniqueItemRules.spec` |
 | `UniqueItems` | `src/server/` | mit `FakeDataStore` | `UniqueItems.spec` |
 | `StatRules`, `Progression`, `RaceRules`, `ClassRules`, `DerivedStats`, `CharacterRules` | `src/shared/` | ja | `StatRules.spec`, `Progression.spec`, `RaceRules.spec`, `ClassRules.spec`, `DerivedStats.spec`, `CharacterRules.spec`, `CharacterRemotes.spec` |
 | `CharacterService` | `src/server/` | nein (Regeln sind rein; Handler im Playtest) | – |
+| `ClassCatalog`, `ClassState`, `ClassCombine`, `ClassTransfer`, `ClassSkillCast` | `src/shared/` | ja | `ClassCatalog.spec`, `ClassState.spec`, `ClassCombine.spec`, `ClassTransfer.spec`, `ClassSkills.spec` (Daten: `tests/ClassTestData.luau`) |
+| `ClassService` | `src/server/` | nein (Regeln sind rein; Handler, Training und Hooks im Playtest) | – |
 | `SkillRules`, `SkillCast`, `SkillGeometry` | `src/shared/` | ja | `SkillRules.spec`, `SkillCast.spec`, `SkillGeometry.spec` (Daten: `tests/SkillTestData.luau`) |
 | `SkillService` | `src/server/` | nein (Regeln sind rein; Handler und Wirkungen im Playtest) | – |
 | `SkillClient`, `SkillInput` | `src/client/` | nein (Playtest) | – |
@@ -59,6 +61,9 @@ Geplante Weltarchitektur (noch nicht gebaut): `design/tech/feasibility.md`. Verb
 | `M` | Monster-Spawnpunkt (Markierung) | beliebig |
 | `H` | Hort-Bereich | beliebig, ein zusammenhängender Bereich |
 | `<` / `>` | Ebenen-Ausgang nach n-1 / n+1 | je Zeichen eine zusammenhängende Gruppe |
+| `O` | Portal (nur Hauptstadt-Ebene) | eine zusammenhängende Gruppe |
+| `T` | Themen-Tor (nur Boss-Ebene, hinter der Arena) | eine zusammenhängende Gruppe |
+| `B` | Boss-Arena (nur Boss-Ebene) | ein zusammenhängender Bereich |
 
 ### Weltwerte (`data/balance/world.json`)
 
@@ -76,6 +81,7 @@ Geplante Weltarchitektur (noch nicht gebaut): `design/tech/feasibility.md`. Verb
 | `markerFootprint` | Anteil der Feldkante, den eine Markierungsplatte belegt (über 0 bis 1) | 0.75 |
 | `waystoneHeight` | Höhe des Wegstein-Platzhalters | 6 |
 | `waystoneFootprint` | Anteil der Feldkante für den Wegstein (über 0 bis 1) | 0.5 |
+| `mergeMaxCells` | größte Kantenlänge (ganze Felder) eines zusammengefassten Parts (T-0024) | 16 |
 
 `KitMapping.readConfig` prüft die Werte (Zahl, endlich, größer 0; `waterSurfaceDrop` von 0 bis unter `waterDepth`), sonst bricht der Aufbau mit Meldung ab. `mapGridSize` und `regionCells` prüft `RegionGrid.new`.
 
@@ -89,30 +95,47 @@ LevelParser.checkRules(level: Level, layerKind: string): (boolean, string?)
 -- layerKind: "normal" | "waystone" | "village" | "capital" | "boss"; Fehler: alle Verstöße in einer Meldung
 
 type CellKind = "floor" | "wall" | "spawn" | "block" | "water" | "returnPoint" | "waystone"
-	| "monsterSpawn" | "hort" | "exitDown" | "exitUp"
+	| "monsterSpawn" | "hort" | "exitDown" | "exitUp" | "portal" | "themeGate" | "bossArena"
 type Cell = { column: number, row: number, kind: CellKind, steps: number }
 -- column/row 1-basiert; steps 1–9 bei Blöcken, sonst 0
 type Level = {
 	cells: { Cell }, width: number, height: number, spawn: Cell,
 	returnPoint: Cell?, waystone: Cell?,
 	monsterSpawns: { Cell }, hortCells: { Cell }, exitsDown: { Cell }, exitsUp: { Cell },
+	portals: { Cell }, themeGates: { Cell }, bossArenaCells: { Cell },
 }
+LevelParser.isLayerKind(name: any): boolean
 -- cells ohne Leerzeichen; width/height = größte belegte Spalte/Reihe
 ```
 
-Fehlerfälle von `parse` (jeweils mit Reihe und Spalte): unbekanntes Zeichen (erstes gefundenes, mit Liste der erlaubten), kein `P`, mehr als ein `P`, mehr als ein `R` oder `W` (mit allen Positionen), `H`, `<` oder `>` in mehreren getrennten Gruppen (mit Anfangsfeld jeder Gruppe; zusammenhängend = Kantenberührung, nicht diagonal). `checkRules` prüft die Pflicht- und Verbotstabelle je Ebenentyp (`design/levels/legend.md`); der Ebenentyp kommt später aus der Ebenenliste, der LevelBuilder ruft `checkRules` noch nicht auf (Testwelt hat keinen Ebenentyp).
+Fehlerfälle von `parse` (jeweils mit Reihe und Spalte): unbekanntes Zeichen (erstes gefundenes, mit Liste der erlaubten), kein `P`, mehr als ein `P`, mehr als ein `R` oder `W` (mit allen Positionen), `H`, `<`, `>`, `O`, `T` oder `B` in mehreren getrennten Gruppen (mit Anfangsfeld jeder Gruppe; zusammenhängend = Kantenberührung, nicht diagonal). `checkRules` prüft die Pflicht- und Verbotstabelle je Ebenentyp (`design/levels/legend.md`); der Ebenentyp kommt aus der Ebenenliste (nächster Abschnitt), `LevelLoader` ruft `checkRules` für jedes Level auf, das zu einer Ebene gehört.
+
+### Ebenenliste (`data/world/layers.json`, T-0024)
+Ebene -> Typ -> Level-Datei als Daten; rein geprüft von `ReplicatedStorage.Shared.LayerPlan`, geladen von `ServerScriptService.Server.LevelLoader`.
+
+```json
+{ "version": 1, "devLevel": "testwelt", "buildLayer": 0,
+  "layers": [ { "layer": 1, "kind": "capital", "level": "lindenrast" } ] }
+```
+- `layers`: je Eintrag `layer` (ganze Zahl 1 bis Themen x 10), `kind` (`normal`, `waystone`, `village`, `capital`, `boss`), `level` (Dateiname in `data/levels/` ohne `.txt`; Buchstaben, Ziffern, `_`, `-`). Jede Ebene und jede Level-Datei höchstens einmal.
+- Der Typ wird beim Laden gegen den Weltplan geprüft (`LayerPlan.expectedKind`): Stellung 1 im Thema = `capital`, letzte (10) = `boss`, 5 = `waystone`, Ebenen mit `type: "village"` in `settlements.json` = `village`, sonst `normal`. Ein falscher Typ bricht mit Meldung ab.
+- `buildLayer`: 0 = der LevelBuilder baut `devLevel` ohne Ebenenregeln (Entwicklung, Testwelt); sonst baut er die Ebene aus der Liste und prüft das Level mit `LevelParser.checkRules(level, kind)`. Ein Eintrag für `buildLayer` ist Pflicht.
+- `LevelLoader.load({ layersRaw, settlementsRaw, placesRaw, levels }): (Loaded?, string?)` liefert `levelName`, `layer`, `kind`, `level` oder die Fehlermeldung (Ebenenliste, fehlende Datei, Parserfehler, Regelverstoß). Es bleibt ein Spieler-Server-Aufbau je Start; Ebenenwechsel zur Laufzeit gibt es noch nicht.
+- Eine Ebene eintragen (level-designer): `.txt` nach `data/levels/`, Zeile in `layers`, `buildLayer` zum Ansehen auf die Nummer setzen; die Studio-Tests (`LayerPlan.spec`, `LevelLoader.spec`) prüfen die echten Daten.
 
 ### Aufbau: `ServerScriptService.Server.LevelBuilder` (`src/server/LevelBuilder.server.luau`)
-- Läuft einmal beim Serverstart. Liest `ReplicatedStorage.Data.levels.testwelt` (Levelname als Konstante `LEVEL_NAME` im Skript) und `ReplicatedStorage.Data.balance.world`.
+- Läuft einmal beim Serverstart. Welches Level gebaut wird, bestimmt `data/world/layers.json` (`devLevel` oder `buildLayer`, siehe Ebenenliste); gelesen werden `ReplicatedStorage.Data.levels.<Name>`, `Data.world.layers/settlements/places` und `Data.balance.world`.
 - Erst alles prüfen und komplett in einem nicht eingehängten Ordner bauen, dann als `Workspace.Level` einhängen (ein vorhandener alter Ordner wird ersetzt). Bei jedem Fehler: rote Meldung `[LevelBuilder] … Die Welt wurde nicht gebaut.` im Output, keine halbe Welt.
 - Koordinaten: Mitte des Rasters = Weltursprung (X/Z). Spalte nach rechts = +X, Reihe nach unten = +Z. Oberkante des Bodens bei Y = 0.
-- Die Bauteile je Feld bestimmt `KitMapping`, gebaut werden sie vom `KitImporter` (nächster Abschnitt). Der Output meldet `Level "…" gebaut: B x H Felder, N Bauteile (K aus dem Kit, P Platzhalter).`
+- Die Bauteile je Feld bestimmt `KitMapping`, gebaut werden sie vom `KitImporter` (nächster Abschnitt). Der Importer fasst Platzhalter zusammen (`{ merge = true }`). Der Output meldet `Level "…" [(Ebene n, Typ t)] gebaut: B x H Felder, N Bauteile (K aus dem Kit, P Platzhalter, G durch Zusammenfassen gespart).`
 - Steuerung der Figur: Roblox-Standard (keine eigene Steuerung).
 
 ### Modular-Kit (T-0020)
-**Zuordnung (`ReplicatedStorage.Shared.KitMapping`, rein):** `KitMapping.piecesFor(cell, config)` liefert je Feld die Bauteile von unten nach oben als `Piece`: `kitName` (Name im Kit), `partName` (Name der Instanz, z. B. `Wall_3_4`), `role` (`floor`, `structure`, `water`, `marker`, `spawn`), `style` (Platzhalter-Aussehen), `tag` (CollectionService-Tag, nur Markierungen), `bottom` (Y der Unterkante, Bodenoberkante = 0), `height`, `footprint` (Anteil der Feldkante). `KitMapping.kitNames()` liefert alle 20 Bauteil-Namen sortiert (Bestellliste für den 3d-artist): `Floor`, `Wall`, `Block1` bis `Block9`, `PlayerSpawn`, `Water`, `WaterBed`, `ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`. Zeichen-zu-Bauteil-Tabelle: `design/levels/legend.md`.
+**Zuordnung (`ReplicatedStorage.Shared.KitMapping`, rein):** `KitMapping.piecesFor(cell, config)` liefert je Feld die Bauteile von unten nach oben als `Piece`: `kitName` (Name im Kit), `partName` (Name der Instanz, z. B. `Wall_3_4`), `role` (`floor`, `structure`, `water`, `marker`, `spawn`), `style` (Platzhalter-Aussehen), `tag` (CollectionService-Tag, nur Markierungen), `bottom` (Y der Unterkante, Bodenoberkante = 0), `height`, `footprint` (Anteil der Feldkante), `namePrefix` (Namensanfang), `mergeable` (darf mit Nachbarfeldern zusammengefasst werden). `KitMapping.mergeKey(piece)` ist der Schlüssel fürs Zusammenfassen (Bauteil, Stil, Höhenlage, Größe). `KitMapping.kitNames()` liefert alle 23 Bauteil-Namen sortiert (Bestellliste für den 3d-artist): `Floor`, `Wall`, `Block1` bis `Block9`, `PlayerSpawn`, `Water`, `WaterBed`, `ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`, `Portal`, `ThemeGate`, `BossArena`. Zeichen-zu-Bauteil-Tabelle: `design/levels/legend.md`.
 
-**Bauen (`ServerScriptService.Server.KitImporter`):** `KitImporter.build(level, config, roots, folderName): (Folder, Stats)` baut in einen nicht eingehängten Ordner. `KitImporter.defaultRoots()` = `ReplicatedStorage.Kit` (falls vorhanden, Vorrang), dann `ReplicatedStorage` selbst. `KitImporter.findKitModel(roots, kitName)` nimmt je Wurzel das erste Kind mit dem Namen, das ein `Model` oder `BasePart` ist (Ordner, Skripte usw. zählen nicht). Gibt es ein Modell, wird es geklont, auf `Anchored = true` gesetzt und platziert; sonst entsteht ein Platzhalter-`Part` mit der Größe des Bauteils (Farben nur zur Unterscheidung, Signalfarben aus `design/art-style.md` Abschnitt 6 für Markierungen). `Stats` zählt `parts`, `fromKit`, `placeholders` und je Bauteil-Name `kitNamesUsed` bzw. `placeholderNames`.
+**Bauen (`ServerScriptService.Server.KitImporter`):** `KitImporter.build(level, config, roots, folderName, options?): (Folder, Stats)` (`options = { merge = true }` schaltet das Zusammenfassen ein, Standard aus; der LevelBuilder schaltet es ein) baut in einen nicht eingehängten Ordner. `KitImporter.defaultRoots()` = `ReplicatedStorage.Kit` (falls vorhanden, Vorrang), dann `ReplicatedStorage` selbst. `KitImporter.findKitModel(roots, kitName)` nimmt je Wurzel das erste Kind mit dem Namen, das ein `Model` oder `BasePart` ist (Ordner, Skripte usw. zählen nicht). Gibt es ein Modell, wird es geklont, auf `Anchored = true` gesetzt und platziert; sonst entsteht ein Platzhalter-`Part` mit der Größe des Bauteils (Farben nur zur Unterscheidung, Signalfarben aus `design/art-style.md` Abschnitt 6 für Markierungen). `Stats` zählt `parts`, `fromKit`, `placeholders`, `mergedAway` (durch Zusammenfassen gesparte Instanzen) und je Bauteil-Name `kitNamesUsed` bzw. `placeholderNames`.
+
+**Zusammenfassen (T-0024, `ReplicatedStorage.Shared.CellMerge`, rein):** Mit `merge = true` werden Platzhalter benachbarter Felder mit gleichem `mergeKey` zu einem Part. Zusammenfassbar sind `Floor`, `WaterBed`, `Water`, `Wall`, `Block1` bis `Block9` und `BossArena`; Markierungen (`R`, `W`, `M`, `H`, `<`, `>`, `O`, `T`) und der Spielerstart bleiben je Feld ein Part (Spielcode findet sie über Tags je Feld). `CellMerge.merge(items, maxSpan)` ist ein Greedy-Verfahren (Lesereihenfolge, erst nach rechts, dann nach unten) mit höchstens `mergeMaxCells` Feldern je Kante; jedes Feld liegt in genau einem Rechteck, die Reihenfolge ist fest. Namen: ein Feld behält `Name_Spalte_Reihe`, ein größeres Rechteck heißt `Name_Spalte_Reihe_BreitexTiefe` (linke obere Ecke, z. B. `Floor_1_3_2x3`). Liegt für einen Bauteil-Namen ein Kit-Modell vor, bleibt dieses Bauteil je Feld einzeln (Kit-Modelle werden nicht zusammengefasst). `BossArena` ist ein Bereich: ein Part je Rechteck mit Tag `BossArena`, ohne Rand und ohne Kollision (Spielcode prüft damit „Spieler in der Arena“).
 
 **Regeln für Kit-Modelle (Auftrag an den 3d-artist):**
 - Name = Bauteil-Name aus der Liste, Typ `Model` (Pivot/`PrimaryPart` in der Mitte der Unterkante) oder `MeshPart`/`Part` (Unterkante wird auf `bottom` gesetzt). Der Importer skaliert nichts: Maße wie der Platzhalter (Feld 8 × 8 Studs, `Wall` 12 hoch, `BlockN` N × 3 hoch, `Floor` 1 dick, `Water` 2,5 hoch, Markierungen siehe `world.json`).
@@ -120,10 +143,11 @@ Fehlerfälle von `parse` (jeweils mit Reihe und Spalte): unbekanntes Zeichen (er
 - Der Importer verankert alles. Kollision der Modelle bestimmt der Artist (Dekoration ohne Kollision, `design/art-style.md` Abschnitt 2).
 - `PlayerSpawn` ist nur Dekoration: Die Spiellogik bleibt eine unsichtbare `SpawnLocation` (neutral) mit der Größe des Platzhalters.
 - Markierungen (`ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`) bekommen den gleichnamigen CollectionService-Tag auf die Wurzel-Instanz; Spielcode sucht sie mit `CollectionService:GetTagged`. Hort-Felder tragen den Tag je Feld.
-- Wo `ReplicatedStorage.Kit` entsteht (Studio-Datei oder Rojo-Pfad für `.rbxm` unter `assets/`), legen 3d-artist und Teamlead fest; bis dahin gibt es nur Platzhalter.
+- Kit-Ablage (T-0024): Rojo bildet `assets/kit/` auf `ReplicatedStorage.Kit` ab (`default.project.json`); der Ordner ist bis zum ersten Modell leer (`.gitkeep`) und baut trotzdem. Anleitung für den Menschen: Modell in Studio importieren (3D-Importer), den Namen auf den Bauteil-Namen setzen (`Wall`, `Block3` ...), Pivot an die Unterkante (Model: `PrimaryPart`), im Explorer Rechtsklick › „Als Datei speichern“ (Save to File) › Format `.rbxm`, als `assets/kit/<Bauteil-Name>.rbxm` im Projekt ablegen (Dateiname = Instanzname, eine Datei je Bauteil; mehrere Bauteile in einer Datei ergeben ein Model mit Kindern, das der Importer nicht aufteilt). Rojo-Sync zeigt es unter `ReplicatedStorage.Kit`, der LevelBuilder nimmt es beim nächsten Start statt des Platzhalters. Binärdateien laufen über Git LFS.
 
 ### Grenzen und Ausbau
-- Ein bis zwei Instanzen je Feld (Boden plus Aufbau): bei 24 × 24 Feldern höchstens etwa 1150 – für Tests unkritisch. Ein volles Raster von 64 × 64 Feldern (4096) mit Wänden liegt über dem Instanzbudget aus `design/art-style.md` Abschnitt 8 (Ziel 5000, Grenze 8000): Beim Einsatz echter Ebenen müssen Böden zu größeren Teilen zusammengefasst oder Kit-Module mit mehreren Feldern gebaut werden (Folgearbeit, Messung im Playtest).
+- Instanzbudget (`design/art-style.md` Abschnitt 8: Ziel 5000, Grenze 8000): Einzeln gebaut kostet ein Feld bis zu zwei Instanzen (Boden plus Aufbau, Wasser: Bett plus Fläche); eine volle 64 × 64-Ebene käme auf rund 5000. Mit Zusammenfassen kosten Böden nur wenige Parts (je höchstens 16 × 16 Felder). Schlechtester Fall ohne Wasser: ein Part je Feld mit Aufbau plus wenige Böden, also unter 4200; jedes Wasserfeld kostet bis zu zwei Instanzen, wenn es nicht an Nachbarwasser grenzt. Gemessen (Python-Nachbau, gleiches Verfahren): `data/levels/probeebene.txt` (64 × 64, Wald mit 10 % Bäumen, Teichen, Hügeln, Hort) 4991 Instanzen einzeln, 402 zusammengefasst. Die Studio-Tests `KitImporter.spec` prüfen die Grenze (unter 5000) für diese Ebene und eine Zufallsebene.
+- Mit **Kit-Modellen** zählt wieder jedes Feld einzeln (Modelle werden nicht zusammengefasst): Der 3d-artist liefert für große Flächen bei Bedarf Mehrfeld-Module (z. B. `Floor` über mehrere Felder ist heute nicht vorgesehen) oder der Importer bekommt eine Regel dafür. Bis dahin: Bauteile, die als Kit-Modell vorliegen, auf wenige Typen beschränken (Wand, Block) und `Floor` als Platzhalter lassen, oder Modelle erst nach Messung im Playtest einführen. Offener Punkt, Messung durch den Menschen.
 - Das Level wird nur beim Serverstart gebaut, nicht bei Rojo-Live-Sync neu.
 
 ## Spielerprofil (PlayerData, T-0016)
@@ -150,7 +174,7 @@ PlayerData.onLoaded(listener: (Player, ProfileData) -> ()): () -> ()  -- auch f�
 ```
 Änderungen an der Tabelle aus `get` werden gespeichert, solange die Sitzung aktiv ist. Nach jedem yield neu holen.
 
-**Grundprofil (`ProfileTemplate.create()`, Version 2):**
+**Grundprofil (`ProfileTemplate.create()`, aktuelle Version):**
 
 | Feld | Inhalt | Quelle |
 |---|---|---|
@@ -159,7 +183,7 @@ PlayerData.onLoaded(listener: (Player, ProfileData) -> ()): () -> ()  -- auch f�
 | `stacks` | `{ [itemId] = Anzahl }` Stapelware | 1.1 |
 | `items` | Liste der Einzelstücke `{ templateId, quality, … }` | 1.1, 2.3 |
 | `uniques` | `{ [uid] = true }` Verweise auf die Registry (Cache) | 1.3 |
-| `classes` | Aufbau im Klassen-Ticket | 3.1 |
+| `classes` | v4: `{ owned = { [klassenId] = { kp, acquiring? = { transfer, earnedKp } } }, main?, sub?, recipes = { [rezeptId] = true }, lastEpicCombineAt?, training = { day, learned = { [klassenId] = true }, taught, lastEpicTaughtAt? } }`, Abschnitt „Klassen“ | 3.1, T-0028 |
 | `skills` | v3: `{ ranks = { [skillId] = Rang }, slots = { ["1".."6"] = skillId }, questPoints, resetUsed }`, Abschnitt „Skills“ | 3.1, T-0019 |
 | `betreten` | `{ [siedlungId] = erstmals }` betretene Hauptstädte | 5.2 |
 | `fog`, `fogFromMaps` | `{ ["<ebene>"] = buffer }` Bitfelder | 2.2 |
@@ -182,8 +206,9 @@ Formregeln (ProfileStore/DataStore): nur Zahlen, Texte, Wahrheitswerte, `buffer`
 | 1 | Grundprofil (Tabelle oben ohne `anwaerter`, `cooldowns`) | – | feasibility 1–5 |
 | 2 | `anwaerter`, `cooldowns` | `v1 → v2`: fehlen → `{}`; `v = 2` | 5.3, 2.7 (T-0013 b, T-0014 a) |
 | 3 | `skills` (Aufbau: siehe Tabelle oben) | `v2 → v3`: `skills` fehlt → `{}`, dann `ranks`/`slots` → `{}`, `questPoints` → 0, `resetUsed` → false (nur fehlende Teile); ist `skills` keine Tabelle, bleibt es unberührt; `v = 3` | 3.1 (T-0019) |
+| 4 | `classes` (Aufbau: siehe Tabelle oben) | `v3 → v4`: `classes` fehlt → `{}`, dann `owned`/`recipes` → `{}`, `training` → `{ day = 0, learned = {}, taught = 0 }` (nur fehlende Teile); hat der Charakter eine Startklasse und ist die Sammlung leer ohne Hauptklasse, beginnt sie mit `owned[startClass] = { kp = 0 }` und `main = startClass`; ist `classes` keine Tabelle, bleibt es unberührt; `v = 4` | 3.1 (T-0028) |
 
-Neue Profile entstehen direkt mit Version 3. Die Migrationen `v1 → v2`, `v2 → v3` und ihre Tests bleiben erhalten. Ein Server mit älterem Stand lehnt Profile der Version 3 ab (`tooNew`, Kick mit `PlayerData.VersionTooNew`).
+Neue Profile entstehen direkt mit Version 4. Die Migrationen `v1 → v2`, `v2 → v3`, `v3 → v4` und ihre Tests bleiben erhalten. Ein Server mit älterem Stand lehnt Profile der Version 4 ab (`tooNew`, Kick mit `PlayerData.VersionTooNew`). Eine Version 5 (T-0030, Inventar) kommt mit eigener Migration dazu.
 
 **Server-Texte (`ServerScriptService.Server.ServerText`):** Kick-Meldungen kommen aus einer Lokalisierungstabelle in Studio (Schlüssel wie unten), sonst aus `data/localization/server.json` (`{ [Schlüssel] = { de, en } }`, Ersatzsprache Deutsch). Schlüssel: `PlayerData.LoadFailed`, `PlayerData.VersionTooNew`, `PlayerData.SessionEnded`.
 
@@ -236,6 +261,15 @@ Jeder Parameter kann `optional = true` haben (fehlt = erlaubt). Tabellen und Ins
 | `SkillsChanged` | event (Server → Client) | `SkillView` (siehe „Skills“) | – | `SkillService` |
 | `UseSkill` | event | `slot` integer 1–6, `targetId` integer 1–`limits.maxTargetId` (optional), `position` Vector3 (optional, Länge ≤ 100000) | 10 sofort, dann 10/s (`validation.maxRequestsPerSecond`) | `SkillService`, T-0019 |
 | `SkillFeedback` | event (Server → Client) | `eventName`, `slot`, `skillId`, `value`, `code` (siehe „Skills“) | – | `SkillService` |
+| `GetClasses` | function | keine | 3 sofort, dann 1/s | `ClassService.getView`, T-0028 |
+| `SetClasses` | function | `main` string 1–32 Bytes, `sub` string 0–32 Bytes, optional (leer/fehlend = keine Nebenklasse) | 3 sofort, dann 1/s | `ClassService.setActive` (nicht im Kampf, Ort „switch“), T-0028 |
+| `CombineClasses` | function | `a`, `b`, `recipeId` je string 1–32 Bytes | 2 sofort, dann 0,5/s | `ClassService.combine` (nicht im Kampf, Ort „orderHall“), T-0028 |
+| `ReadBook` | function | `itemId` string 1–64 Bytes | 2 sofort, dann 0,5/s | `ClassService.readBook` (Inventar-Hook, T-0030), T-0028 |
+| `OfferTraining` | function | `studentUserId` integer 1–1e13, `classId` string 1–32 Bytes | 2 sofort, dann 0,5/s | `ClassService.offerTraining`, T-0028 |
+| `StartTraining` | function | `teacherUserId` integer 1–1e13, `classId` string 1–32 Bytes | 2 sofort, dann 0,5/s | `ClassService.startTraining`, T-0028 |
+| `StopTraining` | function | keine | 2 sofort, dann 0,5/s | `ClassService.stopTraining`, T-0028 |
+| `ClassesChanged` | event (Server → Client) | `ClassView` (siehe „Klassen“) | – | `ClassService` |
+| `ClassFeedback` | event (Server → Client) | `eventName`, `classId`, `value`, `code` (siehe „Klassen“) | – | `ClassService` |
 
 ## Item-Registry (UniqueItems, T-0016)
 
@@ -371,7 +405,7 @@ Der Client sendet nur die Absicht (`AttackIntent(targetId)`); der Server entsche
 
 ## Skills (T-0019, Logik-Teil)
 
-Quellen: `design/systems/skills.md`, `class-skills.md`. Zahlen: `data/balance/skills.json` (Zweige, Ränge, Tiers, Kosten, Wirkungen), `skillCast.json` (Annahmen zum Einsatz: Toleranz, Zuordnung `targeting`/`shape` je Skill, Reichweiten ohne Vorgabe, Tastenbelegung), `classes.json` (Affinitäten). Die Module enthalten keine Balancing-Zahlen. Klassen-Skills (`classSkills.json`) sind **nicht** Teil dieses Tickets: Es gibt noch keine Klassenränge (Klassen-System).
+Quellen: `design/systems/skills.md`, `class-skills.md`. Zahlen: `data/balance/skills.json` (Zweige, Ränge, Tiers, Kosten, Wirkungen), `skillCast.json` (Annahmen zum Einsatz: Toleranz, Zuordnung `targeting`/`shape` je Skill, Reichweiten ohne Vorgabe, Tastenbelegung), `classes.json` (Affinitäten). Die Module enthalten keine Balancing-Zahlen. Klassen-Skills (`classSkills.json`) laufen seit T-0028 als zweite Skill-Quelle durch dieselben Regeln (Abschnitt „Klassen“, „Klassen-Skills als zweite Skill-Quelle“).
 
 | Modul | Aufgabe | Wichtigste Funktionen |
 |---|---|---|
@@ -383,7 +417,7 @@ Quellen: `design/systems/skills.md`, `class-skills.md`. Zahlen: `data/balance/sk
 | `Client.SkillClient` (Modul) | Client-Schnittstelle für die UI | `getSlots`, `getResources`, `activate`, `learn`, `assign`, `reset`, `canLearn`, `getView`, `onChanged`, `onFeedback` |
 | `Client.SkillInput` | Tasten 1–6, Gamepad (X, Y, RB; LB halten für 4–6) | – |
 
-**Skill-Stand** (`ProfileData.skills`, Version 3): `ranks` (gekaufte Ränge), `slots` (Text-Schlüssel `"1"`–`"6"`), `questPoints` (0–10), `resetUsed`. Punkte werden **nicht** gespeichert, sondern aus der Charakterstufe berechnet: `1 je Aufstieg + 1 je 10. Stufe + Aufgabenpunkte (≤ 10) + Rassenbonus (Merkmal „vielseitig“: 1 je 20 Stufen, ≤ 5)`, minus die für Ränge ausgegebenen Punkte (Rang 1–3 je 1, Rang 4–5 je 2). Ein Skill liegt höchstens in einem Slot, höchstens 6 Slots. Rang-Obergrenze 5 im Zweig mit Affinität der Startklasse (Annahme: bis das Klassen-System die aktive Haupt-/Nebenklasse liefert), sonst 3 (`effectiveRank`; Klassenwechsel senkt nur die Wirkung, Punkte bleiben). Tier-Voraussetzung (Punkte im Zweig, Stufe) wird beim Kauf geprüft. Ein beschädigter Stand (`SkillRules.validate`: unbekannter Skill, Rang außerhalb 1–5, mehr Punkte als vorhanden, Slot mit ungelerntem oder doppeltem Skill …) wird nie verändert (Antwort `corrupt`).
+**Skill-Stand** (`ProfileData.skills`, Version 3): `ranks` (gekaufte Ränge), `slots` (Text-Schlüssel `"1"`–`"6"`), `questPoints` (0–10), `resetUsed`. Punkte werden **nicht** gespeichert, sondern aus der Charakterstufe berechnet: `1 je Aufstieg + 1 je 10. Stufe + Aufgabenpunkte (≤ 10) + Rassenbonus (Merkmal „vielseitig“: 1 je 20 Stufen, ≤ 5)`, minus die für Ränge ausgegebenen Punkte (Rang 1–3 je 1, Rang 4–5 je 2). Ein Skill liegt höchstens in einem Slot, höchstens 6 Slots. Rang-Obergrenze 5 im Zweig mit Affinität der Hauptklasse (`ClassService.getActive`; ohne gültige Sammlung die Startklasse; Nebenklasse gibt keine Affinität, Annahme T-0028), sonst 3 (`effectiveRank`; Klassenwechsel senkt nur die Wirkung, Punkte bleiben). Tier-Voraussetzung (Punkte im Zweig, Stufe) wird beim Kauf geprüft. Ein beschädigter Stand (`SkillRules.validate`: unbekannter Skill, Rang außerhalb 1–5, mehr Punkte als vorhanden, Slot mit ungelerntem oder doppeltem Skill …) wird nie verändert (Antwort `corrupt`).
 
 **Einsatz** (`UseSkill(slot, targetId?, position?)`): Der Server holt den Skill aus dem Slot und prüft in dieser Reihenfolge (billig vor teuer): Slot belegt (`emptySlot`), Figur lebt (`dead`), nicht betäubt (`stunned`), nicht schon in der Aufladung (`busy`), gelernt (`notLearned`), Abklingzeit Skill und global 0,5 s mit 0,1 s Toleranz (`cooldown`, wird nicht zurückgemeldet), Ressource (`noResource`), Ziel vorhanden/Zielpunkt gegeben (`noTarget`), Reichweite + 4 Studs (`outOfRange`), Sichtlinie nur bei Zielskills (`blocked`). Richtungs- und Selbstskills brauchen kein Ziel; Linien enden an Wänden. Gezielter Schuss lädt 0,8 s auf: Kosten und Abklingzeit starten erst beim Auslösen, die Prüfung läuft danach erneut (Ziel tot oder außer Reichweite = `Cancelled`, keine Kosten). Rate: 10 Anfragen je Sekunde (Gateway).
 
@@ -395,7 +429,42 @@ Quellen: `design/systems/skills.md`, `class-skills.md`. Zahlen: `data/balance/sk
 
 **Hooks** `SkillService.onEvent(listener)`: `SkillUsed`, `SkillRejected`, `SkillCharging`, `SkillCancelled`, `SkillLearned`, `SkillsReset`, `Healed`, `ShieldGained`, `BuffApplied`.
 
-**Antwortcodes** (`LearnSkill`, `AssignSkillSlot`, `ResetSkills` als `(ok, code)`): `ok`, `notLoaded`, `noCharacter`, `corrupt`, `unknownSkill`, `maxRank`, `affinityCap`, `tierLevel`, `tierPoints`, `noPoints`, `invalidSlot`, `notLearned`, `nothingToReset`, `noGold`, `invalid`. Texte: `skill.answer.<code>`, `skill.reject.<code>` (client.json), `Skill.Answer.<code>`, `Skill.Reject.<code>` (server.json); Skill-Namen `skill.<id>.name` / `.desc`, Zweige `skill.branch.<zweig>`.
+**Antwortcodes** (`LearnSkill`, `AssignSkillSlot`, `ResetSkills` als `(ok, code)`): `ok`, `notLoaded`, `noCharacter`, `corrupt`, `unknownSkill`, `maxRank`, `affinityCap`, `tierLevel`, `tierPoints`, `noPoints`, `invalidSlot`, `notLearned`, `nothingToReset`, `noGold`, `invalid`, `passive` (Klassen-Skill ohne Slot), `subLimit` (mehr als 2 Nebenklassen-Skills in Slots). Ablehnung beim Einsatz zusätzlich `unsupported` (Klassen-Skill ohne Ausführung im Server, ohne Kosten). Texte: `skill.answer.<code>`, `skill.reject.<code>` (client.json), `Skill.Answer.<code>`, `Skill.Reject.<code>` (server.json); Skill-Namen `skill.<id>.name` / `.desc`, Zweige `skill.branch.<zweig>`.
+
+## Klassen (T-0028, Logik-Teil)
+
+Quellen: `design/systems/classes.md`, `class-skills.md`, D-0008 (Kombination verbraucht die Eingangsklassen), D-0009, D-0017, D-0020. Zahlen: `data/balance/classes.json` (Seltenheiten, Klassenpunkte, Aneignung, Bücher, Training, Kombination, Rezepte, Legendär-Haken) und `classSkills.json` (132 Klassen-Skills; Block `cast.zoneRangeStuds`). Die Module enthalten keine Balancing-Zahlen; fehlerhafte Daten brechen den Serverstart ab (`ClassCatalog.load` prüft u. a. jedes Rezept gegen die Kombinationsregel).
+
+| Modul | Aufgabe | Wichtigste Funktionen |
+|---|---|---|
+| `Shared.ClassCatalog` (rein) | Laden und Prüfen der Daten, Klassenart (`base`/`path`/`combination`/`legendary`), Freischalt-Ränge der Skills, Rang aus Klassenpunkten, Seltenheit der Kombination | `load`, `kpForRank`, `masteryKp`, `rankForKp`, `combinedRarity`, `rarityOf`, `classIds` |
+| `Shared.ClassState` (rein) | Sammlung: Klassenpunkte, Rang, Aneignung, Haupt-/Nebenklasse, Attributbonus, freigeschaltete Skills, Lernen (Lehrer, Klassenpfad), Rezepte, Ansicht, Prüfung gespeicherter Stände | `newState`, `copy`, `withStarter`, `rankOf`, `share`, `addKp`, `grantActive`, `setActive`, `attributeBonus`, `unlockedSkills`, `checkLearn`, `learn`, `learnRecipe`, `describe`, `validate`, `kpFor`, `trainingFor` |
+| `Shared.ClassCombine` (rein) | Kombination nach Rezept: Prüfung in fester Reihenfolge, Ausführung | `check`, `apply`, `visible`, `requirementNames` |
+| `Shared.ClassTransfer` (rein) | Weitergabe: Buchanteil nach Qualität, Training (Tageskontingente, halbe Wirkung ab 5 Minuten, Nachtrainieren), Obergrenze | `bookShare`, `readBook`, `sessionGain`, `checkTraining`, `applyTraining`, `cap` |
+| `Shared.ClassSkillCast` (rein) | Leitet aus einem Klassen-Skill Zielart, Ausführungsart und Reichweite ab | `load`, `derive` |
+| `Server.ClassService` | Profil, Remotes, Klassenpunkte je Kill, Training-Sitzungen, Hooks | `start`, `getView`, `getActive`, `setActive`, `grantKp`, `learnClass`, `learnRecipe`, `combine`, `readBook`, `grantLegendary`, `offerTraining`, `startTraining`, `stopTraining`, `attributeBonus`, `onEvent`, `setRequirementProvider`, `setBookProvider`, `setWorldClaimProvider`, `setLocationCheck` |
+
+**Klassen-Stand** (`ProfileData.classes`, Version 4): siehe Profiltabelle. Eine Klasse in der Sammlung ist entweder voll gelernt (`kp` = Klassenpunkte, Rang daraus) oder in Aneignung (`acquiring`, `kp` = 0, kein Rang, keine Skills). Beschädigte Stände (`ClassState.validate`) werden nie verändert (Antwort `corrupt`). Reihenfolge beim Start: `Bootstrap` ruft `ClassService.start()` nach `CombatService.start()` und vor `SkillService.start()` (SkillService braucht ClassService, nie umgekehrt).
+
+**Ränge:** Klassenpunkte bis Rang r = `kpBase × (r − 1) × r / 2`, Meisterschaft (Rang 10) = 45 × `kpBase` (gewöhnlich 50, ungewöhnlich 100, selten 200, episch 400, legendär 400). Punkte: 1 je Kill im Stufenfenster ±5, 10 je Aufgabe, 25 je Boss (`ClassService.grantKp`, Kills automatisch über `CombatService`-Ereignis `TargetDied`, das dafür `level` und `elite` trägt). Hauptklasse bekommt alles, Nebenklasse 50 %. Der Überlauf auf Stufe 100 (`character.classPointsPending`) wird bei der nächsten Gutschrift der Hauptklasse zugeschrieben. Nur eine Klasse in der Sammlung, die voll gelernt ist, sammelt Punkte; eine Klasse in Aneignung füllt ihren Anteil, solange sie Haupt- oder Nebenklasse ist, und wird bei 100 % voll (Überschuss wird zu Klassenpunkten).
+
+**Seltenheit und Attribute:** gewöhnlich bis legendär (`order` 1–5). Attributbonus der Hauptklasse +0/+3/+6/+10/+15, verteilt 2 : 1 auf Haupt- und Zweitattribut (Hauptanteil gerundet, Rest auf das zweite). `ClassState.attributeBonus` liefert ihn; **er ist noch nicht in `CharacterRules.summary` und die Kampfwerte eingerechnet** (siehe Übergabebericht, offener Punkt).
+
+**Kombination** (`CombineClasses(a, b, recipeId)`, `ClassCombine.check`): Prüfreihenfolge `invalid`, `unknownRecipe`, `inputsMismatch`, `recipeUnknown` (Rezept nicht entdeckt), `notOwned`, `notMastered` (Rang 10 auf beiden, nicht in Aneignung), `alreadyOwned`, `tooLowLevel`, `cooldown` (episch: 14 Tage), `noGold`, `requirementMissing:<Name>`. Ergebnis-Seltenheit: gleich → eine Stufe höher, verschieden → die höhere, Episch ist die Obergrenze (epische und legendäre Eingänge sind nicht kombinierbar). Kosten je Ergebnis-Seltenheit: ungewöhnlich 500 Gold; selten 3000 Gold + Themenmaterial + Einzelprüfung; episch 20000 Gold + Einklangsstein + Gruppenprüfung (3–5 Spieler) + Stufe 60. Die Anforderungen (`themeMaterial`, `soloExam`, `attunementStone`, `groupExam`) stellt `ClassService.setRequirementProvider(name, { has, take })` bereit (Inventar/Prüfungen kommen mit T-0030 und Welt-Tickets; ohne Provider gilt die Anforderung als nicht erfüllt). `has` und `take` dürfen nicht yielden (Prüfung und Abzug sind ein Schritt). Beide Eingänge verlassen die Sammlung (D-0008); waren sie Haupt- oder Nebenklasse, übernimmt das Ergebnis die Rolle. Ort: `locationCheck("orderHall")`.
+
+**Weitergabe:** Buch (`ReadBook`, nur gewöhnlich bis selten, Buch nur bei Erfolg verbraucht, Klassenbuch-Inventar über `setBookProvider({ peek, consume })`): Startanteil = Buchqualität × Seltenheitsfaktor (auf ganze Prozent gerundet, entspricht der Tabelle in classes.md), Buch + Training zusammen höchstens bis zur Obergrenze (gewöhnlich bis selten 60 %, episch 50 %). Training (`OfferTraining` → `StartTraining` → laufende Sitzung): Lehrer mit Meisterschaft (voll gelernt) bietet an, Schüler nimmt an; beide bleiben `proximityStuds` (30) nah und am Leben; nach 10 gemeinsamen Minuten voller Anteil (gewöhnlich bis selten 10 % × Seltenheitsfaktor, episch 5 %), ab 5 Minuten die Hälfte, darunter nichts und kein Kontingent verbraucht. Je Schüler und Klasse 1 Sitzung je UTC-Tag (Nachtrainieren an späteren Tagen), je Lehrer 3 Schüler je Tag, episch 1 Schüler je 7 Tage; episch braucht beim Schüler eine Eingangsklasse auf Rang 10. Tätigkeit im Training ist bisher nur Nähe + Leben (Annahme). Den Rest bis 100 % erspielt der Schüler selbst (Bedarf nach Seltenheit: 600/1500/4000/9000 Klassenpunkte).
+
+**Lernen ohne Weitergabe** (`ClassService.learnClass`, nur Server-intern, NPC-Dienste rufen es): gewöhnlich beim Lehrer (Stufe 5, 200 Gold, Aufgabe), ungewöhnlich auf dem Klassenpfad (Grundklasse Rang 5, Stufe 15, Aufgabe), selten (Vorstufe Rang 10, Stufe 30, Prüfung); die Aufgabe bestätigt der Aufrufer mit `options.taskDone`. Kombinationsklassen nur per Rezept, legendäre nur über Meilensteine.
+
+**Legendäre Klassen (nur Haken):** `ClassService.grantLegendary(player, classId)` prüft Klassenart, Besitz und `legendary.maxPerPlayer` (1) und ruft den Provider `setWorldClaimProvider(fn)` (atomar im Weltzustand, Phase 3). Ohne Provider antwortet es `worldStateUnavailable`; Meilensteine und Weltzustand gibt es noch nicht. Legendäre Klassen haben in `classes.json` weder Haupt-/Zweitattribut noch LP-Faktor noch Affinität (offener Punkt): Hauptklasse ohne Statswerte.
+
+**Klassen-Skills als zweite Skill-Quelle:** `SkillRules.load(skills, cast, classes, classSkills?)` lädt zusätzlich `config.classSkills` (ohne Tiers, ohne Ränge). Ein Klassen-Skill ist nutzbar, wenn `Context.classSkills[skillId]` gesetzt ist (`ClassService.getActive().unlocked`: voll gelernte Haupt- oder Nebenklasse, Rang ≥ Freischalt-Rang; Grundklasse und legendär 1/3/6/10, Pfadklasse erbt die ersten beiden und bekommt eigene auf 6/10, Kombination alle geerbten ab Rang 1 und eigene auf 1/10). Haupt-Skills gehen immer in Slots, höchstens 2 Skills, die nur die Nebenklasse liefert (`subLimit`); Passive haben keinen Slot (`passive`). Bei Klassenwechsel, Rangänderung oder Kombination entfernt `SkillRules.pruneClassSlots` nicht mehr freigeschaltete Skills aus den Slots (SkillService hört auf `ClassesChanged`). Ausführung: `ClassSkillCast.derive` ordnet jeden Skill einer `shape` zu (`strike`, `dash`, `circle`, `ground`, `sector` (neuer Kegel), `line`, `heal`, `healZone`, `shield`, `buff` mit Schadensbonus, Angriffstempo oder Schadensminderung); alles andere (Spott, Beschwörung, Falle, Aufdecken, Reinigung, Schwächung, Versetzen, Duell, Schutzzauber, bedingte oder verzögerte Treffer, Skills mit `requires`/`drawback`) bekommt `unsupported`: lernbar, aber der Server lehnt den Einsatz ohne Kosten ab. Datenfelder ohne Wirkung (z. B. `stunSeconds`, `elementEffect`, `extra`) stehen in `SkillInfo.ignored`. Klassen-Skills nutzen Zweig, Kosten und Abklingzeit aus ihren Daten, Schaden und Heilung mit dem Attribut des Zweigs (Heilung WEI).
+
+**Hooks** `ClassService.onEvent(listener)`: `ClassesChanged`, `RankUp`, `AcquisitionComplete`, `ClassLearned`, `Combined`, `BookRead`, `TrainingEnded`, `LegendaryGranted`.
+
+**Client-Rückmeldung** `ClassFeedback(eventName, classId, value, code)`: `RankUp` (value = Rang), `AcquisitionComplete`, `Combined` (classId = Ergebnis), `BookRead` (value = Anteil), `TrainingOffered` (value = UserId des Lehrers), `TrainingStarted`, `TrainingEnded` (value = gutgeschriebener Anteil, code = Grund: `done`, `stopped`, `leftRange`, `left`, `completed` oder ein Fehlercode).
+
+**Antwortcodes** (`SetClasses`, `CombineClasses`, `ReadBook`, `OfferTraining`, `StartTraining`, `StopTraining` als `(ok, code)`): `ok`, `notLoaded`, `noCharacter`, `corrupt`, `invalid`, `unknownClass`, `notOwned`, `sameClass`, `inCombat`, `notAllowedHere`, `unknownRecipe`, `inputsMismatch`, `recipeUnknown`, `notMastered`, `alreadyOwned`, `tooLowLevel`, `cooldown`, `noGold`, `requirementMissing:<Name>`, `unavailable`, `noBook`, `unknownQuality`, `notTransferable`, `trainingOnly`, `bookNotAllowed`, `alreadyKnown`, `busy`, `noOffer`, `unknownPlayer`, `tooFar`, `teacherNotMaster`, `studentLimit`, `teacherLimit`, `epicTeacherLimit`, `capReached`, `needsInputRank`, `tooShort`, `noSession`. Nur Server-intern zusätzlich `taskMissing`, `needsBase`, `needsPrevious`, `legendary`, `needsRecipe`, `alreadyLegend`, `worldStateUnavailable`, `claimDenied`, `notLegendary`. Texte: `Class.Answer.<code>` (server.json), `class.answer.<code>` und Klassennamen `class.<id>.name` / `.desc` (client.json, narrative-designer).
 
 ## Fremdcode
 

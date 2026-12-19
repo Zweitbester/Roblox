@@ -1,8 +1,10 @@
 {
   "version": 1,
-  "source": "T-0019: Einsatz der Zweig-Skills (skills.md). Zahlen und Zuordnungen, die skills.md/skills.json nicht nennen, sind Annahmen (Platzhalter, im Playtest zu prüfen)",
+  "source": "T-0019: Einsatz der Zweig-Skills (skills.md). Zahlen und Zuordnungen, die skills.md/skills.json nicht nennen, sind Annahmen. T-0023: alle Annahmen aus D-0017 geprüft (bestätigt, eine korrigiert: combatTriggers, d. h. Kampf beginnt auch durch Basisangriff und erlittenen Schaden; Tabelle in design/systems/skills.md); im Playtest weiter zu prüfen",
   "cooldownToleranceSeconds": 0.1,
   "combatSeconds": 5,
+  "combatTriggers": ["damageDealt", "damageTaken", "skillUsed"],
+  "confirmedBy": "T-0023",
   "resourceTickSeconds": 0.25,
   "lineWidthStuds": 4,
   "chainJumpRangeStuds": 20,

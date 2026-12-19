@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "source": "T-0023 / T-0015 Teil a; design/systems/scribe.md (Karten), design/tech/feasibility.md 2.1-2.7; Kartenwerte selbst (Formate, Qualität, Markierungsgrenze, Lageabweichung, Abklingzeiten) stehen weiter in data/items/books.json (maps.*)",
+  "maps": {
+    "exemplarKind": "singlePiece",
+    "exemplarNote": "Karten sind Einzelstücke im Profil (templateId, quality, contentId, copyNo); nur die Preisgruppe heißt Stapelware. Bücher und Rohlinge bleiben Zähler je templateId und Qualität."
+  },
+  "vision": {
+    "baseRadiusCells": 3,
+    "shape": "disk",
+    "lineOfSight": false,
+    "requiresPlausibleMovement": true,
+    "note": "Felder im Kreis um die Figur gelten als gesehen (Raster mapGridSize in world.json). Basiswert; Erweiterungen (Fertigkeit, Gegenstände) nur in der Vollversion. Herleitung: tools/balance/explore_time.py"
+  },
+  "exploration": {
+    "targetMinutesPerLayer": 30,
+    "reasonableRangeMinutes": [20, 40],
+    "efficiencyOfPlayers": 0.3,
+    "encounterMinutes": 6
+  },
+  "cutout": {
+    "snapCells": 4,
+    "minKnownShare": 0.25,
+    "clientSends": ["x0", "y0", "excludeKinds"],
+    "note": "Kleine und mittlere Karten: Der Client sendet die Ecke (x0, y0) des Ausschnitts in Feldern; der Server prüft Ganzzahl, Lage im Raster, Vielfaches von snapCells und dass mindestens minKnownShare der Felder dem Spieler bekannt sind (sonst Ablehnung notEnoughKnown). Große Karten brauchen keine Ecke."
+  },
+  "markerSelection": {
+    "kinds": ["hort", "nest", "gefahr", "rohstoff", "weg"],
+    "priorityOrder": ["hort", "nest", "gefahr", "rohstoff", "weg"],
+    "tieBreak": "newestSeenAtFirst",
+    "clientMayExcludeKinds": true,
+    "note": "Der Server nimmt alle gesehenen Markierungen im Ausschnitt (ohne vom Client ausgeschlossene Arten), sortiert nach Priorität der Art, dann nach seenAt (neueste zuerst) und schneidet bei der Markierungsgrenze ab. Der Client sendet nie einzelne Markierungen."
+  },
+  "sightings": {
+    "maxPerLayer": 48,
+    "maxTotal": 2000,
+    "evict": "oldestSeenAt",
+    "dedupe": "sameKindAndCell",
+    "bytesPerSightingEstimate": 40,
+    "note": "Sichtungen im Profil. maxPerLayer liegt über der größten Markierungsgrenze (32), damit die Auswahl Spielraum hat. Höchstens rund 80 KB im Profil (2000 x 40 Byte). Eine erneute Sichtung derselben Art auf demselben Feld erneuert nur seenAt."
+  },
+  "forgery": {
+    "forgedLevelFrom": "scribeProfessionLevel",
+    "checkerLevelFrom": "scribeProfessionLevel",
+    "check": { "baseChance": 0.5, "perLevelDifference": 0.02, "minChance": 0.1, "maxChance": 0.95 },
+    "recheckAfterCheckerLevelGain": 5,
+    "npcChecker": { "level": 25, "feeShareOfMapBaseValue": 0.1 },
+    "note": "forged.level = Schreiber-Berufsstufe (1-50, crafting.json professionRules.maxLevel) des Fälschers beim Fälschen. Echtheit prüfen: Erfolgschance = clamp(baseChance + perLevelDifference x (Stufe des Prüfers - forged.level), minChance, maxChance), vom Server gewürfelt. Das Ergebnis wird je Prüfer und Karte gemerkt (Erfolg und Fehlschlag); neue Prüfung erst nach recheckAfterCheckerLevelGain Berufsstufen (gegen Dauerwürfeln). Kartograf-NPC: feste Stufe, Gebühr als Anteil des Grundwerts der Karte (Goldsenke)."
+  },
+  "kontor": {
+    "splitBooksCategory": true,
+    "categoriesAfterSplit": ["waffen", "ruestung", "schmuck", "traenke", "material", "klassenbuecher", "skillbuecher", "karten", "kerne", "sonstiges"],
+    "categoryCount": 10,
+    "replaces": "buecher",
+    "rules": {
+      "klassenbuecher": "Klassenbücher",
+      "skillbuecher": "Skillbücher, Schriftrollen, Rezepte, leere Bücher",
+      "karten": "Karten, leere Karten"
+    },
+    "histMaxKeysPerBucket": 100,
+    "status": "beschlossen (D-0019); Umsetzung in market.json (kontor.categories, categoryRules), equipment.json (kontorCategories) und check_balance_data.py steht noch aus, bis die Dateien freigegeben sind"
+  }
+}

@@ -16,6 +16,9 @@ Gilt für alle Dateien in `data/levels/`. Eine Zeile = eine Rasterreihe, ein Zei
 | `H` | Boden im Hort-Bereich (Hort/Brutstätte, bei Dörfern die Zone des Hort-Anführers nach Eroberung) | beliebig, aber ein zusammenhängender Bereich |
 | `<` | Ebenen-Ausgang zur **niedrigeren** Ebene (n-1) | beliebig, eine zusammenhängende Gruppe |
 | `>` | Ebenen-Ausgang zur **höheren** Ebene (n+1) | beliebig, eine zusammenhängende Gruppe |
+| `O` | Portal der Hauptstadt (nur Ebene x1; Reise zwischen den Hauptstädten freigeschalteter Themen) | beliebig, eine zusammenhängende Gruppe |
+| `T` | Themen-Tor (nur Boss-Ebene x0, **hinter** der Arena; führt in das nächste Thema) | beliebig, eine zusammenhängende Gruppe |
+| `B` | Boss-Arena (Kampfbereich, nur Boss-Ebene x0; flacher Boden, ein Fokuspunkt) | beliebig, ein zusammenhängender Bereich |
 
 Jedes Feld trägt genau ein Zeichen: Ein `M` mitten im Hort ersetzt dort ein `H` und zählt nicht als Hort-Feld (Hort-Felder = Felder mit `H`; der Bereich muss auch ohne das `M` zusammenhängen, z. B. als Ring).
 
@@ -43,15 +46,21 @@ Jedes Feld trägt genau ein Zeichen: Ein `M` mitten im Hort ersetzt dort ein `H`
 ## Regeln je Ebenentyp (`LevelParser.checkRules`)
 Pflicht (+), verboten (-), erlaubt (o). `P` ist immer Pflicht. Der Ebenentyp steht nicht im Level, sondern in der Ebenenliste (Folge-Ticket); `checkRules` bekommt ihn als Text.
 
-| Ebenentyp (`layerKind`) | Ebenen | `R` | `W` | `<` | `>` | `H` |
-|---|---|---|---|---|---|---|
-| `normal` | alle übrigen (Erkundung, Hort) | - | - | + | + | o |
-| `waystone` | 5, 15 ... 95 | - | + | + | + | o |
-| `village` | 25 Dorf-Ebenen (x2 bis x9) | + | - | + | + | o |
-| `capital` | Hauptstadt x1 (Zugang über Themen-Tor bzw. Portal) | - | + | o | + | - |
-| `boss` | x0 (Ausgang nach oben ist das Themen-Tor hinter der Arena) | + | - | + | - | - |
+| Ebenentyp (`layerKind`) | Ebenen | `R` | `W` | `<` | `>` | `H` | `O` | `T` | `B` |
+|---|---|---|---|---|---|---|---|---|---|
+| `normal` | alle übrigen (Erkundung, Hort) | - | - | + | + | o | - | - | - |
+| `waystone` | 5, 15 ... 95 | - | + | + | + | o | - | - | - |
+| `village` | 25 Dorf-Ebenen (x2 bis x9) | + | - | + | + | o | - | - | - |
+| `capital` | Hauptstadt x1 (Zugang über Themen-Tor bzw. Portal) | - | + | o | + | - | + | - | - |
+| `boss` | x0 (Ausgang nach oben ist das Themen-Tor hinter der Arena) | + | - | + | - | - | - | + | + |
 
-Nicht abgedeckt (kein Zeichen): Portal der Hauptstadt, Themen-Tor, Boss-Arena. Sie bekommen ein Zeichen, wenn ihr Bau-Ticket es braucht.
+Welche Ebene welchen Typ hat, steht in `data/world/layers.json` (Ebene -> Typ -> Level-Datei); der Typ wird dort gegen den Weltplan geprüft (Stellung 1 = `capital`, 10 = `boss`, 5 = `waystone`, Dörfer aus `data/world/settlements.json`). Der LevelBuilder ruft `checkRules` für jedes Level auf, das zu einer Ebene gehört; Entwicklungs-Level (`devLevel`, z. B. die Testwelt) werden nicht geprüft.
+
+## Regeln für `O`, `T` und `B`
+- **Portal `O`:** nur in der Hauptstadt-Ebene, Pflicht dort. Eine zusammenhängende Gruppe (ein Portal, z. B. 2 × 2 Felder). Dörfer haben kein Portal (`world-plan.md`).
+- **Boss-Arena `B`:** nur in der Boss-Ebene, Pflicht dort. Ein zusammenhängender Bereich, flacher Kampfboden; der Rückkehrpunkt `R` liegt **vor** der Arena, außerhalb davon (Lage Handarbeit). Der Importer baut die Arena als **einen** durchlässigen Part je Rechteck mit Tag `BossArena` (Spielcode: „Spieler in der Arena“).
+- **Themen-Tor `T`:** nur in der Boss-Ebene, Pflicht dort, **hinter** der Arena (am Ende des Wegs; Lage Handarbeit). Offen oder zu bestimmt der Weltzustand (D-0008), nicht das Level.
+- Alle drei gelten wie `H`, `<`, `>` als Gruppen: getrennte Stellen meldet der Parser mit dem Anfangsfeld jeder Gruppe.
 
 ## Bauteile (Modular-Kit)
 Der LevelBuilder baut jedes Feld aus Kit-Bauteilen (`src/shared/KitMapping.luau`, `src/server/KitImporter.luau`). Liegt ein Modell mit dem Bauteil-Namen in `ReplicatedStorage.Kit` (Vorrang) oder direkt in `ReplicatedStorage`, wird es geklont; sonst steht ein Platzhalter-Part mit richtiger Größe da. Bauteil-Liste und Regeln für Modelle (Pivot, Maße): `design/tech/architecture.md`, Abschnitt „Modular-Kit“.
@@ -69,11 +78,17 @@ Der LevelBuilder baut jedes Feld aus Kit-Bauteilen (`src/shared/KitMapping.luau`
 | `H` | `Floor`, `Hort` (Tag `Hort`) |
 | `<` | `Floor`, `ExitDown` (Tag `ExitDown`) |
 | `>` | `Floor`, `ExitUp` (Tag `ExitUp`) |
+| `O` | `Floor`, `Portal` (Tag `Portal`) |
+| `T` | `Floor`, `ThemeGate` (Tag `ThemeGate`) |
+| `B` | `Floor`, `BossArena` (Tag `BossArena`, ganzes Feld, ein Part je zusammengefasstem Rechteck) |
 
 Spielcode findet Markierungen über `CollectionService:GetTagged(...)`, nicht über Namen.
+
+**Zusammenfassen:** Der LevelBuilder fasst benachbarte Platzhalter gleicher Art zu einem Part zusammen (`Floor`, `Wall`, `Block1` bis `Block9`, `Water`, `WaterBed`, `BossArena`; höchstens 16 × 16 Felder je Part, `mergeMaxCells`). Namen: `Floor_3_4` (ein Feld) oder `Floor_3_4_5x2` (5 breit, 2 tief ab Spalte 3, Reihe 4). Markierungen und der Spielerstart bleiben je Feld. Kit-Modelle werden nie zusammengefasst. Eine volle 64 × 64-Ebene bleibt so unter dem Ziel von 5000 Instanzen.
 
 Startwerte: `cellSize` 8, `floorThickness` 1, `wallHeight` 12, `stepHeight` 3 Studs; weitere Werte (`waterDepth`, `markerHeight`, `waystoneHeight` ...) stehen in `data/balance/world.json`.
 
 ## Testlevel
 - `data/levels/testwelt.txt`: Laufen, Springen, Treppe (T-0002); nur `P`, `.`, `#`, `1`-`3`.
-- `data/levels/probewelt.txt`: ein Raum mit jedem Zeichen (Teich, Treppe `1` bis `9`, Hort mit `M`, `R`, `W`, `<`, `>`). Kein echtes Spiellevel und absichtlich nicht regelkonform für einen Ebenentyp (hat `R` und `W` zugleich). Für den Playtest in `LevelBuilder.server.luau` den Namen `LEVEL_NAME` auf `"probewelt"` setzen.
+- `data/levels/probeebene.txt`: volle 64 × 64-Ebene (Wald mit 10 % Bäumen, Teichen, Hügeln, Hort, `<` und `>`), erzeugt von `tools/level/make_probeebene.py`; erfüllt die Regeln des Typs `normal`. Nur Messobjekt für das Instanzbudget (402 Instanzen zusammengefasst, 4991 einzeln).
+- `data/levels/probewelt.txt`: ein Raum mit jedem Zeichen (Teich, Treppe `1` bis `9`, Hort mit `M`, `R`, `W`, `<`, `>`). Kein echtes Spiellevel und absichtlich nicht regelkonform für einen Ebenentyp (hat `R` und `W` zugleich). Für den Playtest in `data/world/layers.json` `devLevel` auf `"probewelt"` (oder `"probeebene"`) setzen, `buildLayer` bleibt 0.

@@ -18,6 +18,39 @@ Spalte **Brut/Entw.** für das Roaming-System (T-0007): **B** brütet am Hort/Br
 | Glühwisp | Waldgeister | M | 6-10 | Schwebt, schießt Lichtkugeln, lockt zu Fallen. | – |
 | **Boss Urahn Knorrmahd** | Pflanzenwesen | N | 10 | Ruft Wurzeln, gebärt Adds, 3 Phasen. | – |
 
+### Werte der Wald-Gegner (T-0023)
+
+Daten: `data/balance/forestMonsters.json`; Regeln und Begründung: `design/systems/combat.md`; Prüfung: `tools/balance/forest_balance.py`. Stufe des Gegners = Nummer der Ebene, begrenzt auf den Stufenbereich. LP und Rohschaden aus den Formeln in `stats.md` (Elite bereits eingerechnet), Faktoren je Gegner in der Datei. Alle Zahlen sind Startwerte für den Playtest. Der Boss steht in `design/systems/boss-knorrmahd.md`.
+
+| Gegner | Rolle | Stufen | Gruppe | LP (erste / letzte Stufe) | Rohschaden je Treffer | Tempo | Aggro / Angriff | Schlagabstand | XP je Kill | Respawn |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Dornenhase | N | 1-5 | 1-2 | 27 / 56 | 7,3 / 14,0 | 14 | 18 / 5 | 1,3 s | 4 / 25 | 25 s |
+| Wurzelkriecher | N | 1-6 | 1 | 39 / 91 | 10,4 / 22,4 | 10 | 10 / 6 | 1,5 s | 5 / 25 | 35 s |
+| Waldräuber | F | 2-9 | 1-2 | 39 / 102 | 9,0 / 20,7 | 13 | 28 / 32 | 2,0 s | 11 / 39 | 40 s |
+| Grauwolf | N | 2-8 | 2-3 | 29 / 69 | 5,1 / 10,9 | 16 | 22 / 6 | 1,2 s | 10 / 31 | 45 s |
+| Sporling | U | 3-8 | 2-3 | 47 / 92 | 4,6 / 8,2 | 11 | 22 / 20 | 2,0 s | 18 / 34 | 40 s |
+| Hornkeiler (Elite) | N | 4-8 | 1 | 208 / 344 | 21,1 / 32,6 | 12 | 24 / 7 | 2,0 s | 72 / 103 | 120 s |
+| Baumhexe | M | 5-9 | 1 | 64 / 102 | 20,0 / 29,6 | 10 | 26 / 30 | 2,5 s | 37 / 47 | 60 s |
+| Nachtkauz | F | 6-9 | 1-2 | 64 / 89 | 22,4 / 29,6 | 18 | 30 / 22 | 3,0 s | 25 / 39 | 40 s |
+| Rindenwächter | N | 5-10 | 1 | 96 / 168 | 14,0 / 22,4 | 8 | 16 / 7 | 2,0 s | 46 / 66 | 60 s |
+| Glühwisp | M | 6-10 | 1-2 | 55 / 84 | 17,9 / 25,6 | 10 | 26 / 30 | 2,0 s | 28 / 48 | 45 s |
+
+Fähigkeiten (jede mit Vorwarnung von mindestens 0,6 s; Zauber sind unterbrechbar):
+
+- **Dornenhase:** Sprung auf das Ziel (14 Studs, 0,6 s Vorwarnung, alle 10 s, Faktor 1,0); flieht einmal bei 25 % LP für 4 s und kehrt mit +10 % LP zurück.
+- **Wurzelkriecher:** Getarnt bis 10 Studs; erster Schlag nach 0,6 s Auftauchen mit Faktor 1,5.
+- **Waldräuber:** Schießt aus 32 Studs; wechselt alle 6 s die Position (10 Studs, bevorzugt Deckung).
+- **Grauwolf:** Ruft bei Aggro das Rudel (20 Studs); Rudelmitglieder umringen das Ziel (mindestens 60° Abstand).
+- **Sporling:** Sporenwolke (20 Studs, Radius 6, 0,8 s Vorwarnung, 5 s lang, je Sekunde Faktor 0,15, alle 10 s); heilt Pilzverbündete um 15 % der max. LP (Zauber 1,2 s, alle 8 s, unterbrechbar).
+- **Hornkeiler (Elite):** Ansturm in gerader Linie (24 Studs, Breite 4, 1,2 s Vorwarnung, Faktor 1,3, alle 10 s), zerbricht Hindernisse, danach 2 s benommen, wenn er ein Hindernis trifft.
+- **Baumhexe:** Ranken (Bodenmarkierung Radius 4, 1,5 s, Faktor 0,8, 40 % langsamer für 3 s, alle 12 s); Heilfluch (Zauber 1,0 s, Heilung −50 % für 8 s, alle 16 s, unterbrechbar).
+- **Nachtkauz:** Sturzflug mit Schattenmarkierung (Radius 3, 1,0 s Vorwarnung, Faktor 1,2) alle 3 s; nachts doppelt so oft, sobald es Tag und Nacht gibt.
+- **Rindenwächter:** Rüstung 6 + 6 × Stufe; Rindenschild auf Verbündete (12 Studs, 15 % ihrer max. LP für 6 s, Zauber 1,0 s, alle 12 s, unterbrechbar).
+- **Glühwisp:** Lichtkugeln (langsames Geschoss, Tempo 24, ausweichbar); hält 18 Studs Abstand; Anlocken an Fallen nur, falls das Level welche hat (optional).
+
+Ergebnis der Simulation (Krieger und Magier, Basisangriff, Spielerrüstung 0): Normalgegner fallen nach 3 bis 5 Treffern (Rindenwächter 7 bis 8, Hornkeiler 13); eine Gruppe kostet höchstens 40 % der LP (Elite 46 %). Gruppen: gleiche Aggro im Radius (Dornenhase 10, Grauwolf 20, Sporling und Waldräuber 15, Nachtkauz 15, Glühwisp 12). Fähigkeiten und deren Datenschlüssel: `combat.md`. Texte (Namen, Beschreibungen) laufen über die Lokalisierung (`enemy.<id>.name`).
+
+
 ## 2 Seen (Stufe 11-20)
 | Name | Familie | Rolle | Stufen | Verhalten | Brut/Entw. |
 |---|---|---|---|---|---|
