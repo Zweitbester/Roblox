@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "source": "T-0019: Einsatz der Zweig-Skills (skills.md). Zahlen und Zuordnungen, die skills.md/skills.json nicht nennen, sind Annahmen (Platzhalter, im Playtest zu prüfen)",
+  "cooldownToleranceSeconds": 0.1,
+  "combatSeconds": 5,
+  "resourceTickSeconds": 0.25,
+  "lineWidthStuds": 4,
+  "chainJumpRangeStuds": 20,
+  "healTickSeconds": 1,
+  "dashStopGapStuds": 1,
+  "wallClearanceStuds": 2,
+  "input": {
+    "keyboard": ["One", "Two", "Three", "Four", "Five", "Six"],
+    "gamepad": {
+      "base": ["ButtonX", "ButtonY", "ButtonR1"],
+      "modifier": "ButtonL1"
+    }
+  },
+  "skills": {
+    "wuchtschlag": { "targeting": "target", "shape": "strike", "rangeStuds": 8 },
+    "fusstritt": { "targeting": "target", "shape": "strike", "rangeStuds": 8 },
+    "wirbelhieb": { "targeting": "self", "shape": "circle" },
+    "sturmlauf": { "targeting": "target", "shape": "dash" },
+    "kampfschrei": { "targeting": "self", "shape": "buff" },
+    "konterhaltung": { "targeting": "self", "shape": "stance" },
+    "erdspalter": { "targeting": "direction", "shape": "line" },
+    "klingenfuror": { "targeting": "self", "shape": "buff" },
+
+    "gezielterSchuss": { "targeting": "target", "shape": "strike" },
+    "rueckzugsschuss": { "targeting": "target", "shape": "hopShot", "rangeStuds": 40 },
+    "faecherschuss": { "targeting": "direction", "shape": "cone", "rangeStuds": 40 },
+    "fangnetz": { "targeting": "target", "shape": "strike", "rangeStuds": 40 },
+    "giftpfeil": { "targeting": "target", "shape": "strike", "rangeStuds": 50 },
+    "markieren": { "targeting": "target", "shape": "strike", "rangeStuds": 50 },
+    "pfeilhagel": { "targeting": "ground", "shape": "ground" },
+    "durchschlagsschuss": { "targeting": "direction", "shape": "line" },
+
+    "funkenlanze": { "targeting": "target", "shape": "strike" },
+    "heilendeHand": { "targeting": "self", "shape": "heal" },
+    "frostfessel": { "targeting": "target", "shape": "strike", "rangeStuds": 40 },
+    "arkanerSchild": { "targeting": "self", "shape": "shield" },
+    "kettenblitz": { "targeting": "target", "shape": "chain", "rangeStuds": 40 },
+    "phasenschritt": { "targeting": "direction", "shape": "teleport" },
+    "flammensaeule": { "targeting": "ground", "shape": "ground", "rangeStuds": 40 },
+    "segenskreis": { "targeting": "self", "shape": "healZone" }
+  }
+}

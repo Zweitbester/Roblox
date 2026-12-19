@@ -14,7 +14,7 @@
 
 Grundsätze: Server ist Autorität. Logik ohne Roblox-Dienste liegt in reinen Modulen und wird in Studio mit dem TestRunner getestet (`tests/`, Abschnitt „Tests“). Werte für Balancing und Maße kommen aus `data/balance/`.
 
-Remotes: zentrale Liste mit Prüfregeln (Abschnitt „Remotes“), derzeit nur die Charakter-Remotes. DataStores: `PlayerData` (über ProfileStore, Abschnitt „Spielerprofil“), `UniqueItems` (Abschnitt „Item-Registry“).
+Remotes: zentrale Liste mit Prüfregeln (Abschnitt „Remotes“): Charakter, Kampf, Skills. DataStores: `PlayerData` (über ProfileStore, Abschnitt „Spielerprofil“), `UniqueItems` (Abschnitt „Item-Registry“).
 
 Startreihenfolge auf dem Server: `Bootstrap.server.luau` bestimmt die Place-Rolle, legt die Remotes an und startet PlayerData. `LevelBuilder.server.luau` baut die Testwelt, `TestRunner.server.luau` läuft nur in Studio.
 
@@ -30,6 +30,9 @@ Startreihenfolge auf dem Server: `Bootstrap.server.luau` bestimmt die Place-Roll
 | `UniqueItems` | `src/server/` | mit `FakeDataStore` | `UniqueItems.spec` |
 | `StatRules`, `Progression`, `RaceRules`, `ClassRules`, `DerivedStats`, `CharacterRules` | `src/shared/` | ja | `StatRules.spec`, `Progression.spec`, `RaceRules.spec`, `ClassRules.spec`, `DerivedStats.spec`, `CharacterRules.spec`, `CharacterRemotes.spec` |
 | `CharacterService` | `src/server/` | nein (Regeln sind rein; Handler im Playtest) | – |
+| `SkillRules`, `SkillCast`, `SkillGeometry` | `src/shared/` | ja | `SkillRules.spec`, `SkillCast.spec`, `SkillGeometry.spec` (Daten: `tests/SkillTestData.luau`) |
+| `SkillService` | `src/server/` | nein (Regeln sind rein; Handler und Wirkungen im Playtest) | – |
+| `SkillClient`, `SkillInput` | `src/client/` | nein (Playtest) | – |
 | `PlayerData`, `ProfileTemplate`, `ServerText` | `src/server/` | nein (Playtest) | – |
 | `RemoteGateway` | `src/server/` | nein (Prüfteile sind rein) | – |
 | `Packages/ProfileStore` | `src/server/Packages/` | Fremdcode (D-0012) | – |
@@ -156,7 +159,8 @@ PlayerData.onLoaded(listener: (Player, ProfileData) -> ()): () -> ()  -- auch f�
 | `stacks` | `{ [itemId] = Anzahl }` Stapelware | 1.1 |
 | `items` | Liste der Einzelstücke `{ templateId, quality, … }` | 1.1, 2.3 |
 | `uniques` | `{ [uid] = true }` Verweise auf die Registry (Cache) | 1.3 |
-| `classes`, `skills` | Aufbau im Klassen- bzw. Skill-Ticket | 3.1 |
+| `classes` | Aufbau im Klassen-Ticket | 3.1 |
+| `skills` | v3: `{ ranks = { [skillId] = Rang }, slots = { ["1".."6"] = skillId }, questPoints, resetUsed }`, Abschnitt „Skills“ | 3.1, T-0019 |
 | `betreten` | `{ [siedlungId] = erstmals }` betretene Hauptstädte | 5.2 |
 | `fog`, `fogFromMaps` | `{ ["<ebene>"] = buffer }` Bitfelder | 2.2 |
 | `journal` | `{ [tradeId] = Zeitpunkt }` abgeschlossene Buchungen | 1.3 |
@@ -177,8 +181,9 @@ Formregeln (ProfileStore/DataStore): nur Zahlen, Texte, Wahrheitswerte, `buffer`
 |---|---|---|---|
 | 1 | Grundprofil (Tabelle oben ohne `anwaerter`, `cooldowns`) | – | feasibility 1–5 |
 | 2 | `anwaerter`, `cooldowns` | `v1 → v2`: fehlen → `{}`; `v = 2` | 5.3, 2.7 (T-0013 b, T-0014 a) |
+| 3 | `skills` (Aufbau: siehe Tabelle oben) | `v2 → v3`: `skills` fehlt → `{}`, dann `ranks`/`slots` → `{}`, `questPoints` → 0, `resetUsed` → false (nur fehlende Teile); ist `skills` keine Tabelle, bleibt es unberührt; `v = 3` | 3.1 (T-0019) |
 
-Neue Profile entstehen direkt mit Version 2. Die Migration `v1 → v2` und ihr Test bleiben trotzdem erhalten.
+Neue Profile entstehen direkt mit Version 3. Die Migrationen `v1 → v2`, `v2 → v3` und ihre Tests bleiben erhalten. Ein Server mit älterem Stand lehnt Profile der Version 3 ab (`tooNew`, Kick mit `PlayerData.VersionTooNew`).
 
 **Server-Texte (`ServerScriptService.Server.ServerText`):** Kick-Meldungen kommen aus einer Lokalisierungstabelle in Studio (Schlüssel wie unten), sonst aus `data/localization/server.json` (`{ [Schlüssel] = { de, en } }`, Ersatzsprache Deutsch). Schlüssel: `PlayerData.LoadFailed`, `PlayerData.VersionTooNew`, `PlayerData.SessionEnded`.
 
@@ -224,6 +229,13 @@ Jeder Parameter kann `optional = true` haben (fehlt = erlaubt). Tabellen und Ins
 | `CharacterChanged` | event (Server → Client) | Ansicht des Charakters (`CharacterView`) | – | `CharacterService` sendet nach jeder Änderung und nach dem Laden |
 | `AttackIntent` | event | `targetId` integer 1–`limits.maxTargetId` (combat.json) | 5 sofort, dann 10/s | `CombatService`, T-0018 |
 | `CombatFeedback` | event (Server → Client) | `eventName`, `targetId`, `amount`, `outcome` (siehe „Kampf“) | – | `CombatService` |
+| `LearnSkill` | function | `skillId` string 1–32 Bytes | 5 sofort, dann 3/s | `SkillService.learn`, T-0019 |
+| `AssignSkillSlot` | function | `slot` integer 1–6 (`maxActiveSlots`), `skillId` string 0–32 Bytes, optional (leer/fehlend = Slot leeren) | 6 sofort, dann 3/s | `SkillService.assign`, T-0019 |
+| `ResetSkills` | function | keine | 1 sofort, dann 0,1/s | `SkillService.reset`, T-0019 |
+| `GetSkills` | function | keine | 3 sofort, dann 1/s | `SkillService.getView`, T-0019 |
+| `SkillsChanged` | event (Server → Client) | `SkillView` (siehe „Skills“) | – | `SkillService` |
+| `UseSkill` | event | `slot` integer 1–6, `targetId` integer 1–`limits.maxTargetId` (optional), `position` Vector3 (optional, Länge ≤ 100000) | 10 sofort, dann 10/s (`validation.maxRequestsPerSecond`) | `SkillService`, T-0019 |
+| `SkillFeedback` | event (Server → Client) | `eventName`, `slot`, `skillId`, `value`, `code` (siehe „Skills“) | – | `SkillService` |
 
 ## Item-Registry (UniqueItems, T-0016)
 
@@ -356,6 +368,34 @@ Der Client sendet nur die Absicht (`AttackIntent(targetId)`); der Server entsche
 - `CombatFeedback(eventName, targetId, amount, outcome)`: `HitLanded` (outcome `hit`/`graze`/`crit`), `TargetDied`, `PlayerHurt` (targetId 0), `PlayerDied`, `AttackRejected` (outcome = Grund). Dieselben Ereignisse (plus `LevelUp`) gehen an `CombatService.onEvent(listener)` als Hooks für Effekte, Sound und UI.
 - Erfahrung: `CharacterService.grantXp` mit `CombatRules.monsterXp`; bei Aufstieg wird der Spieler voll geheilt.
 - Annahmen (game-designer prüft): Reichweite des Basisangriffs je Hauptattribut, Abklingzeit 0,6 s, Waffen-Platzhalter mit Gegenstandsstufe = Charakterstufe, Gegner-Grund-XP 10, Aggro-/Leinenwerte. Skills (T-0019) bauen auf `resolveHit` und `checkAttack` auf.
+
+## Skills (T-0019, Logik-Teil)
+
+Quellen: `design/systems/skills.md`, `class-skills.md`. Zahlen: `data/balance/skills.json` (Zweige, Ränge, Tiers, Kosten, Wirkungen), `skillCast.json` (Annahmen zum Einsatz: Toleranz, Zuordnung `targeting`/`shape` je Skill, Reichweiten ohne Vorgabe, Tastenbelegung), `classes.json` (Affinitäten). Die Module enthalten keine Balancing-Zahlen. Klassen-Skills (`classSkills.json`) sind **nicht** Teil dieses Tickets: Es gibt noch keine Klassenränge (Klassen-System).
+
+| Modul | Aufgabe | Wichtigste Funktionen |
+|---|---|---|
+| `Shared.SkillRules` (rein) | Punkte, Ränge, Tiers, Affinität, Slots, Zurücksetzen, Prüfung gespeicherter Stände | `load`, `newState`, `totalPoints`, `spentPoints`, `branchPoints`, `freePoints`, `rankCap`, `effectiveRank`, `tierStatus`, `canLearn`, `canLearnWithPoints`, `learn`, `assign`, `reset`, `resetCost`, `grantQuestPoints`, `validate`, `resourceCost`, `affinities` |
+| `Shared.SkillCast` (rein) | Abklingzeit, Ressourcen, Prüfung der Einsatz-Absicht, Wirkungsplan je Rang, Kontrolleffekte | `cooldownSeconds`, `isReady`, `commit`, `remaining`, `newPools`, `regenerate`, `spend`, `checkUse`, `plan`, `control`, `rangeOf`, `attributeOf`, `resourceOf` |
+| `Shared.SkillGeometry` (rein) | Kreis, Linie, Kegel, Fächer, Kettenfolge, Strecke an Wand kürzen | `inCircle`, `inLine`, `inCone`, `fanHits`, `chain`, `travel`, `direction`, `flatten`, `rotate` |
+| `Server.SkillService` | Handler der Remotes, Ressourcen, Buffs/Schild/Haltung, Ausführung der Wirkung, Hooks | `start`, `learn`, `assign`, `reset`, `grantQuestPoints`, `getView`, `onEvent` |
+| `Server.CombatService` (erweitert) | Schnittstelle für Skills | `getMonster`, `monstersWithin`, `hitMonster`, `applyStatus`, `push`, `lineOfSight`, `wallDistance`, `setModifiers` |
+| `Client.SkillClient` (Modul) | Client-Schnittstelle für die UI | `getSlots`, `getResources`, `activate`, `learn`, `assign`, `reset`, `canLearn`, `getView`, `onChanged`, `onFeedback` |
+| `Client.SkillInput` | Tasten 1–6, Gamepad (X, Y, RB; LB halten für 4–6) | – |
+
+**Skill-Stand** (`ProfileData.skills`, Version 3): `ranks` (gekaufte Ränge), `slots` (Text-Schlüssel `"1"`–`"6"`), `questPoints` (0–10), `resetUsed`. Punkte werden **nicht** gespeichert, sondern aus der Charakterstufe berechnet: `1 je Aufstieg + 1 je 10. Stufe + Aufgabenpunkte (≤ 10) + Rassenbonus (Merkmal „vielseitig“: 1 je 20 Stufen, ≤ 5)`, minus die für Ränge ausgegebenen Punkte (Rang 1–3 je 1, Rang 4–5 je 2). Ein Skill liegt höchstens in einem Slot, höchstens 6 Slots. Rang-Obergrenze 5 im Zweig mit Affinität der Startklasse (Annahme: bis das Klassen-System die aktive Haupt-/Nebenklasse liefert), sonst 3 (`effectiveRank`; Klassenwechsel senkt nur die Wirkung, Punkte bleiben). Tier-Voraussetzung (Punkte im Zweig, Stufe) wird beim Kauf geprüft. Ein beschädigter Stand (`SkillRules.validate`: unbekannter Skill, Rang außerhalb 1–5, mehr Punkte als vorhanden, Slot mit ungelerntem oder doppeltem Skill …) wird nie verändert (Antwort `corrupt`).
+
+**Einsatz** (`UseSkill(slot, targetId?, position?)`): Der Server holt den Skill aus dem Slot und prüft in dieser Reihenfolge (billig vor teuer): Slot belegt (`emptySlot`), Figur lebt (`dead`), nicht betäubt (`stunned`), nicht schon in der Aufladung (`busy`), gelernt (`notLearned`), Abklingzeit Skill und global 0,5 s mit 0,1 s Toleranz (`cooldown`, wird nicht zurückgemeldet), Ressource (`noResource`), Ziel vorhanden/Zielpunkt gegeben (`noTarget`), Reichweite + 4 Studs (`outOfRange`), Sichtlinie nur bei Zielskills (`blocked`). Richtungs- und Selbstskills brauchen kein Ziel; Linien enden an Wänden. Gezielter Schuss lädt 0,8 s auf: Kosten und Abklingzeit starten erst beim Auslösen, die Prüfung läuft danach erneut (Ziel tot oder außer Reichweite = `Cancelled`, keine Kosten). Rate: 10 Anfragen je Sekunde (Gateway).
+
+**Ressourcen:** Ausdauer (Nahkampf, Fernkampf: feste Kosten) und Mana (Magie: Grundkosten × (1 + Stufe / 10), aufgerundet) liegen je Spieler im Server (nicht im Profil, bei neuer Figur voll). Regeneration im Takt von 0,25 s: Ausdauer 15/s nach 1 s ohne Verbrauch (`stats.json`), Mana aus `DerivedStats.manaRegen` (im Kampf, d. h. 5 s nach dem letzten Einsatz, halbiert). Anzeige: Attribute am Spieler `Stamina`, `MaxStamina`, `Mana`, `MaxMana`, `ShieldAmount`, `AttackSpeedBonus` (ganze Werte).
+
+**Wirkung** (alle Werte aus `skills.json`, „je Rang“ ab Rang 2; Schaden über `CombatService.hitMonster` mit den Formeln aus `CombatRules.resolveHit`, Attribut des Zweigs, Heilung `DerivedStats.healing` mit WEI): `shape` je Skill in `skillCast.json`: `strike` (Einzelziel, optional Verlangsamung, Festhalten, Markierung, Rückstoß, Gift), `circle` (Wirbelhieb), `line` (Erdspalter, Durchschlagsschuss), `cone` (Fächerschuss), `chain` (Kettenblitz), `ground` (Pfeilhagel, Flammensäule: Wellen im Takt), `dash`, `hopShot`, `teleport` (Server verschiebt die Figur, an Wänden gekürzt), `buff` (Schadensbonus für Spieler im Umkreis, Angriffstempo), `stance` (Konterhaltung), `shield`, `heal`, `healZone`. Kontrolleffekte: Elite halbe Dauer, Boss immun gegen Festhalten/Betäuben und halbe Verlangsamung, gleicher Effekt binnen 10 s halbe Dauer (`SkillCast.control`; Bosse gibt es noch nicht, die Regel ist getestet). Schaden über Zeit (Gift) trifft immer, nie Krit.
+
+**Client-Rückmeldung** `SkillFeedback(eventName, slot, skillId, value, code)`: `Cast` (value = Abklingzeit in s, startet Anzeige), `Charging` (value = Aufladezeit), `Cancelled` (code = Grund), `Rejected` (code = Grund aus der Liste oben), `Healed` (value = Menge). Treffer kommen wie beim Basisangriff als `CombatFeedback`/Hook `HitLanded` (zusätzlich `skillId` im Hook).
+
+**Hooks** `SkillService.onEvent(listener)`: `SkillUsed`, `SkillRejected`, `SkillCharging`, `SkillCancelled`, `SkillLearned`, `SkillsReset`, `Healed`, `ShieldGained`, `BuffApplied`.
+
+**Antwortcodes** (`LearnSkill`, `AssignSkillSlot`, `ResetSkills` als `(ok, code)`): `ok`, `notLoaded`, `noCharacter`, `corrupt`, `unknownSkill`, `maxRank`, `affinityCap`, `tierLevel`, `tierPoints`, `noPoints`, `invalidSlot`, `notLearned`, `nothingToReset`, `noGold`, `invalid`. Texte: `skill.answer.<code>`, `skill.reject.<code>` (client.json), `Skill.Answer.<code>`, `Skill.Reject.<code>` (server.json); Skill-Namen `skill.<id>.name` / `.desc`, Zweige `skill.branch.<zweig>`.
 
 ## Fremdcode
 

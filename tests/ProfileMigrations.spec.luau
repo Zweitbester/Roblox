@@ -8,6 +8,10 @@ local ProfileMigrations = require(ReplicatedStorage.Shared.ProfileMigrations)
 
 local tests: { [string]: () -> () } = {}
 
+local function emptySkills(): { [string]: any }
+	return { ranks = {}, slots = {}, questPoints = 0, resetUsed = false }
+end
+
 local function profileV1(): { [string]: any }
 	return {
 		v = 1,
@@ -18,18 +22,19 @@ local function profileV1(): { [string]: any }
 	}
 end
 
-tests["aktuelle Version ist 2"] = function()
-	Expect.equal(ProfileMigrations.CURRENT_VERSION, 2, "CURRENT_VERSION")
+tests["aktuelle Version ist 3"] = function()
+	Expect.equal(ProfileMigrations.CURRENT_VERSION, 3, "CURRENT_VERSION")
 end
 
-tests["v1 ohne neue Felder wird zu v2 mit leeren Tabellen, Rest unverändert"] = function()
+tests["v1 ohne neue Felder wird zu v3 mit leeren Tabellen und Skill-Stand, Rest unverändert"] = function()
 	local migrated, err = ProfileMigrations.migrate(profileV1())
 	Expect.isNil(err, "Fehler")
 	assert(migrated, "Profil fehlt")
 	local expected = profileV1()
-	expected.v = 2
+	expected.v = 3
 	expected.anwaerter = {}
 	expected.cooldowns = {}
+	expected.skills = emptySkills()
 	Expect.deepEqual(migrated, expected, "migriertes Profil")
 end
 
@@ -49,6 +54,48 @@ tests["zweimal migrieren ergibt dasselbe (idempotent)"] = function()
 	assert(twice, "zweite Migration fehlt")
 	Expect.deepEqual(twice, once, "zweimal migriert")
 	Expect.truthy(twice ~= once, "Ergebnis ist eine Kopie")
+end
+
+tests["v2 -> v3: leeres skills (Grundprofil v2) bekommt ranks, slots, questPoints, resetUsed"] = function()
+	local input = profileV1()
+	input.v = 2
+	input.anwaerter = {}
+	input.cooldowns = {}
+	input.skills = {}
+	local migrated, err = ProfileMigrations.migrate(input)
+	Expect.isNil(err, "Fehler")
+	assert(migrated, "Profil fehlt")
+	Expect.equal(migrated.v, 3, "Version")
+	Expect.deepEqual(migrated.skills, emptySkills(), "Skill-Stand")
+	Expect.deepEqual(input.skills, {}, "Eingabe unverändert")
+end
+
+tests["v2 -> v3: vorhandene Skill-Einträge bleiben, nur Fehlendes wird ergänzt"] = function()
+	local input = profileV1()
+	input.v = 2
+	input.skills = { ranks = { wuchtschlag = 2 }, questPoints = 4 }
+	local migrated = ProfileMigrations.migrate(input)
+	assert(migrated, "Profil fehlt")
+	Expect.deepEqual(migrated.skills.ranks, { wuchtschlag = 2 }, "ranks bleibt")
+	Expect.equal(migrated.skills.questPoints, 4, "questPoints bleibt")
+	Expect.deepEqual(migrated.skills.slots, {}, "slots ergänzt")
+	Expect.equal(migrated.skills.resetUsed, false, "resetUsed ergänzt")
+	local used = profileV1()
+	used.v = 2
+	used.skills = { resetUsed = true }
+	local keep = ProfileMigrations.migrate(used)
+	assert(keep, "Profil fehlt")
+	Expect.equal(keep.skills.resetUsed, true, "true bleibt true")
+end
+
+tests["v2 -> v3: beschädigtes skills (keine Tabelle) wird nicht überschrieben"] = function()
+	local input = profileV1()
+	input.v = 2
+	input.skills = "kaputt"
+	local migrated = ProfileMigrations.migrate(input)
+	assert(migrated, "Profil fehlt")
+	Expect.equal(migrated.skills, "kaputt", "unverändert, validate meldet es später")
+	Expect.equal(migrated.v, 3, "Version trotzdem 3")
 end
 
 tests["Version größer als CURRENT_VERSION wird abgelehnt"] = function()

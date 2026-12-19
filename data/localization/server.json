@@ -14,5 +14,101 @@
   "Combat.DummyName": {
     "de": "Übungspuppe",
     "en": "Training Dummy"
+  },
+  "Skill.Reject.emptySlot": {
+    "de": "Der Slot ist leer.",
+    "en": "The slot is empty."
+  },
+  "Skill.Reject.dead": {
+    "de": "Du bist besiegt.",
+    "en": "You are defeated."
+  },
+  "Skill.Reject.stunned": {
+    "de": "Du bist betäubt.",
+    "en": "You are stunned."
+  },
+  "Skill.Reject.busy": {
+    "de": "Du lädst gerade einen Skill auf.",
+    "en": "You are already charging a skill."
+  },
+  "Skill.Reject.notLearned": {
+    "de": "Skill nicht gelernt.",
+    "en": "Skill not learned."
+  },
+  "Skill.Reject.noResource": {
+    "de": "Nicht genug Ausdauer oder Mana.",
+    "en": "Not enough stamina or mana."
+  },
+  "Skill.Reject.noTarget": {
+    "de": "Kein Ziel.",
+    "en": "No target."
+  },
+  "Skill.Reject.outOfRange": {
+    "de": "Ziel zu weit weg.",
+    "en": "Target is too far away."
+  },
+  "Skill.Reject.blocked": {
+    "de": "Keine freie Sicht.",
+    "en": "No line of sight."
+  },
+  "Skill.Answer.ok": {
+    "de": "Erledigt.",
+    "en": "Done."
+  },
+  "Skill.Answer.notLoaded": {
+    "de": "Dein Spielstand lädt noch.",
+    "en": "Your progress is still loading."
+  },
+  "Skill.Answer.noCharacter": {
+    "de": "Du hast noch keinen Charakter.",
+    "en": "You have no character yet."
+  },
+  "Skill.Answer.corrupt": {
+    "de": "Dein Skill-Stand ist beschädigt. Bitte melde das.",
+    "en": "Your skill data is damaged. Please report this."
+  },
+  "Skill.Answer.unknownSkill": {
+    "de": "Unbekannter Skill.",
+    "en": "Unknown skill."
+  },
+  "Skill.Answer.maxRank": {
+    "de": "Höchster Rang erreicht.",
+    "en": "Maximum rank reached."
+  },
+  "Skill.Answer.affinityCap": {
+    "de": "Ohne Affinität zu diesem Zweig ist hier Rang 3 das Maximum.",
+    "en": "Without affinity to this branch, rank 3 is the maximum."
+  },
+  "Skill.Answer.tierLevel": {
+    "de": "Deine Stufe ist noch zu niedrig für diese Reihe.",
+    "en": "Your level is too low for this tier."
+  },
+  "Skill.Answer.tierPoints": {
+    "de": "Gib zuerst mehr Punkte in diesem Zweig aus.",
+    "en": "Spend more points in this branch first."
+  },
+  "Skill.Answer.noPoints": {
+    "de": "Nicht genug Skillpunkte.",
+    "en": "Not enough skill points."
+  },
+  "Skill.Answer.invalidSlot": {
+    "de": "Ungültiger Slot.",
+    "en": "Invalid slot."
+  },
+  "Skill.Answer.nothingToReset": {
+    "de": "Es gibt nichts zurückzusetzen.",
+    "en": "There is nothing to reset."
+  },
+  "Skill.Answer.noGold": {
+    "de": "Nicht genug Gold.",
+    "en": "Not enough gold."
+  },
+  "Skill.Answer.invalid": {
+    "de": "Ungültige Anfrage.",
+    "en": "Invalid request."
+  },
+  "Skill.Answer.questCap": {
+    "de": "Du hast alle Aufgaben-Skillpunkte erhalten.",
+    "en": "You already received all quest skill points."
   }
 }

@@ -1,7 +1,8 @@
 --!strict
 -- Bootstrap: startet die gemeinsamen Server-Dienste in fester Reihenfolge (T-0016).
 -- 1. Place-Rolle bestimmen (data/world/places.json, PlaceId), 2. Remotes anlegen, 3. Spielerprofile,
--- 4. Charakter (T-0017: Regeln aus data/balance/, Handler für die Charakter-Remotes), 5. Kampf (T-0018).
+-- 4. Charakter (T-0017: Regeln aus data/balance/, Handler für die Charakter-Remotes), 5. Kampf (T-0018),
+-- 6. Skills (T-0019).
 -- Details: design/tech/architecture.md, Abschnitte „Places“, „Remotes“, „Spielerprofil“.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,7 @@ local CharacterService = require(script.Parent.CharacterService)
 local CombatService = require(script.Parent.CombatService)
 local PlayerData = require(script.Parent.PlayerData)
 local RemoteGateway = require(script.Parent.RemoteGateway)
+local SkillService = require(script.Parent.SkillService)
 
 local LOG_PREFIX = "[Bootstrap]"
 
@@ -26,3 +28,4 @@ RemoteGateway.start(RemoteDefinitions)
 PlayerData.start()
 CharacterService.start()
 CombatService.start()
+SkillService.start()

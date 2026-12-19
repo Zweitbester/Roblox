@@ -482,5 +482,497 @@
   "ui.char.recommended": {
     "de": "Empfohlen: {classes}",
     "en": "Recommended: {classes}"
+  },
+  "skill.wuchtschlag.name": {
+    "de": "Wuchtschlag",
+    "en": "Heavy Blow"
+  },
+  "skill.wuchtschlag.desc": {
+    "de": "Starker Einzelhieb.",
+    "en": "A powerful single strike."
+  },
+  "skill.fusstritt.name": {
+    "de": "Fußtritt",
+    "en": "Kick"
+  },
+  "skill.fusstritt.desc": {
+    "de": "Stößt das Ziel zurück und unterbricht Zauber.",
+    "en": "Knocks the target back and interrupts spells."
+  },
+  "skill.wirbelhieb.name": {
+    "de": "Wirbelhieb",
+    "en": "Whirlwind Strike"
+  },
+  "skill.wirbelhieb.desc": {
+    "de": "Trifft alle Gegner im Kreis um dich.",
+    "en": "Hits all enemies in a circle around you."
+  },
+  "skill.sturmlauf.name": {
+    "de": "Sturmlauf",
+    "en": "Charge"
+  },
+  "skill.sturmlauf.desc": {
+    "de": "Sprintet zum Ziel und trifft am Ende.",
+    "en": "Dash to the target and strike on arrival."
+  },
+  "skill.kampfschrei.name": {
+    "de": "Kampfschrei",
+    "en": "War Cry"
+  },
+  "skill.kampfschrei.desc": {
+    "de": "Die Gruppe im Umkreis macht kurz mehr Schaden.",
+    "en": "Nearby allies deal more damage for a short time."
+  },
+  "skill.konterhaltung.name": {
+    "de": "Konterhaltung",
+    "en": "Counter Stance"
+  },
+  "skill.konterhaltung.desc": {
+    "de": "Kurze Haltung: Treffer richten keinen Schaden an und werden gekontert.",
+    "en": "Brief stance: hits deal no damage and are countered."
+  },
+  "skill.erdspalter.name": {
+    "de": "Erdspalter",
+    "en": "Earthsplitter"
+  },
+  "skill.erdspalter.desc": {
+    "de": "Schlägt eine Linie in den Boden und verlangsamt Gegner.",
+    "en": "Cleaves a line into the ground and slows enemies."
+  },
+  "skill.klingenfuror.name": {
+    "de": "Klingenfuror",
+    "en": "Blade Fury"
+  },
+  "skill.klingenfuror.desc": {
+    "de": "Du greifst kurz deutlich schneller an.",
+    "en": "You attack much faster for a short time."
+  },
+  "skill.gezielterSchuss.name": {
+    "de": "Gezielter Schuss",
+    "en": "Aimed Shot"
+  },
+  "skill.gezielterSchuss.desc": {
+    "de": "Lädt kurz auf und trifft auf große Entfernung hart.",
+    "en": "Charges briefly, then hits hard from far away."
+  },
+  "skill.rueckzugsschuss.name": {
+    "de": "Rückzugsschuss",
+    "en": "Retreat Shot"
+  },
+  "skill.rueckzugsschuss.desc": {
+    "de": "Springt zurück und schießt dabei.",
+    "en": "Leaps backwards while shooting."
+  },
+  "skill.faecherschuss.name": {
+    "de": "Fächerschuss",
+    "en": "Fan Shot"
+  },
+  "skill.faecherschuss.desc": {
+    "de": "Fünf Geschosse im Kegel.",
+    "en": "Five projectiles in a cone."
+  },
+  "skill.fangnetz.name": {
+    "de": "Fangnetz",
+    "en": "Snare Net"
+  },
+  "skill.fangnetz.desc": {
+    "de": "Hält das Ziel kurz fest.",
+    "en": "Holds the target in place for a moment."
+  },
+  "skill.giftpfeil.name": {
+    "de": "Giftpfeil",
+    "en": "Poison Arrow"
+  },
+  "skill.giftpfeil.desc": {
+    "de": "Treffer plus Gift über Zeit.",
+    "en": "A hit plus poison over time."
+  },
+  "skill.markieren.name": {
+    "de": "Markieren",
+    "en": "Mark Target"
+  },
+  "skill.markieren.desc": {
+    "de": "Das Ziel erleidet kurz mehr Schaden von allen.",
+    "en": "The target takes more damage from everyone for a while."
+  },
+  "skill.pfeilhagel.name": {
+    "de": "Pfeilhagel",
+    "en": "Arrow Rain"
+  },
+  "skill.pfeilhagel.desc": {
+    "de": "Pfeilwellen auf eine Fläche in der Ferne.",
+    "en": "Waves of arrows on a distant area."
+  },
+  "skill.durchschlagsschuss.name": {
+    "de": "Durchschlagsschuss",
+    "en": "Piercing Shot"
+  },
+  "skill.durchschlagsschuss.desc": {
+    "de": "Ein Schuss in einer langen Linie, der alle Ziele durchdringt.",
+    "en": "A long-line shot that pierces every target."
+  },
+  "skill.funkenlanze.name": {
+    "de": "Funkenlanze",
+    "en": "Spark Lance"
+  },
+  "skill.funkenlanze.desc": {
+    "de": "Schnelles Magiegeschoss.",
+    "en": "A quick magic bolt."
+  },
+  "skill.heilendeHand.name": {
+    "de": "Heilende Hand",
+    "en": "Healing Hand"
+  },
+  "skill.heilendeHand.desc": {
+    "de": "Heilt dich.",
+    "en": "Heals you."
+  },
+  "skill.frostfessel.name": {
+    "de": "Frostfessel",
+    "en": "Frost Shackle"
+  },
+  "skill.frostfessel.desc": {
+    "de": "Treffer und starke Verlangsamung.",
+    "en": "A hit and a strong slow."
+  },
+  "skill.arkanerSchild.name": {
+    "de": "Arkaner Schild",
+    "en": "Arcane Shield"
+  },
+  "skill.arkanerSchild.desc": {
+    "de": "Ein Schild fängt einen Teil deiner Lebenspunkte ab.",
+    "en": "A shield absorbs a share of your health."
+  },
+  "skill.kettenblitz.name": {
+    "de": "Kettenblitz",
+    "en": "Chain Lightning"
+  },
+  "skill.kettenblitz.desc": {
+    "de": "Springt auf weitere Ziele, mit weniger Schaden je Sprung.",
+    "en": "Jumps to more targets, weaker with each jump."
+  },
+  "skill.phasenschritt.name": {
+    "de": "Phasenschritt",
+    "en": "Phase Step"
+  },
+  "skill.phasenschritt.desc": {
+    "de": "Versetzt dich ein Stück in Blickrichtung.",
+    "en": "Teleports you a short way forward."
+  },
+  "skill.flammensaeule.name": {
+    "de": "Flammensäule",
+    "en": "Pillar of Flame"
+  },
+  "skill.flammensaeule.desc": {
+    "de": "Feuerfläche, die mehrmals trifft.",
+    "en": "A fire zone that hits repeatedly."
+  },
+  "skill.segenskreis.name": {
+    "de": "Segenskreis",
+    "en": "Circle of Blessing"
+  },
+  "skill.segenskreis.desc": {
+    "de": "Heilt die Gruppe im Umkreis über einige Sekunden.",
+    "en": "Heals nearby allies over several seconds."
+  },
+  "skill.branch.melee": {
+    "de": "Nahkampf",
+    "en": "Melee"
+  },
+  "skill.branch.ranged": {
+    "de": "Fernkampf",
+    "en": "Ranged"
+  },
+  "skill.branch.magic": {
+    "de": "Magie",
+    "en": "Magic"
+  },
+  "skill.reject.emptySlot": {
+    "de": "Der Slot ist leer.",
+    "en": "The slot is empty."
+  },
+  "skill.reject.dead": {
+    "de": "Du bist besiegt.",
+    "en": "You are defeated."
+  },
+  "skill.reject.stunned": {
+    "de": "Du bist betäubt.",
+    "en": "You are stunned."
+  },
+  "skill.reject.busy": {
+    "de": "Du lädst gerade einen Skill auf.",
+    "en": "You are already charging a skill."
+  },
+  "skill.reject.notLearned": {
+    "de": "Skill nicht gelernt.",
+    "en": "Skill not learned."
+  },
+  "skill.reject.noResource": {
+    "de": "Nicht genug Ausdauer oder Mana.",
+    "en": "Not enough stamina or mana."
+  },
+  "skill.reject.noTarget": {
+    "de": "Kein Ziel.",
+    "en": "No target."
+  },
+  "skill.reject.outOfRange": {
+    "de": "Ziel zu weit weg.",
+    "en": "Target is too far away."
+  },
+  "skill.reject.blocked": {
+    "de": "Keine freie Sicht.",
+    "en": "No line of sight."
+  },
+  "skill.answer.ok": {
+    "de": "Erledigt.",
+    "en": "Done."
+  },
+  "skill.answer.notLoaded": {
+    "de": "Dein Spielstand lädt noch.",
+    "en": "Your progress is still loading."
+  },
+  "skill.answer.noCharacter": {
+    "de": "Du hast noch keinen Charakter.",
+    "en": "You have no character yet."
+  },
+  "skill.answer.corrupt": {
+    "de": "Dein Skill-Stand ist beschädigt. Bitte melde das.",
+    "en": "Your skill data is damaged. Please report this."
+  },
+  "skill.answer.unknownSkill": {
+    "de": "Unbekannter Skill.",
+    "en": "Unknown skill."
+  },
+  "skill.answer.maxRank": {
+    "de": "Höchster Rang erreicht.",
+    "en": "Maximum rank reached."
+  },
+  "skill.answer.affinityCap": {
+    "de": "Ohne Affinität zu diesem Zweig ist hier Rang 3 das Maximum.",
+    "en": "Without affinity to this branch, rank 3 is the maximum."
+  },
+  "skill.answer.tierLevel": {
+    "de": "Deine Stufe ist noch zu niedrig für diese Reihe.",
+    "en": "Your level is too low for this tier."
+  },
+  "skill.answer.tierPoints": {
+    "de": "Gib zuerst mehr Punkte in diesem Zweig aus.",
+    "en": "Spend more points in this branch first."
+  },
+  "skill.answer.noPoints": {
+    "de": "Nicht genug Skillpunkte.",
+    "en": "Not enough skill points."
+  },
+  "skill.answer.invalidSlot": {
+    "de": "Ungültiger Slot.",
+    "en": "Invalid slot."
+  },
+  "skill.answer.nothingToReset": {
+    "de": "Es gibt nichts zurückzusetzen.",
+    "en": "There is nothing to reset."
+  },
+  "skill.answer.noGold": {
+    "de": "Nicht genug Gold.",
+    "en": "Not enough gold."
+  },
+  "skill.answer.invalid": {
+    "de": "Ungültige Anfrage.",
+    "en": "Invalid request."
+  },
+  "skill.answer.questCap": {
+    "de": "Du hast alle Aufgaben-Skillpunkte erhalten.",
+    "en": "You already received all quest skill points."
+  },
+  "skill.points.free": {
+    "de": "Freie Skillpunkte: {count}",
+    "en": "Free skill points: {count}"
+  },
+  "skill.rank": {
+    "de": "Rang {rank}",
+    "en": "Rank {rank}"
+  },
+  "skill.cost.stamina": {
+    "de": "{cost} Ausdauer",
+    "en": "{cost} stamina"
+  },
+  "skill.cost.mana": {
+    "de": "{cost} Mana",
+    "en": "{cost} mana"
+  },
+  "skill.cooldown": {
+    "de": "{seconds} s Abklingzeit",
+    "en": "{seconds} s cooldown"
+  },
+  "skill.slot.empty": {
+    "de": "Leer",
+    "en": "Empty"
+  },
+  "ui.combat.attack": {
+    "de": "Angriff",
+    "en": "Attack"
+  },
+  "ui.skill.title": {
+    "de": "Skills",
+    "en": "Skills"
+  },
+  "ui.skill.open": {
+    "de": "Skills",
+    "en": "Skills"
+  },
+  "ui.skill.openKey": {
+    "de": "Skills ({key})",
+    "en": "Skills ({key})"
+  },
+  "ui.skill.close": {
+    "de": "Schließen",
+    "en": "Close"
+  },
+  "ui.skill.resource.stamina": {
+    "de": "Ausdauer",
+    "en": "Stamina"
+  },
+  "ui.skill.resource.mana": {
+    "de": "Mana",
+    "en": "Mana"
+  },
+  "ui.skill.resource.value": {
+    "de": "{name} {current}/{max}",
+    "en": "{name} {current}/{max}"
+  },
+  "ui.skill.emptyHint": {
+    "de": "Slot leer. Belege ihn im Skillbaum.",
+    "en": "Slot empty. Assign a skill in the skill tree."
+  },
+  "ui.skill.charging": {
+    "de": "Lädt auf ...",
+    "en": "Charging ..."
+  },
+  "ui.skill.infoLine": {
+    "de": "{name} · Rang {rank} · {cost} · {cooldown}",
+    "en": "{name} · Rank {rank} · {cost} · {cooldown}"
+  },
+  "ui.skill.hintGamepad": {
+    "de": "A: wählen   B: schließen   LB/RB: Zweig",
+    "en": "A: select   B: close   LB/RB: branch"
+  },
+  "ui.skill.level": {
+    "de": "Stufe {level}",
+    "en": "Level {level}"
+  },
+  "ui.skill.branchPoints": {
+    "de": "{points} Punkte",
+    "en": "{points} points"
+  },
+  "ui.skill.affinityYes": {
+    "de": "Affinität: Ränge bis {max}",
+    "en": "Affinity: ranks up to {max}"
+  },
+  "ui.skill.affinityNo": {
+    "de": "Keine Affinität: Ränge bis {max}",
+    "en": "No affinity: ranks up to {max}"
+  },
+  "ui.skill.tierFree": {
+    "de": "Reihe {tier}: von Anfang an frei",
+    "en": "Tier {tier}: open from the start"
+  },
+  "ui.skill.tier": {
+    "de": "Reihe {tier}: {points} Punkte im Zweig, ab Stufe {level}",
+    "en": "Tier {tier}: {points} points in the branch, from level {level}"
+  },
+  "ui.skill.tierLocked": {
+    "de": "gesperrt",
+    "en": "locked"
+  },
+  "ui.skill.tierOpen": {
+    "de": "frei",
+    "en": "open"
+  },
+  "ui.skill.rankOf": {
+    "de": "Rang {rank} von {max}",
+    "en": "Rank {rank} of {max}"
+  },
+  "ui.skill.notLearned": {
+    "de": "Nicht gelernt",
+    "en": "Not learned"
+  },
+  "ui.skill.effectiveRank": {
+    "de": "Wirksamer Rang: {rank}",
+    "en": "Effective rank: {rank}"
+  },
+  "ui.skill.learn": {
+    "de": "Lernen – Kosten: {cost}",
+    "en": "Learn – cost: {cost}"
+  },
+  "ui.skill.upgrade": {
+    "de": "Aufwerten auf Rang {rank} – Kosten: {cost}",
+    "en": "Upgrade to rank {rank} – cost: {cost}"
+  },
+  "ui.skill.assign": {
+    "de": "Auf Slot legen",
+    "en": "Put on slot"
+  },
+  "ui.skill.slotLabel": {
+    "de": "Slot {slot}",
+    "en": "Slot {slot}"
+  },
+  "ui.skill.slotClear": {
+    "de": "Slot leeren",
+    "en": "Clear slot"
+  },
+  "ui.skill.inSlot": {
+    "de": "Liegt auf Slot {slot}",
+    "en": "On slot {slot}"
+  },
+  "ui.skill.reset": {
+    "de": "Zurücksetzen",
+    "en": "Reset"
+  },
+  "ui.skill.resetTitle": {
+    "de": "Skills zurücksetzen?",
+    "en": "Reset skills?"
+  },
+  "ui.skill.resetBody": {
+    "de": "Alle Ränge und Slots werden geleert. Du bekommst alle Skillpunkte zurück.",
+    "en": "All ranks and slots are cleared. You get all skill points back."
+  },
+  "ui.skill.resetCostFree": {
+    "de": "Kosten: kostenlos (das erste Mal)",
+    "en": "Cost: free (the first time)"
+  },
+  "ui.skill.resetCostGold": {
+    "de": "Kosten: {gold} Gold",
+    "en": "Cost: {gold} gold"
+  },
+  "ui.skill.resetConfirm": {
+    "de": "Ja, zurücksetzen",
+    "en": "Yes, reset"
+  },
+  "ui.skill.cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "ui.skill.working": {
+    "de": "Einen Moment ...",
+    "en": "One moment ..."
+  },
+  "ui.skill.noData": {
+    "de": "Die Skills sind noch nicht verfügbar.",
+    "en": "Skills are not available yet."
+  },
+  "ui.skill.selectHint": {
+    "de": "Wähle einen Skill aus der Liste.",
+    "en": "Pick a skill from the list."
+  },
+  "skill.answer.noAnswer": {
+    "de": "Keine Antwort vom Server. Versuche es gleich noch einmal.",
+    "en": "No answer from the server. Please try again in a moment."
+  },
+  "skill.answer.unknown": {
+    "de": "Das hat nicht geklappt.",
+    "en": "That did not work."
+  },
+  "ui.skill.branchLine": {
+    "de": "{symbol} {branch} · Reihe {tier}",
+    "en": "{symbol} {branch} · Tier {tier}"
   }
 }

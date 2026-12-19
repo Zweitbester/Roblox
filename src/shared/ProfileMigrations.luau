@@ -17,7 +17,7 @@ export type MigrationError = {
 
 type Migration = (ProfileData) -> ProfileData
 
-local CURRENT_VERSION = 2
+local CURRENT_VERSION = 3
 
 -- migrations[v] hebt ein Profil von Version v auf v + 1.
 local migrations: { [number]: Migration } = {
@@ -30,6 +30,30 @@ local migrations: { [number]: Migration } = {
 			data.cooldowns = {}
 		end
 		data.v = 2
+		return data
+	end,
+	-- v2 -> v3: Skill-Stand (T-0019): skills bekommt ranks, slots, questPoints, resetUsed. Vorhandene
+	-- Einträge bleiben; ist skills keine Tabelle (beschädigt), bleibt es unberührt (SkillRules.validate meldet es).
+	[2] = function(data: ProfileData): ProfileData
+		if data.skills == nil then
+			data.skills = {}
+		end
+		local skills = data.skills
+		if type(skills) == "table" then
+			if skills.ranks == nil then
+				skills.ranks = {}
+			end
+			if skills.slots == nil then
+				skills.slots = {}
+			end
+			if skills.questPoints == nil then
+				skills.questPoints = 0
+			end
+			if skills.resetUsed == nil then
+				skills.resetUsed = false
+			end
+		end
+		data.v = 3
 		return data
 	end,
 }

@@ -12,7 +12,17 @@ UiTheme.colors = {
 	gold = Color3.fromHex("E8C25A"),
 	onGold = Color3.fromHex("1B1B26"),
 	error = Color3.fromHex("FF8A80"), -- heller als Signalrot: Text, kein Telegraph
+	-- Skills (T-0019): Farben nie allein, immer mit Symbol und Text (Farbsehschwäche)
+	melee = Color3.fromHex("FF9C7A"),
+	ranged = Color3.fromHex("8FD694"),
+	magic = Color3.fromHex("9DB4FF"),
+	stamina = Color3.fromHex("F0A04B"),
+	mana = Color3.fromHex("5CC8F5"),
+	barBack = Color3.fromHex("101018"),
 }
+
+-- Zweig-Symbole (Form statt nur Farbe): Nahkampf Dreieck, Fernkampf Kreis, Magie Raute.
+UiTheme.branchSymbol = { melee = "▲", ranged = "●", magic = "◆" } :: { [string]: string }
 
 UiTheme.surfaceTransparency = 0.15
 UiTheme.font = Enum.Font.GothamMedium
@@ -36,6 +46,8 @@ UiTheme.size = {
 	strokeFocus = 4,
 	panelMaxWidth = 1100,
 	panelMaxHeight = 720,
+	slot = 64, -- Skill-Knopf (Touch-Ziel, mindestens 48)
+	bar = 24, -- Höhe eines Ressourcenbalkens
 }
 
 -- UIScale: Entwurfshöhe 800 Pixel, damit Handy (klein) und 4K (groß) lesbar bleiben.

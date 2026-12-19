@@ -12,6 +12,14 @@
 - Folgen:
 ```
 
+### D-0017 – Skills: Profil-Version 3, Annahmen aus T-0019
+- Datum: 2026-12-19
+- Entschieden von: Teamlead
+- Kontext: T-0019 (Skill-Logik) braucht den Skill-Stand im Profil und Werte, die die Specs offen lassen.
+- Entscheidung: Profil-Version 3 mit Migration v2→v3 (`skills = {ranks, slots, questPoints, resetUsed}`); Server mit älterem Stand lehnen v3-Profile ab (`tooNew`), deshalb immer alle Places gemeinsam aktualisieren (ein Build, D-0013). Zusätzliche Remote `ResetSkills` (Reset nur mit Bestätigung in der UI). Annahmen in `data/balance/skillCast.json` gelten vorläufig, bis der game-designer sie bestätigt (Affinität der Startklasse, Reichweiten ohne Vorgabe, Mana aufgerundet, Heilende Hand nur auf sich selbst, Konterhaltung kontert jeden Treffer, Mana-Regeneration im Kampf erst 5 s nach dem letzten Einsatz).
+- Folgen: Klassen-Skills (`classSkills.json`) folgen mit dem Klassenrang-System; `SkillRules.assign` und `SkillCast.plan` werden dann erweitert.
+- Betroffen: `src/shared/ProfileMigrations.luau`, `SkillRules`, `SkillCast`, `SkillGeometry`, `src/server/SkillService.luau`, `data/balance/skillCast.json`
+
 ### D-0016 – Charakter-Regeln als reine Module, Charakter optional im Profil (T-0017, Logik)
 - Datum: 2026-12-18
 - Entschieden von: systems-programmer (Vorschlag an den Teamlead)

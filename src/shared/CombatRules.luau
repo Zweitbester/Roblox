@@ -85,6 +85,7 @@ export type AttackCheck = {
 	range: number, -- Reichweite des Angriffs ohne Toleranz
 	now: number, -- Serverzeit in Sekunden
 	lastAttackAt: number?, -- Serverzeit des letzten angenommenen Angriffs dieses Spielers
+	cooldownFactor: number?, -- Faktor auf die Abklingzeit (Angriffstempo-Bonus: < 1); nil = 1
 	lineOfSight: () -> boolean, -- wird erst nach den billigen Prüfungen aufgerufen
 }
 
@@ -237,10 +238,8 @@ function CombatRules.checkAttack(config: Config, check: AttackCheck): (boolean, 
 	end
 	local basic = config.basicAttack
 	local last = check.lastAttackAt
-	if
-		last ~= nil
-		and check.now - last < basic.cooldownSeconds - basic.cooldownToleranceSeconds
-	then
+	local cooldown = basic.cooldownSeconds * (check.cooldownFactor or 1)
+	if last ~= nil and check.now - last < cooldown - basic.cooldownToleranceSeconds then
 		return false, "cooldown"
 	end
 	if check.distance > check.range + basic.rangeToleranceStuds then
@@ -289,6 +288,21 @@ function CombatRules.resolveHit(
 		damage = CombatRules.roundDamage(raw),
 		rawDamage = raw,
 		hitChance = chance,
+	}
+end
+
+-- Skaliert den Schaden eines Treffers (Buffs, Markierung): neuer Rohschaden = alter × multiplier (nie
+-- negativ), erneut gerundet. Ausgang und Trefferchance bleiben.
+function CombatRules.scaleDamage(result: HitResult, multiplier: number): HitResult
+	if multiplier == 1 then
+		return result
+	end
+	local raw = result.rawDamage * math.max(0, multiplier)
+	return {
+		outcome = result.outcome,
+		damage = CombatRules.roundDamage(raw),
+		rawDamage = raw,
+		hitChance = result.hitChance,
 	}
 end
 

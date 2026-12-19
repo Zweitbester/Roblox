@@ -31,7 +31,13 @@ local combatData: any = require(
 	ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("combat") :: ModuleScript
 )
 
-local ID_MAX_LENGTH = 32 -- Bytes; Rassen- und Klassen-Ids (T-0017)
+-- Slots, Rate und Obergrenze der Welt-Koordinaten der Skills (T-0019, data/balance/skills.json).
+local skillsData: any = require(
+	ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("skills") :: ModuleScript
+)
+
+local ID_MAX_LENGTH = 32 -- Bytes; Rassen-, Klassen- und Skill-Ids (T-0017, T-0019)
+local WORLD_MAX_MAGNITUDE = 100000 -- Studs: größte erlaubte Zielposition (Abstand zum Ursprung)
 
 -- AllocateStats: je Attribut (Reihenfolge wie stats.json) die zusätzlichen Punkte, 0 bis Obergrenze.
 local allocateParams: { RemoteValidator.ParamSpec } = {}
@@ -88,6 +94,68 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 	-- PlayerDied, AttackRejected (outcome = Grund). Der Client sendet nie.
 	{
 		name = "CombatFeedback",
+		kind = "event",
+		params = {},
+		rate = { burst = 1, perSecond = 1 },
+	},
+	-- T-0019 Skills. Antworten der Funktionen: (ok: boolean, code: string); Codes in architecture.md.
+	{
+		name = "LearnSkill", -- lernt einen Skill oder wertet ihn um einen Rang auf
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- skillId
+		},
+		rate = { burst = 5, perSecond = 3 },
+	},
+	{
+		name = "AssignSkillSlot", -- belegt einen Slot; leere skillId (oder fehlend) leert ihn
+		kind = "function",
+		params = {
+			{ kind = "integer", min = 1, max = skillsData.maxActiveSlots }, -- slot
+			{ kind = "string", maxLength = ID_MAX_LENGTH, optional = true }, -- skillId
+		},
+		rate = { burst = 6, perSecond = 3 },
+	},
+	{
+		name = "ResetSkills", -- Punkte zurücksetzen (erstes Mal kostenlos, danach Gold)
+		kind = "function",
+		params = {},
+		rate = { burst = 1, perSecond = 0.1 },
+	},
+	{
+		name = "GetSkills", -- aktueller Skill-Stand (SkillView) oder nil
+		kind = "function",
+		params = {},
+		rate = { burst = 3, perSecond = 1 },
+	},
+	-- Server -> Client: Skill-Stand hat sich geändert (Argument: SkillView). Der Client sendet nie.
+	{
+		name = "SkillsChanged",
+		kind = "event",
+		params = {},
+		rate = { burst = 1, perSecond = 1 },
+	},
+	-- Client -> Server: Absicht „Skill in Slot n einsetzen“ mit optionalem Ziel (Gegner-Id) und
+	-- optionalem Zielpunkt in der Welt. Der Server prüft alles (Skill im Slot, Abklingzeit, Ressource,
+	-- Reichweite, Sichtlinie, Rate); keine Antwort, Rückmeldung über SkillFeedback.
+	{
+		name = "UseSkill",
+		kind = "event",
+		params = {
+			{ kind = "integer", min = 1, max = skillsData.maxActiveSlots }, -- slot
+			{ kind = "integer", min = 1, max = combatData.limits.maxTargetId, optional = true }, -- targetId
+			{ kind = "vector3", maxMagnitude = WORLD_MAX_MAGNITUDE, optional = true }, -- position
+		},
+		rate = {
+			burst = skillsData.validation.maxRequestsPerSecond,
+			perSecond = skillsData.validation.maxRequestsPerSecond,
+		},
+	},
+	-- Server -> Client: Skill-Rückmeldung (eventName: string, slot: number, skillId: string,
+	-- value: number, code: string). eventName: Cast (value = Abklingzeit in s), Charging (value =
+	-- Aufladezeit), Cancelled, Rejected (code = Grund), Healed (value = Menge). Der Client sendet nie.
+	{
+		name = "SkillFeedback",
 		kind = "event",
 		params = {},
 		rate = { burst = 1, perSecond = 1 },

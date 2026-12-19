@@ -321,6 +321,55 @@ tests["Monster: Rohschaden 8 + 2,4 × L (Elite × 1,5), Verteidigung nach Stufe"
 	Expect.equal(eliteHit.damage, 16, "Elite-Treffer (15,6 gerundet)")
 end
 
+tests["checkAttack: Angriffstempo verkürzt die Abklingzeit (cooldownFactor)"] = function()
+	local config = combat()
+	local cooldown = config.basicAttack.cooldownSeconds
+	local tolerance = config.basicAttack.cooldownToleranceSeconds
+	-- Tempo +100 % (Faktor 0,5): halbe Abklingzeit minus Toleranz (mit Abstand zur Grenze, wegen Rundung).
+	local edge = cooldown * 0.5 - tolerance
+	local margin = 0.001
+	local ok = CombatRules.checkAttack(
+		config,
+		check({ lastAttackAt = 100 - (edge + margin), cooldownFactor = 0.5 })
+	)
+	Expect.equal(ok, true, "knapp nach der verkürzten Grenze")
+	local early, code = CombatRules.checkAttack(
+		config,
+		check({ lastAttackAt = 100 - (edge - margin), cooldownFactor = 0.5 })
+	)
+	Expect.equal(early, false, "knapp vor der verkürzten Grenze")
+	Expect.equal(code, "cooldown")
+	local normal = CombatRules.checkAttack(
+		config,
+		check({ lastAttackAt = 100 - (edge + margin), cooldownFactor = 1 })
+	)
+	Expect.equal(normal, false, "ohne Tempo-Bonus derselbe Abstand zu kurz")
+	local missing = CombatRules.checkAttack(config, check({ lastAttackAt = 100 - (edge + margin) }))
+	Expect.equal(missing, false, "ohne cooldownFactor gilt 1")
+end
+
+tests["scaleDamage: Schaden × Faktor, neu gerundet, Ausgang bleibt, nie negativ"] = function()
+	local base: CombatRules.HitResult =
+		{ outcome = "crit", damage = 10, rawDamage = 10.4, hitChance = 0.8 }
+	local same = CombatRules.scaleDamage(base, 1)
+	Expect.equal(same.damage, 10, "Faktor 1 ändert nichts")
+	local more = CombatRules.scaleDamage(base, 1.1)
+	Expect.near(more.rawDamage, 11.44, EPSILON, "Rohschaden")
+	Expect.equal(more.damage, 11, "gerundet")
+	Expect.equal(more.outcome, "crit", "Ausgang bleibt")
+	Expect.equal(more.hitChance, 0.8, "Trefferchance bleibt")
+	Expect.equal(base.damage, 10, "Eingabe unverändert")
+	local less = CombatRules.scaleDamage(base, 0.8) -- Kettenblitz: −20 %
+	Expect.equal(less.damage, 8, "−20 %")
+	local none = CombatRules.scaleDamage(base, -3)
+	Expect.equal(none.damage, 0, "negativer Faktor ergibt 0")
+	local tiny = CombatRules.scaleDamage(
+		{ outcome = "hit", damage = 1, rawDamage = 1, hitChance = 0.8 },
+		0.1
+	)
+	Expect.equal(tiny.damage, 1, "positiver Schaden bleibt mindestens 1")
+end
+
 tests["monsterXp: Grundwert, Elite-Faktor, Abzug für viel schwächere Gegner"] = function()
 	local r = rules()
 	local config = combat()

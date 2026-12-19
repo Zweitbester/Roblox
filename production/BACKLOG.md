@@ -245,7 +245,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer (Logik), danach gameplay-programmer und ui-ux-designer (Charaktererstellung)
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: Logik erledigt (CI grün, Studio: 155 bestanden); UI Studio: 190 bestanden, CI offen
+- Status: erledigt (Logik und UI; CI grün, Studio: 190 bestanden)
 - Abhängig von: T-0016
 - Kontext lesen: `design/systems/races.md`, `stats.md`, `data/balance/races.json`, `stats.json`, `progression.json`
 - Ziel: Rassen (Zubehör am Avatar), Attribute, Stufen und XP, abgeleitete Werte, Charaktererstellung (UI für Touch, Maus/Tastatur, Gamepad); alle Zahlen aus `data/balance/`
@@ -255,7 +255,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: Studio: 190 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 190 bestanden)
 - Abhängig von: T-0017
 - Kontext lesen: `design/systems/stats.md` (Kampf, Gegner-Referenz, Bosse), `skills.md` (Steuerung)
 - Ziel: Treffer, Schaden, Streiftreffer, Krit, Schutz; Gegner-KI-Grundgerüst (Zustandsmaschine, Server-Physik); Steuerung für alle Geräte; Server prüft jeden Treffer (Reichweite, Sichtlinie, Abklingzeit)
@@ -265,7 +265,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer, ui-ux-designer
 - Meilenstein: Fundament
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 253 bestanden, Selene lokal grün; CI offen
 - Abhängig von: T-0018
 - Kontext lesen: `design/systems/skills.md`, `class-skills.md`, `data/balance/skills.json`, `classSkills.json`
 - Ziel: drei Zweige, 6 Slots, Ränge, Skillpunkte, Abklingzeiten, Bedienung auf allen Geräten

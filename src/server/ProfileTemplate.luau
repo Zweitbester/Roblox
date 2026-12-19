@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CharacterRules = require(ReplicatedStorage.Shared.CharacterRules)
 local ProfileMigrations = require(ReplicatedStorage.Shared.ProfileMigrations)
+local SkillRules = require(ReplicatedStorage.Shared.SkillRules)
 
 export type ProfileData = {
 	v: number, -- Profil-Version
@@ -21,7 +22,7 @@ export type ProfileData = {
 	items: { { [string]: any } }, -- Einzelstücke: { templateId, quality, … } (1.1, 2.3)
 	uniques: { [string]: boolean }, -- Verweise auf die Registry: [uid] = true (Cache, Wahrheit in UniqueItems)
 	classes: { [string]: any }, -- Klassen (3.1), Aufbau im Klassen-Ticket
-	skills: { [string]: any }, -- Skills (3.1), Aufbau im Skill-Ticket
+	skills: SkillRules.State, -- v3: Skill-Stand { ranks, slots, questPoints, resetUsed } (T-0019, 3.1)
 	betreten: { [string]: number }, -- betretene Hauptstädte: [siedlungId] = erstmals (Unix-Sekunden, 5.2)
 	fog: { [string]: buffer }, -- erkundete Felder je Ebene: [ebene] = Bitfeld (2.2)
 	fogFromMaps: { [string]: buffer }, -- aus Karten bekannte Felder je Ebene (2.2)
@@ -44,7 +45,7 @@ function ProfileTemplate.create(): ProfileData
 		items = {},
 		uniques = {},
 		classes = {},
-		skills = {},
+		skills = SkillRules.newState(),
 		betreten = {},
 		fog = {},
 		fogFromMaps = {},

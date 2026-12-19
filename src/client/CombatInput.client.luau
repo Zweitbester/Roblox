@@ -3,7 +3,8 @@
 -- „Steuerung“): Linksklick, Gamepad RT, großer Knopf rechts unten auf dem Handy; Halten wiederholt den
 -- Angriff im Takt der Abklingzeit. Der Client sendet nur die Absicht (AttackIntent mit Ziel-Id); Treffer,
 -- Schaden und Reichweite entscheidet der Server. Die Zielhilfe (CombatTargeting) ist nur ein Vorschlag.
--- Der Touch-Knopf hat noch kein Symbol (Platzhalter): Symbol und Beschriftung liefert die UI-Aufgabe.
+-- Der Touch-Knopf trägt die Beschriftung "Angriff" (UiText); die Skill-Knöpfe liegen im Bogen darum
+-- (ui/SkillBarView, design/ui/skills.md). Ein Bildsymbol folgt, sobald der pixel-artist es liefert.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -12,18 +13,21 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local CombatTargeting = require(ReplicatedStorage.Shared.CombatTargeting)
+local UiText = require(script.Parent.ui.UiText)
+local UiTheme = require(script.Parent.ui.UiTheme)
 
 local ACTION_NAME = "CombatBasicAttack"
 local MONSTER_FOLDER_NAME = "Monsters"
 local ID_ATTRIBUTE = "CombatId"
 local RANGE_ATTRIBUTE = "AttackRange"
+local SPEED_ATTRIBUTE = "AttackSpeedBonus" -- vom Server gesetzt, solange ein Tempo-Skill wirkt (T-0019)
 local BODY_RADIUS_FALLBACK = 2
 local TOUCH_POSITION = UDim2.new(1, -120, 1, -150)
 local TOUCH_SIZE = UDim2.fromOffset(100, 100)
 local MOUSE_TARGET_EXTRA_RANGE = 2 -- Zielhilfe darf den Mausziel-Gegner etwas großzügiger sehen
 
 local combatData: any = require(ReplicatedStorage.Data.balance.combat)
-local cooldown: number = combatData.basicAttack.cooldownSeconds
+local baseCooldown: number = combatData.basicAttack.cooldownSeconds
 local coneDegrees: number = combatData.targeting.coneDegrees
 local bodyRadius: number = combatData.monster.bodyRadius or BODY_RADIUS_FALLBACK
 
@@ -34,6 +38,15 @@ local attackIntent =
 local holding = false
 local looping = false
 local lastSentAt = -math.huge
+
+-- Abklingzeit des Basisangriffs, verkürzt durch Angriffstempo-Boni (Skills).
+local function currentCooldown(): number
+	local bonus = player:GetAttribute(SPEED_ATTRIBUTE)
+	if type(bonus) == "number" and bonus > 0 then
+		return baseCooldown / (1 + bonus)
+	end
+	return baseCooldown
+end
 
 local function monsterFolder(): Instance?
 	return Workspace:FindFirstChild(MONSTER_FOLDER_NAME)
@@ -96,7 +109,7 @@ end
 
 local function tryAttack()
 	local now = os.clock()
-	if now - lastSentAt < cooldown then
+	if now - lastSentAt < currentCooldown() then
 		return
 	end
 	local character = player.Character
@@ -119,7 +132,7 @@ local function attackLoop()
 	looping = true
 	while holding do
 		tryAttack()
-		task.wait(cooldown)
+		task.wait(currentCooldown())
 	end
 	looping = false
 end
@@ -149,4 +162,13 @@ ContextActionService:SetPosition(ACTION_NAME, TOUCH_POSITION)
 local touchButton = ContextActionService:GetButton(ACTION_NAME)
 if touchButton then
 	touchButton.Size = TOUCH_SIZE
+end
+-- Aussehen: Beschriftung statt leerem Kreis, gut lesbare Schrift (Roblox-Knopf der ContextActionService).
+ContextActionService:SetTitle(ACTION_NAME, UiText.get("ui.combat.attack"))
+local titleLabel = if touchButton then touchButton:FindFirstChild("ActionTitle") else nil
+if titleLabel and titleLabel:IsA("TextLabel") then
+	titleLabel.TextScaled = false
+	titleLabel.TextSize = UiTheme.textSize.button
+	titleLabel.Font = UiTheme.fontBold
+	titleLabel.TextColor3 = UiTheme.colors.text
 end
