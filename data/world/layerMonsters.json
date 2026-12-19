@@ -50,9 +50,9 @@
       "level": "wald02_birkenallee",
       "zones": [
         {
-          "c0": 16,
+          "c0": 18,
           "r0": 29,
-          "c1": 31,
+          "c1": 24,
           "r1": 36,
           "species": [
             "dornenhase"
@@ -61,7 +61,7 @@
         },
         {
           "c0": 46,
-          "r0": 9,
+          "r0": 10,
           "c1": 59,
           "r1": 16,
           "species": [
@@ -70,30 +70,30 @@
           "count": 3
         },
         {
-          "c0": 46,
+          "c0": 47,
           "r0": 47,
-          "c1": 59,
-          "r1": 53,
+          "c1": 56,
+          "r1": 50,
           "species": [
             "grauwolf"
           ],
           "count": 3
         },
         {
-          "c0": 2,
+          "c0": 30,
           "r0": 27,
-          "c1": 63,
-          "r1": 38,
+          "c1": 58,
+          "r1": 34,
           "species": [
             "wurzelkriecher"
           ],
           "count": 4
         },
         {
-          "c0": 10,
+          "c0": 12,
           "r0": 7,
           "c1": 19,
-          "r1": 13,
+          "r1": 11,
           "species": [
             "dornenhase"
           ],
@@ -102,8 +102,8 @@
         {
           "c0": 34,
           "r0": 29,
-          "c1": 63,
-          "r1": 36,
+          "c1": 41,
+          "r1": 35,
           "species": [
             "grauwolf"
           ],
@@ -129,19 +129,19 @@
       "level": "wald03_pilzgrund",
       "zones": [
         {
-          "c0": 3,
-          "r0": 3,
-          "c1": 23,
-          "r1": 19,
+          "c0": 4,
+          "r0": 5,
+          "c1": 16,
+          "r1": 13,
           "species": [
             "sporling"
           ],
           "count": 4
         },
         {
-          "c0": 45,
-          "r0": 3,
-          "c1": 63,
+          "c0": 46,
+          "r0": 12,
+          "c1": 62,
           "r1": 19,
           "species": [
             "sporling",
@@ -151,8 +151,8 @@
         },
         {
           "c0": 3,
-          "r0": 47,
-          "c1": 23,
+          "r0": 51,
+          "c1": 18,
           "r1": 63,
           "species": [
             "wurzelkriecher"
@@ -160,20 +160,20 @@
           "count": 3
         },
         {
-          "c0": 45,
-          "r0": 47,
-          "c1": 63,
-          "r1": 63,
+          "c0": 49,
+          "r0": 54,
+          "c1": 62,
+          "r1": 61,
           "species": [
             "waldraeuber"
           ],
           "count": 3
         },
         {
-          "c0": 53,
-          "r0": 26,
-          "c1": 63,
-          "r1": 39,
+          "c0": 56,
+          "r0": 29,
+          "c1": 56,
+          "r1": 36,
           "species": [
             "sporling"
           ],
@@ -187,9 +187,9 @@
       "level": "wald04_raeuberschlucht",
       "zones": [
         {
-          "c0": 16,
+          "c0": 21,
           "r0": 6,
-          "c1": 23,
+          "c1": 22,
           "r1": 11,
           "species": [
             "waldraeuber"
@@ -198,19 +198,19 @@
         },
         {
           "c0": 20,
-          "r0": 15,
-          "c1": 25,
-          "r1": 33,
+          "r0": 19,
+          "c1": 20,
+          "r1": 31,
           "species": [
             "waldraeuber"
           ],
           "count": 3
         },
         {
-          "c0": 37,
-          "r0": 25,
-          "c1": 55,
-          "r1": 43,
+          "c0": 44,
+          "r0": 37,
+          "c1": 51,
+          "r1": 40,
           "species": [
             "waldraeuber",
             "grauwolf"
@@ -218,9 +218,9 @@
           "count": 2
         },
         {
-          "c0": 20,
+          "c0": 27,
           "r0": 29,
-          "c1": 37,
+          "c1": 33,
           "r1": 33,
           "species": [
             "grauwolf",
@@ -230,19 +230,19 @@
         },
         {
           "c0": 60,
-          "r0": 42,
-          "c1": 63,
-          "r1": 47,
+          "r0": 43,
+          "c1": 60,
+          "r1": 43,
           "species": [
             "hornkeiler"
           ],
           "count": 1
         },
         {
-          "c0": 58,
-          "r0": 34,
+          "c0": 59,
+          "r0": 37,
           "c1": 63,
-          "r1": 47,
+          "r1": 40,
           "species": [
             "waldraeuber"
           ],
@@ -268,10 +268,10 @@
       "level": "wald05_dornenhecken",
       "zones": [
         {
-          "c0": 4,
-          "r0": 4,
-          "c1": 61,
-          "r1": 27,
+          "c0": 12,
+          "r0": 8,
+          "c1": 59,
+          "r1": 23,
           "species": [
             "dornenhase",
             "wurzelkriecher"
@@ -279,10 +279,10 @@
           "count": 6
         },
         {
-          "c0": 4,
-          "r0": 39,
-          "c1": 61,
-          "r1": 61,
+          "c0": 36,
+          "r0": 41,
+          "c1": 60,
+          "r1": 60,
           "species": [
             "dornenhase",
             "wurzelkriecher"
@@ -290,10 +290,10 @@
           "count": 6
         },
         {
-          "c0": 25,
-          "r0": 25,
-          "c1": 41,
-          "r1": 41,
+          "c0": 32,
+          "r0": 26,
+          "c1": 38,
+          "r1": 40,
           "species": [
             "rindenwaechter"
           ],
@@ -307,34 +307,54 @@
       "level": "wald06_nachtforst",
       "zones": [
         {
-          "c0": 3,
-          "r0": 3,
-          "c1": 63,
-          "r1": 63,
+          "c0": 15,
+          "r0": 8,
+          "c1": 60,
+          "r1": 62,
           "species": [
             "grauwolf"
-          ],
-          "count": 5
-        },
-        {
-          "c0": 3,
-          "r0": 3,
-          "c1": 63,
-          "r1": 63,
-          "species": [
-            "gluehwisp"
           ],
           "count": 4
         },
         {
-          "c0": 3,
+          "c0": 9,
+          "r0": 16,
+          "c1": 43,
+          "r1": 59,
+          "species": [
+            "gluehwisp"
+          ],
+          "count": 3
+        },
+        {
+          "c0": 18,
           "r0": 3,
-          "c1": 63,
-          "r1": 63,
+          "c1": 41,
+          "r1": 49,
           "species": [
             "nachtkauz"
           ],
           "count": 3
+        },
+        {
+          "c0": 26,
+          "r0": 11,
+          "c1": 26,
+          "r1": 11,
+          "species": [
+            "grauwolf"
+          ],
+          "count": 1
+        },
+        {
+          "c0": 37,
+          "r0": 16,
+          "c1": 37,
+          "r1": 16,
+          "species": [
+            "gluehwisp"
+          ],
+          "count": 1
         }
       ],
       "hort": [
@@ -356,34 +376,74 @@
       "level": "wald07_keilersuhle",
       "zones": [
         {
-          "c0": 13,
-          "r0": 10,
-          "c1": 54,
+          "c0": 16,
+          "r0": 26,
+          "c1": 39,
           "r1": 56,
           "species": [
             "hornkeiler"
           ],
-          "count": 3
+          "count": 2
         },
         {
-          "c0": 13,
-          "r0": 10,
-          "c1": 54,
-          "r1": 56,
+          "c0": 19,
+          "r0": 24,
+          "c1": 52,
+          "r1": 55,
           "species": [
             "grauwolf"
           ],
-          "count": 5
+          "count": 2
         },
         {
-          "c0": 13,
+          "c0": 28,
           "r0": 10,
           "c1": 54,
-          "r1": 56,
+          "r1": 36,
           "species": [
             "dornenhase"
           ],
           "count": 4
+        },
+        {
+          "c0": 39,
+          "r0": 26,
+          "c1": 39,
+          "r1": 26,
+          "species": [
+            "hornkeiler"
+          ],
+          "count": 1
+        },
+        {
+          "c0": 19,
+          "r0": 39,
+          "c1": 19,
+          "r1": 39,
+          "species": [
+            "grauwolf"
+          ],
+          "count": 1
+        },
+        {
+          "c0": 19,
+          "r0": 55,
+          "c1": 19,
+          "r1": 55,
+          "species": [
+            "grauwolf"
+          ],
+          "count": 1
+        },
+        {
+          "c0": 50,
+          "r0": 24,
+          "c1": 50,
+          "r1": 24,
+          "species": [
+            "grauwolf"
+          ],
+          "count": 1
         }
       ],
       "hort": [
@@ -406,40 +466,40 @@
       "level": "wald08_hexenhain",
       "zones": [
         {
-          "c0": 27,
-          "r0": 3,
-          "c1": 63,
-          "r1": 63,
+          "c0": 33,
+          "r0": 14,
+          "c1": 59,
+          "r1": 59,
           "species": [
             "baumhexe"
           ],
-          "count": 4
+          "count": 2
         },
         {
-          "c0": 27,
-          "r0": 3,
-          "c1": 63,
-          "r1": 63,
+          "c0": 29,
+          "r0": 7,
+          "c1": 60,
+          "r1": 57,
           "species": [
             "gluehwisp"
           ],
-          "count": 4
+          "count": 1
         },
         {
           "c0": 27,
           "r0": 3,
-          "c1": 63,
-          "r1": 63,
+          "c1": 47,
+          "r1": 61,
           "species": [
             "sporling"
           ],
           "count": 3
         },
         {
-          "c0": 3,
-          "r0": 3,
-          "c1": 25,
-          "r1": 12,
+          "c0": 8,
+          "r0": 7,
+          "c1": 16,
+          "r1": 7,
           "species": [
             "grauwolf"
           ],
@@ -447,13 +507,63 @@
         },
         {
           "c0": 3,
-          "r0": 54,
-          "c1": 25,
+          "r0": 62,
+          "c1": 16,
           "r1": 63,
           "species": [
             "grauwolf"
           ],
           "count": 2
+        },
+        {
+          "c0": 33,
+          "r0": 17,
+          "c1": 33,
+          "r1": 17,
+          "species": [
+            "baumhexe"
+          ],
+          "count": 1
+        },
+        {
+          "c0": 42,
+          "r0": 14,
+          "c1": 42,
+          "r1": 14,
+          "species": [
+            "baumhexe"
+          ],
+          "count": 1
+        },
+        {
+          "c0": 37,
+          "r0": 50,
+          "c1": 37,
+          "r1": 50,
+          "species": [
+            "gluehwisp"
+          ],
+          "count": 1
+        },
+        {
+          "c0": 42,
+          "r0": 57,
+          "c1": 42,
+          "r1": 57,
+          "species": [
+            "gluehwisp"
+          ],
+          "count": 1
+        },
+        {
+          "c0": 29,
+          "r0": 53,
+          "c1": 29,
+          "r1": 53,
+          "species": [
+            "gluehwisp"
+          ],
+          "count": 1
         }
       ],
       "hort": [],
@@ -463,7 +573,7 @@
       "level": "wald09_wipfelweg",
       "zones": [
         {
-          "c0": 15,
+          "c0": 16,
           "r0": 29,
           "c1": 19,
           "r1": 36,
@@ -473,8 +583,8 @@
           "count": 2
         },
         {
-          "c0": 30,
-          "r0": 10,
+          "c0": 32,
+          "r0": 13,
           "c1": 37,
           "r1": 17,
           "species": [
@@ -485,8 +595,8 @@
         },
         {
           "c0": 30,
-          "r0": 46,
-          "c1": 37,
+          "r0": 50,
+          "c1": 34,
           "r1": 55,
           "species": [
             "rindenwaechter"
@@ -494,20 +604,20 @@
           "count": 2
         },
         {
-          "c0": 50,
+          "c0": 54,
           "r0": 46,
-          "c1": 58,
-          "r1": 56,
+          "c1": 54,
+          "r1": 52,
           "species": [
             "waldraeuber"
           ],
           "count": 2
         },
         {
-          "c0": 30,
+          "c0": 32,
           "r0": 30,
-          "c1": 37,
-          "r1": 35,
+          "c1": 36,
+          "r1": 32,
           "species": [
             "nachtkauz"
           ],
@@ -515,8 +625,8 @@
         },
         {
           "c0": 40,
-          "r0": 12,
-          "c1": 47,
+          "r0": 13,
+          "c1": 45,
           "r1": 14,
           "species": [
             "rindenwaechter"
@@ -544,34 +654,44 @@
       "level": "wald10_eichenthron",
       "zones": [
         {
-          "c0": 13,
-          "r0": 41,
+          "c0": 18,
+          "r0": 44,
           "c1": 53,
-          "r1": 51,
+          "r1": 48,
           "species": [
             "rindenwaechter"
           ],
           "count": 3
         },
         {
-          "c0": 13,
-          "r0": 41,
-          "c1": 53,
+          "c0": 23,
+          "r0": 42,
+          "c1": 47,
           "r1": 51,
           "species": [
             "wurzelkriecher"
           ],
-          "count": 3
+          "count": 2
         },
         {
-          "c0": 7,
-          "r0": 51,
+          "c0": 19,
+          "r0": 56,
           "c1": 29,
           "r1": 57,
           "species": [
             "gluehwisp"
           ],
           "count": 2
+        },
+        {
+          "c0": 23,
+          "r0": 45,
+          "c1": 23,
+          "r1": 45,
+          "species": [
+            "wurzelkriecher"
+          ],
+          "count": 1
         }
       ],
       "hort": [],

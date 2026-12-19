@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
+local ZonePick = require(ReplicatedStorage.Shared.ZonePick)
 local CombatService = require(script.Parent.CombatService)
 local MonsterTypes = require(script.Parent.MonsterTypes)
 local WorldLayer = require(script.Parent.WorldLayer)
@@ -68,23 +69,24 @@ local function positionOf(instance: Instance): Vector3?
 	return nil
 end
 
-local function inZone(zone: Zone, column: number, row: number): boolean
-	return column >= zone.c0 and column <= zone.c1 and row >= zone.r0 and row <= zone.r1
-end
-
-local function area(zone: Zone): number
-	return (zone.c1 - zone.c0 + 1) * (zone.r1 - zone.r0 + 1)
-end
-
--- Kleinste Zone, die das Feld enthält (Zonen dürfen sich überlappen).
-local function smallestZone(zones: { Zone }, column: number, row: number): Zone?
-	local best: Zone? = nil
-	for _, zone in zones do
-		if inZone(zone, column, row) and (best == nil or area(zone) < area(best)) then
-			best = zone
-		end
+-- Kleinste Zone, die das Feld enthält (Zonen dürfen sich überlappen). Bei Gleichstand gewinnt die zuerst
+-- genannte; `warnTies` meldet das (B-0002: gleich große Zonen sind ein Datenfehler).
+local function smallestZone(zones: { Zone }, column: number, row: number, warnTies: boolean?): Zone?
+	local picked, ties = ZonePick.smallest(zones, column, row)
+	local zone: Zone? = picked
+	if warnTies and ties > 0 then
+		warn(
+			string.format(
+				"%s Spalte %d, Reihe %d liegt in %d gleich großen Zonen von layerMonsters.json (Ebene %d); es gilt die zuerst genannte.",
+				LOG_PREFIX,
+				column,
+				row,
+				ties + 1,
+				layer
+			)
+		)
 	end
-	return best
+	return zone
 end
 
 local function validSpecies(config: ForestRules.Config, list: { string }): { string }
@@ -209,7 +211,7 @@ local function collectMarkerSlots(config: ForestRules.Config, slots: { Slot })
 				if hort and #hortSpecies > 0 then
 					species = hortSpecies
 				else
-					local zone = smallestZone(zones, column, row)
+					local zone = smallestZone(zones, column, row, true)
 					if zone then
 						species = zone.species
 					end

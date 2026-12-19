@@ -401,7 +401,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: qa-tester
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: in Arbeit (Leitfaden; Audio und Modell-Import fehlen noch)
 - Abhängig von: T-0025 bis T-0031
 - Ziel: Playtest-Leitfaden für den Menschen, Prüfung aller Akzeptanzkriterien, Bugreports
 - Akzeptanzkriterien: Leitfaden in `production/qa/`, Abnahmebericht
@@ -441,10 +441,21 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Meilenstein: Erster spielbarer Abschnitt (Phase 2)
 - Priorität: hoch
 - Abhängig von: T-0029, T-0030; Teil c nach Teil a
-- Status: Studio: 659 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 659 bestanden)
 - Grundlage: `design/systems/items.md` (Sammeln, Veredeln, Werkzeug), `data/items/materials.json` (`gathering`, `processing`), `design/systems/crafting.md`
 - Vertrag zwischen den Teilen: Sammelstellen sind Parts im Ordner `Workspace.GatherNodes` mit den Attributen `Line` (string, Rohstofflinie aus `materials.json`) und `Tier` (number, Themenstufe). Der LevelBuilder erzeugt sie, GatherService liest nur diese Attribute.
 - Teil a (systems-programmer): Legendenzeichen für Sammelstellen im Level-Format (`design/levels/legend.md`, LevelParser, KitMapping, KitImporter); Linienzuordnung je Ebene über Zonen in `data/world/layerGather.json` (Aufbau wie `layerMonsters.json`); Testwelt bekommt einige Sammelstellen; Tests.
 - Teil b (gameplay-programmer): GatherService (Sammeln 2 s, 2–4 Stück, Erneuerung 180 s pro Server, Werkzeugstufe ≥ Materialstufe, Haltbarkeit, Rate und Nähe serverseitig geprüft), Veredeln Rohstoff → Zwischenprodukt 1 : 1 an der Werkbank oder beim Materialhändler laut Spec; Starterwerkzeuge beim Händler (`vendors.json`, additiv); Anzeige mit ProximityPrompt (Touch, Maus/Tastatur, Gamepad); Texte in `data/localization/`; Tests.
 - Teil c (level-designer): Sammelstellen in alle 10 Wald-Ebenen setzen (Dichte laut Einkommensprüfung in `items.md`), `layerGather.json` füllen, `check_levels.py` erweitern.
 - Akzeptanzkriterien: Ein neuer Charakter kann mit dem Startwerkzeug Rohstoffe sammeln, veredeln und daraus beim Schmied oder Lederer etwas herstellen; Studio-Tests grün, CI grün.
+
+### T-0037 – Bugfixes aus der Wald-Abnahme (B-0001 bis B-0003)
+- Agent: level-designer (Daten), gameplay-programmer (Code)
+- Meilenstein: Erster spielbarer Abschnitt (Phase 2)
+- Priorität: hoch (blockiert den Playtest T-0032)
+- Status: Studio: 672 bestanden, CI offen; Playtest-Bestätigung offen
+- Grundlage: `production/bugs/B-0001.md`, `B-0002.md`, `B-0003.md`, `production/qa/abnahme-waelder.md`
+- Vertrag: Händler und Stationen werden je Ebene aus neuer Datei `data/world/layerNpcs.json` platziert: `{ "version": 1, "layers": { "<n>": { "vendors": [{ "id", "column", "row" }], "stations": [{ "id", "column", "row" }] } }, "dev": { "<levelName>": { ... } } }`. Spalten und Reihen 1-basiert wie im Parser, Weltposition = Feldmitte über die vorhandene Umrechnung aus KitMapping/`world.json`. Ebene ohne Eintrag = keine Händler und keine Stationen. `id` der Händler = Schlüssel in `vendors.json`, `id` der Stationen = Stations-Id aus `craftingMvp.json`.
+- level-designer: `layerNpcs.json` (über `tools/level/make_waldebenen.py`) für Lindenrast und die Wald-Dörfer sowie `dev.testwelt` (gleiche Stellen wie heute); `layerMonsters.json` so korrigieren, dass jedes `M` eindeutig der gewollten Zone zugeordnet ist (B-0002); `check_levels.py` prüft NPC-Felder (Boden, erreichbar, nicht in Arena/Wand) und gleich große Zonen-Überlappungen.
+- gameplay-programmer: feste Positionen aus `vendors.json`/`craftingMvp.json` durch `layerNpcs.json` ersetzen (Händlerin, Werkbänke, Veredeln-Prompt); SpawnService warnt bei gleich großen überlappenden Zonen; Regressionstests.
+- Akzeptanzkriterien: B-0001 bis B-0003 im Code und in den Daten behoben, Studio-Tests und CI grün, Prüfskripte grün.

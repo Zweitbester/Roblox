@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "source": "T-0037, erzeugt von tools/level/make_waldebenen.py. Spalten und Reihen 1-basiert wie im Parser.",
+  "note": "Haendler (id = Schluessel in vendors.json) und Werkbaenke (id = Stations-Id aus craftingMvp.json) je Ebene. Weltposition = Feldmitte: x = (Spalte - (Breite + 1) / 2) * cellSize, z = (Reihe - (Hoehe + 1) / 2) * cellSize. Ebene ohne Eintrag = keine Haendler und keine Stationen. dev: Entwicklungs-Level nach Levelname. Wald-Doerfer (Ebene 3 Moosbruck, 8 Eulenhalt): bewusst ohne Eintrag, siehe design/levels/wald-ebenen.md.",
+  "layers": {
+    "1": {
+      "vendors": [
+        {
+          "id": "lindenrast.kraemer",
+          "column": 44,
+          "row": 14
+        }
+      ],
+      "stations": [
+        {
+          "id": "schmied.esse",
+          "column": 21,
+          "row": 30
+        },
+        {
+          "id": "lederer.gerbtisch",
+          "column": 23,
+          "row": 30
+        }
+      ]
+    }
+  },
+  "dev": {
+    "testwelt": {
+      "vendors": [
+        {
+          "id": "lindenrast.kraemer",
+          "column": 6,
+          "row": 3
+        }
+      ],
+      "stations": [
+        {
+          "id": "schmied.esse",
+          "column": 6,
+          "row": 2
+        },
+        {
+          "id": "lederer.gerbtisch",
+          "column": 7,
+          "row": 2
+        }
+      ]
+    }
+  }
+}

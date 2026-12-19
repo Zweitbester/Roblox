@@ -22,6 +22,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local RemoteGateway = require(script.Parent.RemoteGateway)
 local UniqueItems = require(script.Parent.UniqueItems)
 local VendorShelf = require(script.Parent.VendorShelf)
+local NpcWorld = require(script.Parent.NpcWorld)
 local VendorTrade = require(script.Parent.VendorTrade)
 
 local LOG_PREFIX = "[InventoryService]"
@@ -133,9 +134,8 @@ local function rootPosition(player: Player): Vector3?
 	return nil
 end
 
-local function vendorPosition(vendor: MerchantRules.Vendor): Vector3
-	return Vector3.new(vendor.position[1], vendor.position[2], vendor.position[3])
-end
+-- Weltpositionen der Händler dieses Servers (data/world/layerNpcs.json, T-0037); ohne Eintrag kein Händler.
+local vendorPositions: { [string]: Vector3 } = {}
 
 -- Prüfung für alle Händler-Remotes: Charakter da, Händler bekannt, Nähe (der Server prüft immer selbst).
 local function vendorFor(player: Player, vendorId: string): (MerchantRules.Vendor?, string)
@@ -143,14 +143,12 @@ local function vendorFor(player: Player, vendorId: string): (MerchantRules.Vendo
 		return nil, "noCharacter"
 	end
 	local vendor = getMerchants().vendors[vendorId]
-	if vendor == nil then
+	local vendorAt = vendorPositions[vendorId]
+	if vendor == nil or vendorAt == nil then
 		return nil, "noVendor"
 	end
 	local position = rootPosition(player)
-	if
-		position == nil
-		or (position - vendorPosition(vendor)).Magnitude > getMerchants().interactStuds
-	then
+	if position == nil or (position - vendorAt).Magnitude > getMerchants().interactStuds then
 		return nil, "tooFar"
 	end
 	return vendor, "ok"
@@ -507,7 +505,7 @@ end
 
 -- Platzhalter-Händler in der Welt (einfache Parts, bis das 3D-Modell da ist) -------------------------
 
-local function buildVendorNpc(vendor: MerchantRules.Vendor, folder: Folder)
+local function buildVendorNpc(vendor: MerchantRules.Vendor, at: Vector3, folder: Folder)
 	local model = Instance.new("Model")
 	model.Name = vendor.id
 	local body = Instance.new("Part")
@@ -516,7 +514,7 @@ local function buildVendorNpc(vendor: MerchantRules.Vendor, folder: Folder)
 	body.Anchored = true
 	body.Color = NPC_COLOR
 	body.Material = Enum.Material.SmoothPlastic
-	body.Position = vendorPosition(vendor) + Vector3.new(0, NPC_HEIGHT / 2, 0)
+	body.Position = at + Vector3.new(0, NPC_HEIGHT / 2, 0)
 	body.Parent = model
 	model.PrimaryPart = body
 	model:SetAttribute("VendorId", vendor.id)
@@ -538,8 +536,8 @@ local function buildVendors()
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = VENDOR_FOLDER_NAME
-	for _, vendor in getMerchants().vendors do
-		buildVendorNpc(vendor, folder)
+	for vendorId, at in vendorPositions do
+		buildVendorNpc(getMerchants().vendors[vendorId], at, folder)
 	end
 	folder.Parent = Workspace
 end
@@ -680,6 +678,11 @@ function InventoryService.start(): ()
 		pushView(player, state)
 	end)
 
+	local knownVendors: { [string]: boolean } = {}
+	for vendorId in merchants.vendors do
+		knownVendors[vendorId] = true
+	end
+	vendorPositions = NpcWorld.positions(knownVendors, {}).vendors
 	buildVendors()
 	bindClasses()
 end

@@ -47,7 +47,6 @@ export type Station = {
 	profession: string,
 	stationType: string,
 	nameKey: string,
-	position: { number },
 }
 
 export type StrikeConfig = {
@@ -439,8 +438,6 @@ function CraftRules.load(raw: Raw, items: ItemCatalog.Config): (Config?, string?
 			or not professionSet[def.profession]
 			or type(def.stationType) ~= "string"
 			or type(def.nameKey) ~= "string"
-			or type(def.position) ~= "table"
-			or #def.position ~= 3
 		then
 			return fail("craftingMvp.json: Station " .. tostring(id) .. " ungültig")
 		end
@@ -449,7 +446,6 @@ function CraftRules.load(raw: Raw, items: ItemCatalog.Config): (Config?, string?
 			profession = def.profession,
 			stationType = def.stationType,
 			nameKey = def.nameKey,
-			position = { def.position[1], def.position[2], def.position[3] },
 		}
 	end
 

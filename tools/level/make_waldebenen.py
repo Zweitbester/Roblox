@@ -44,6 +44,7 @@ class Layer:
         self.zones: list[dict] = []
         self.gather_zones: list[dict] = []
         self.hort_species: list[str] = []
+        self.npcs: dict[str, list[dict]] = {"vendors": [], "stations": []}
 
     # ---- Grundwerkzeuge -------------------------------------------------
     def rect(self, x0: int, x1: int, y0: int, y1: int, ch: str) -> None:
@@ -145,6 +146,7 @@ class Layer:
             for x, y in self.find(ch):
                 keep_away.append((x, y, radius))
         existing = self.find("M")
+        cells: list[tuple[int, int]] = []
         placed = 0
         tries = 0
         while placed < count and tries < 20000:
@@ -158,29 +160,53 @@ class Layer:
                 continue
             self.g[y][x] = "M"
             existing.append((x, y))
+            cells.append((x, y))
             placed += 1
         if placed < count:
             raise RuntimeError(f"Ebene {self.number}: nur {placed} von {count} M in {rect}")
-        self.zones.append(
-            {"c0": x0 + 1, "r0": y0 + 1, "c1": x1 + 1, "r1": y1 + 1, "species": species, "count": count}
-        )
+        self.zones.append({"species": species, "cells": cells})
 
     def fixed_m(self, pts: list[tuple[int, int]], species: list[str]) -> None:
         for x, y in pts:
             assert self.g[y][x] == ".", (self.number, x, y, self.g[y][x])
             self.g[y][x] = "M"
-        xs = [p[0] for p in pts]
-        ys = [p[1] for p in pts]
-        self.zones.append(
-            {
-                "c0": min(xs) + 1,
-                "r0": min(ys) + 1,
-                "c1": max(xs) + 1,
-                "r1": max(ys) + 1,
-                "species": species,
-                "count": len(pts),
-            }
-        )
+        self.zones.append({"species": species, "cells": list(pts)})
+
+    def finalize_zones(self) -> list[dict]:
+        """B-0002: Zone = Huellrechteck der M-Felder einer Gruppe. Gewinnt (kleinste Flaeche, sonst erste, wie
+        SpawnService.smallestZone) an einem M eine andere Gruppe, bekommt dieses M eine eigene 1 x 1-Zone."""
+        groups = [z for z in self.zones if "cells" in z]
+        out: list[dict] = []
+        for z in groups:
+            xs = [c[0] for c in z["cells"]]
+            ys = [c[1] for c in z["cells"]]
+            out.append(
+                {"c0": min(xs) + 1, "r0": min(ys) + 1, "c1": max(xs) + 1, "r1": max(ys) + 1, "species": z["species"], "count": 0}
+            )
+
+        def area(q: dict) -> int:
+            return (q["c1"] - q["c0"] + 1) * (q["r1"] - q["r0"] + 1)
+
+        def winner(col: int, row: int) -> dict:
+            best = None
+            for q in out:
+                if q["c0"] <= col <= q["c1"] and q["r0"] <= row <= q["r1"] and (best is None or area(q) < area(best)):
+                    best = q
+            assert best is not None
+            return best
+
+        for z, q in zip(groups, list(out)):
+            for x, y in z["cells"]:
+                if winner(x + 1, y + 1) is not q:
+                    out.append({"c0": x + 1, "r0": y + 1, "c1": x + 1, "r1": y + 1, "species": z["species"], "count": 0})
+        for z in groups:
+            for x, y in z["cells"]:
+                winner(x + 1, y + 1)["count"] += 1
+        out = [q for q in out if q["count"] > 0]
+        for z in groups:
+            for x, y in z["cells"]:
+                assert winner(x + 1, y + 1)["species"] == z["species"], (self.number, x, y)
+        return out
 
     # ---- Sammelstellen (T-0036 Teil c) -------------------------------------
     def reach_without_gather(self) -> set[tuple[int, int]]:
@@ -283,6 +309,11 @@ def layer1() -> Layer:
     L.fixed_m([(28, 37), (34, 38), (30, 42)], ["dornenhase"])
     L.fixed_m([(24, 46), (41, 47)], ["wurzelkriecher"])
     L.fixed_m([(55, 19), (59, 20)], ["grauwolf"])
+    # Dienste (T-0037, B-0001/B-0003): Tilda vor ihrem Haus (NO), Werkbaenke auf dem Handwerksplatz sued des
+    # SW-Hauses; Spalte/Reihe 1-basiert. Frei begehbar, weder an Toren/Strassen (Reihe 19-22) noch am Start.
+    L.npcs["vendors"].append({"id": "lindenrast.kraemer", "column": 44, "row": 14})
+    L.npcs["stations"].append({"id": "schmied.esse", "column": 21, "row": 30})
+    L.npcs["stations"].append({"id": "lederer.gerbtisch", "column": 23, "row": 30})
     return L
 
 
@@ -802,9 +833,40 @@ GATHER: dict[int, list[tuple[str, tuple[int, int, int, int], int]]] = {
 }
 
 
+def write_npcs(npc_layers: dict[str, dict]) -> None:
+    """data/world/layerNpcs.json (T-0037). dev.testwelt: die heutigen Weltpositionen aus vendors.json und
+    craftingMvp.json, zurueckgerechnet mit x = (Spalte - (Breite + 1) / 2) * cellSize (KitImporter). Testwelt 24 x 12:
+    Haendlerin (-52, -28) = Spalte 6, Reihe 3; Esse (-52, -40) = Spalte 6, Reihe 1,5 (Wand/Rand, daher Reihe 2);
+    Gerbtisch (-44, -40) = Spalte 7, Reihe 1,5 (ebenso Reihe 2)."""
+    data = {
+        "version": 1,
+        "source": "T-0037, erzeugt von tools/level/make_waldebenen.py. Spalten und Reihen 1-basiert wie im Parser.",
+        "note": (
+            "Haendler (id = Schluessel in vendors.json) und Werkbaenke (id = Stations-Id aus craftingMvp.json) je Ebene. "
+            "Weltposition = Feldmitte: x = (Spalte - (Breite + 1) / 2) * cellSize, z = (Reihe - (Hoehe + 1) / 2) * cellSize. "
+            "Ebene ohne Eintrag = keine Haendler und keine Stationen. dev: Entwicklungs-Level nach Levelname. "
+            "Wald-Doerfer (Ebene 3 Moosbruck, 8 Eulenhalt): bewusst ohne Eintrag, siehe design/levels/wald-ebenen.md."
+        ),
+        "layers": npc_layers,
+        "dev": {
+            "testwelt": {
+                "vendors": [{"id": "lindenrast.kraemer", "column": 6, "row": 3}],
+                "stations": [
+                    {"id": "schmied.esse", "column": 6, "row": 2},
+                    {"id": "lederer.gerbtisch", "column": 7, "row": 2},
+                ],
+            }
+        },
+    }
+    out = ROOT / "data" / "world" / "layerNpcs.json"
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print("geschrieben:", out.name)
+
+
 def main() -> None:
     LEVELS.mkdir(parents=True, exist_ok=True)
     monsters: dict[str, dict] = {}
+    npc_layers: dict[str, dict] = {}
     gather_layers: dict[str, dict] = {}
     for builder in BUILDERS:
         layer = builder()
@@ -813,9 +875,11 @@ def main() -> None:
         gather_layers[str(layer.number)] = {"level": NAMES[layer.number], "zones": layer.gather_zones}
         path = LEVELS / f"{NAMES[layer.number]}.txt"
         path.write_text(layer.text(), encoding="utf-8", newline="\n")
+        if layer.npcs["vendors"] or layer.npcs["stations"]:
+            npc_layers[str(layer.number)] = layer.npcs
         monsters[str(layer.number)] = {
             "level": NAMES[layer.number],
-            "zones": [z for z in layer.zones if not z.get("hort")],
+            "zones": layer.finalize_zones(),
             "hort": [
                 {"c0": z["c0"], "r0": z["r0"], "c1": z["c1"], "r1": z["r1"], "species": z["species"]}
                 for z in layer.zones
@@ -839,6 +903,7 @@ def main() -> None:
     out = ROOT / "data" / "world" / "layerMonsters.json"
     out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("geschrieben:", out.name)
+    write_npcs(npc_layers)
     # layerGather.json: nur "layers" wird ersetzt, "dev" und Kopf bleiben erhalten (T-0036 Teil c)
     gpath = ROOT / "data" / "world" / "layerGather.json"
     gdata = json.loads(gpath.read_text(encoding="utf-8"))

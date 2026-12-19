@@ -9,6 +9,9 @@ Geprueft wird wie in src/shared/LevelParser.luau und LayerPlan.luau:
 Zusaetzlich (nicht im Parser): Erreichbarkeit von P aus (Hoehenunterschied hoechstens 1 Stufe je Schritt,
 Wasser watbar), jedes M und H, R, W, O, T, B, < und > muss erreichbar sein; Instanzzahl mit Zusammenfassen
 (gleiches Greedy-Verfahren wie CellMerge.merge, Kantenlaenge hoechstens mergeMaxCells).
+T-0037: NPC-Felder aus data/world/layerNpcs.json (Boden, erreichbar, nicht in Wand oder Boss-Arena, Abstand zu Start,
+Gegnern und Ausgaengen, versperren keinen Weg; nur in Hauptstadt/Dorf; Ids gegen vendors.json und craftingMvp.json),
+dev.testwelt, und gleich grosse, sich ueberlappende Zonen (layerMonsters.json, layerGather.json) sind Fehler.
 """
 
 import json
@@ -106,6 +109,120 @@ def count_instances(grid: list[str], max_span: int) -> tuple[int, int]:
     return unmerged, single + rects
 
 
+NPC_MIN_START = 5  # Felder (40 Studs) bis zum Spielerstart P, damit niemand beim Erscheinen zugestellt wird
+NPC_MIN_MONSTER = 5
+NPC_MIN_EXIT = 3
+NPC_MIN_APART = 2
+
+
+def zone_area(z: dict) -> int:
+    return (z["c1"] - z["c0"] + 1) * (z["r1"] - z["r0"] + 1)
+
+
+def check_zone_overlaps(zones: list[dict], label: str) -> list[str]:
+    """Gleich grosse Zonen duerfen sich nicht ueberlappen: SpawnService/GatherService waehlen dort die erste (B-0002)."""
+    problems: list[str] = []
+    for i, a in enumerate(zones):
+        for j in range(i + 1, len(zones)):
+            b = zones[j]
+            if zone_area(a) != zone_area(b):
+                continue
+            if a["c0"] <= b["c1"] and b["c0"] <= a["c1"] and a["r0"] <= b["r1"] and b["r0"] <= a["r1"]:
+                problems.append(
+                    f"{label}: Zone {i} und {j} sind gleich gross ({zone_area(a)} Felder) und ueberlappen "
+                    f"(Spalte {a['c0']}-{a['c1']}/Reihe {a['r0']}-{a['r1']} und Spalte {b['c0']}-{b['c1']}/Reihe {b['r0']}-{b['r1']})"
+                )
+    return problems
+
+
+def check_monster_zones(by: dict[str, set[tuple[int, int]]], entry: dict | None) -> list[str]:
+    """Zonen aus layerMonsters.json: keine gleich grossen Ueberlappungen, jedes M ausserhalb des Horts liegt in einer Zone."""
+    if not entry:
+        return []
+    problems = check_zone_overlaps(entry["zones"], "layerMonsters.json zones")
+    problems += check_zone_overlaps(entry.get("hort", []), "layerMonsters.json hort")
+    for x, y in sorted(by.get("M", set()), key=lambda c: (c[1], c[0])):
+        column, row = x + 1, y + 1
+        in_zone = any(z["c0"] <= column <= z["c1"] and z["r0"] <= row <= z["r1"] for z in entry["zones"])
+        in_hort = any(z["c0"] <= column <= z["c1"] and z["r0"] <= row <= z["r1"] for z in entry.get("hort", []))
+        if not in_zone and not in_hort:
+            problems.append(f"M in Spalte {column}, Reihe {row} liegt in keiner Zone von layerMonsters.json")
+    return problems
+
+
+def check_npcs(
+    grid: list[str],
+    by: dict[str, set[tuple[int, int]]],
+    seen: set[tuple[int, int]],
+    npcs: dict,
+    vendor_ids: set[str],
+    station_ids: set[str],
+    min_start: float,
+    label: str,
+    min_apart: int = NPC_MIN_APART,
+) -> list[str]:
+    """NPC-Felder (Haendler, Werkbaenke): Bodenfeld, erreichbar, frei, Abstand, kein Weg abgeschnitten."""
+    problems: list[str] = []
+    entries: list[tuple[str, str, int, int]] = []
+    for kind, ids in (("vendors", vendor_ids), ("stations", station_ids)):
+        for e in npcs.get(kind, []):
+            if e["id"] not in ids:
+                problems.append(f"{label}: {kind[:-1]} {e['id']!r} ist nicht in {'vendors.json' if kind == 'vendors' else 'craftingMvp.json'}")
+            entries.append((kind, e["id"], e["column"], e["row"]))
+    blocked: set[tuple[int, int]] = set()
+    for kind, nid, column, row in entries:
+        x, y = column - 1, row - 1
+        where = f"{label}: {nid} (Spalte {column}, Reihe {row})"
+        if not (0 <= y < len(grid) and 0 <= x < len(grid[y])):
+            problems.append(f"{where} liegt ausserhalb der Karte")
+            continue
+        ch = grid[y][x]
+        if ch != ".":
+            problems.append(f"{where} steht nicht auf einem Bodenfeld '.' (Feld {ch!r})")
+            continue
+        if (x, y) not in seen:
+            problems.append(f"{where} ist vom Start nicht erreichbar")
+        if (x, y) in blocked:
+            problems.append(f"{where} teilt sich das Feld mit einem anderen NPC")
+        blocked.add((x, y))
+        free = sum(1 for dx, dy in NEIGHBOURS if grid[y + dy][x + dx] not in "# G")
+        if free < 3:
+            problems.append(f"{where} ist zugebaut (nur {free} von 4 Nachbarfeldern frei, Prompt-Reichweite 8 Studs = 1 Feld)")
+        for ch2, need in (("B", 3), ("H", 2), ("M", NPC_MIN_MONSTER), ("P", min_start), ("<", NPC_MIN_EXIT), (">", NPC_MIN_EXIT), ("R", NPC_MIN_EXIT), ("W", 2), ("T", 3)):
+            for ox, oy in by.get(ch2, ()):
+                d = ((ox - x) ** 2 + (oy - y) ** 2) ** 0.5
+                if d < need:
+                    why = "in der Boss-Arena" if ch2 == "B" else f"zu nah an {ch2} (Abstand {d:.1f} Felder, mindestens {need})"
+                    problems.append(f"{where} liegt {why}")
+                    break
+        for kind2, nid2, c2, r2 in entries:
+            if (c2, r2) != (column, row) and abs(c2 - column) + abs(r2 - row) < min_apart:
+                problems.append(f"{where} steht direkt neben {nid2}")
+    # Kein NPC darf einen Weg abschneiden: Erreichbarkeit mit NPC-Feldern als Hindernis
+    if blocked:
+        def height(c: str) -> int:
+            return int(c) if c.isdigit() else 0
+
+        start = next(iter(by["P"]))
+        reach = {start}
+        stack = [start]
+        while stack:
+            x, y = stack.pop()
+            for dx, dy in NEIGHBOURS:
+                nx, ny = x + dx, y + dy
+                if not (0 <= ny < len(grid) and 0 <= nx < len(grid[ny])):
+                    continue
+                c = grid[ny][nx]
+                if c in "# " or (nx, ny) in reach or (nx, ny) in blocked or abs(height(c) - height(grid[y][x])) > 1:
+                    continue
+                reach.add((nx, ny))
+                stack.append((nx, ny))
+        lost = (seen - blocked) - reach
+        if lost:
+            problems.append(f"{label}: NPC-Felder schneiden {len(lost)} Felder ab (z. B. Spalte {min(lost)[0] + 1}, Reihe {min(lost)[1] + 1})")
+    return problems
+
+
 def gather_zones(gather: dict, layer: int) -> list[dict]:
     entry = gather.get("layers", {}).get(str(layer))
     return entry["zones"] if entry else []
@@ -124,7 +241,17 @@ def check_gather(by: dict[str, set[tuple[int, int]]], zones: list[dict], lines: 
     return problems
 
 
-def check(name: str, kind: str, max_span: int, zones: list[dict] | None = None, lines: set[str] | None = None) -> tuple[list[str], str]:
+def check(
+    name: str,
+    kind: str,
+    max_span: int,
+    zones: list[dict] | None = None,
+    lines: set[str] | None = None,
+    monsters: dict | None = None,
+    npcs: dict | None = None,
+    ids: tuple[set[str], set[str]] = (set(), set()),
+    dev: bool = False,
+) -> tuple[list[str], str]:
     problems: list[str] = []
     text = (ROOT / "data" / "levels" / f"{name}.txt").read_text(encoding="utf-8")
     grid = text.replace("\r", "").split("\n")
@@ -157,6 +284,8 @@ def check(name: str, kind: str, max_span: int, zones: list[dict] | None = None, 
             problems.append(f"{feature} nicht erlaubt (Typ {kind})")
 
     problems += check_gather(by, zones or [], lines or set())
+    problems += check_zone_overlaps(zones or [], "layerGather.json")
+    problems += check_monster_zones(by, monsters)
 
     # Erreichbarkeit
     def height(ch: str) -> int:
@@ -181,6 +310,12 @@ def check(name: str, kind: str, max_span: int, zones: list[dict] | None = None, 
         lost = by.get(ch, set()) - seen
         if lost:
             problems.append(f"{len(lost)} Felder {ch} nicht erreichbar (z. B. Spalte {min(lost)[0] + 1}, Reihe {min(lost)[1] + 1})")
+    if npcs is not None:
+        if not dev and (npcs.get("vendors") or npcs.get("stations")) and kind not in ("capital", "village"):
+            problems.append(f"NPCs in einer Ebene vom Typ {kind} (nur Hauptstadt und Dorf)")
+        if not dev and kind == "capital" and not (npcs.get("vendors") and len(npcs.get("stations", [])) >= 2):
+            problems.append("Hauptstadt ohne Haendlerin oder ohne beide Werkbaenke in layerNpcs.json")
+        problems += check_npcs(grid, by, seen, npcs, ids[0], ids[1], 2 if dev else NPC_MIN_START, "dev " + name if dev else "NPC", 1 if dev else NPC_MIN_APART)
     # Regel: R vor der Arena, nicht in der Arena; T hinter der Arena (nur ueber die Arena erreichbar)
     if kind == "boss":
         blocked = set(by.get("B", set()))
@@ -219,6 +354,10 @@ def main() -> int:
     gather = json.loads((ROOT / "data" / "world" / "layerGather.json").read_text(encoding="utf-8"))
     materials = json.loads((ROOT / "data" / "items" / "materials.json").read_text(encoding="utf-8"))
     lines = set(materials["lines"])
+    monsters = json.loads((ROOT / "data" / "world" / "layerMonsters.json").read_text(encoding="utf-8"))
+    npc_data = json.loads((ROOT / "data" / "world" / "layerNpcs.json").read_text(encoding="utf-8"))
+    vendor_ids = set(json.loads((ROOT / "data" / "balance" / "vendors.json").read_text(encoding="utf-8"))["vendors"])
+    station_ids = set(json.loads((ROOT / "data" / "balance" / "craftingMvp.json").read_text(encoding="utf-8"))["stations"])
     wanted = sys.argv[1:]
     failed = False
     used: dict[str, int] = {}
@@ -232,13 +371,36 @@ def main() -> int:
         if entry["level"] in used:
             problems.append("Level doppelt belegt")
         used[entry["level"]] = entry["layer"]
-        more, info = check(entry["level"], entry["kind"], max_span, gather_zones(gather, entry["layer"]), lines)
+        more, info = check(
+            entry["level"],
+            entry["kind"],
+            max_span,
+            gather_zones(gather, entry["layer"]),
+            lines,
+            monsters["layers"].get(str(entry["layer"])),
+            npc_data["layers"].get(str(entry["layer"]), {}),
+            (vendor_ids, station_ids),
+        )
         problems += more
         status = "OK " if not problems else "FEHLER"
         print(f"Ebene {entry['layer']:>2} {entry['level']:<24} {entry['kind']:<9} {status} {info}")
         for p in problems:
             failed = True
             print("    -", p)
+    # Entwicklungs-Level mit NPCs (dev.<Levelname> in layerNpcs.json)
+    for level, npcs in npc_data.get("dev", {}).items():
+        if wanted and level not in wanted:
+            continue
+        more, info = check(level, "normal", max_span, None, lines, None, npcs, (vendor_ids, station_ids), dev=True)
+        npc_problems = [p for p in more if p.startswith("dev ")]
+        print(f"Dev   {level:<24} NPC       {'OK ' if not npc_problems else 'FEHLER'} {len(npcs.get('vendors', []))} Haendler, {len(npcs.get('stations', []))} Stationen")
+        for p in npc_problems:
+            failed = True
+            print("    -", p)
+    for number in npc_data["layers"]:
+        if number not in {str(e["layer"]) for e in layers["layers"]}:
+            failed = True
+            print(f"    - layerNpcs.json: Ebene {number} gibt es nicht im Weltplan")
     return 1 if failed else 0
 
 

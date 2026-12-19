@@ -38,14 +38,12 @@
     "schmied.esse": {
       "profession": "schmied",
       "stationType": "esseAmboss",
-      "nameKey": "craft.station.esseAmboss",
-      "position": [-52, 0, -40]
+      "nameKey": "craft.station.esseAmboss"
     },
     "lederer.gerbtisch": {
       "profession": "lederer",
       "stationType": "gerbtisch",
-      "nameKey": "craft.station.gerbtisch",
-      "position": [-44, 0, -40]
+      "nameKey": "craft.station.gerbtisch"
     }
   }
 }

@@ -1,0 +1,24 @@
+# Übergabe T-0037 – Bugfixes Wald-Abnahme, Teil level-designer
+- Agent: level-designer
+- Ergebnis: erledigt
+- Geänderte/neue Dateien:
+  - `data/world/layerNpcs.json` – neu (vom Skript erzeugt): Ebene 1 und `dev.testwelt`
+  - `data/world/layerMonsters.json` – Zonen neu erzeugt (B-0002)
+  - `tools/level/make_waldebenen.py` – Zonen als Hüllrechtecke der M-Gruppen mit 1x1-Überschreibung, NPC-Platzierung, `layerNpcs.json`
+  - `tools/level/check_levels.py` – NPC-Prüfung, dev-Prüfung, Zonen-Überlappung, M ohne Zone
+  - `design/levels/wald-ebenen.md` – Abschnitt „Dienste und Gegnerzonen“
+  - Level-Dateien `data/levels/wald*.txt` unverändert (Skript erzeugt sie identisch)
+- NPC-Stellen (Spalte/Reihe 1-basiert):
+  - Ebene 1: `lindenrast.kraemer` 44/14, `schmied.esse` 21/30, `lederer.gerbtisch` 23/30
+  - `dev.testwelt`: `lindenrast.kraemer` 6/3, `schmied.esse` 6/2, `lederer.gerbtisch` 7/2
+  - Ebene 3 und 8: bewusst keine (kein Kräuter-/Jägerhändler in `vendors.json`, „Handwerksplatz (einfach)“ ohne Stationszuordnung, Dörfer sind erobert zu werden)
+- Zonenänderungen (M außerhalb Hort, Arten): 6 vorher Grauwolf 12 -> nachher Grauwolf 5, Glühwisp 4, Nachtkauz 3; 7 Hornkeiler 12 -> Hornkeiler 3, Grauwolf 5, Dornenhase 4; 8 Baumhexe 11, Grauwolf 4 -> Baumhexe 4, Glühwisp 4, Sporling 3, Grauwolf 4; 10 Rindenwächter 6, Glühwisp 2 -> Rindenwächter 3, Wurzelkriecher 3, Glühwisp 2; 2 Grauwolf 10, Wurzelkriecher 2 -> 8 und 4; 5 Rindenwächter 3 -> 2; Ebenen 1, 3, 4, 9 bis auf 1 Feld gleich.
+- Akzeptanzkriterien: `check_levels.py` alle OK (10 Ebenen und dev.testwelt); `rojo build` fehlerfrei. Studio nicht gestartet.
+- Getroffene Annahmen:
+  - Testwelt: Werkbank-Z -40 liegt zwischen Reihe 1 (Wand) und 2, gewählt Reihe 2 (4 Studs Verschiebung nach Süden).
+  - Mindestabstände NPC: Start 5 Felder (dev 2), Gegner 5, Ausgänge/Rückkehrpunkt 3, Boss-Arena 3, Nachbar-NPC 2 (dev 1).
+- Offene Punkte / Risiken:
+  - Der Code muss `layerNpcs.json` lesen (gameplay-programmer, T-0037-code); `tools/qa/check_waldwelt.py` rechnet noch mit festen Weltkoordinaten (Abschnitt 3 veraltet, gehört qa-tester).
+  - `craftingMvp.json`/`vendors.json` enthalten noch `position` (nicht mehr maßgeblich).
+- Playtest-Schritt für den Menschen: `buildLayer` 1, Tilda und beide Werkbänke ansteuern (Prompt „Herstellen“ und „Veredeln“); Ebene 6, 7, 8, 10 durchlaufen und Gegnermischung ansehen.
+- Vorschlag für Folge-Tickets: game-designer: Händler/Handwerksplatz für Moosbruck und Eulenhalt (Eroberungsstand).

@@ -106,6 +106,11 @@ Zeichen `G`, Zonen und Linien in `data/world/layerGather.json` (erzeugt von `mak
 
 Anfänger-Versorgung: Ebene 1 und 2 haben zusammen 11 Holz- und 9 Erzstellen, genug für Barren und Bretter (Werkzeug: 3 Barren + 1 Brett) für Schmied und Lederer.
 
+## Dienste und Gegnerzonen (T-0037)
+**Händler und Werkbänke** stehen in `data/world/layerNpcs.json` (erzeugt von `make_waldebenen.py`, Spalte/Reihe 1-basiert, Weltposition = Feldmitte). Ebene 1 (Lindenrast): Händlerin Tilda `lindenrast.kraemer` Spalte 44/Reihe 14 vor ihrem Haus (NO, Hausblock Spalte 42-46/Reihe 9-12), Werkbänke `schmied.esse` 21/30 und `lederer.gerbtisch` 23/30 auf dem Handwerksplatz südlich des SW-Hauses (Spalte 19-23, Reihe 25-28). Alle drei auf freiem Boden, abseits der Straße (Reihe 19-22) und mindestens 8 Felder vom Start (32/30). `dev.testwelt`: Händlerin 6/3, Esse 6/2, Gerbtisch 7/2 (heutige Weltpositionen zurückgerechnet; die Werkbank-Z-Koordinate -40 liegt zwischen Reihe 1 und 2, daher Reihe 2). Moosbruck (3) und Eulenhalt (8) haben keinen Eintrag: Kräuter- und Jägerhändler sind in `vendors.json` nicht definiert, der "einfache Handwerksplatz" nennt keine der beiden MVP-Stationen, und beide Dörfer sind erobert zu werden vorgesehen (Dienste hängen am Eroberungsstand, Folge-Ticket). Alle anderen Ebenen: keine Dienste.
+
+**Gegnerzonen (B-0002):** Jede Zone ist das Hüllrechteck der M-Felder einer Gruppe; gewinnt an einem M eine andere (kleinere) Zone, bekommt es eine eigene 1 x 1-Zone. `count` ist die Zahl der zugeordneten M. `check_levels.py` meldet gleich große, sich überlappende Zonen als Fehler. Arten je Ebene (M-Felder außerhalb des Horts): 1 Dornenhase 3, Wurzelkriecher 2, Grauwolf 2; 2 Dornenhase 6, Grauwolf 8, Wurzelkriecher 4; 6 Grauwolf 5, Glühwisp 4, Nachtkauz 3; 7 Hornkeiler 3, Grauwolf 5, Dornenhase 4; 8 Baumhexe 4, Glühwisp 4, Sporling 3, Grauwolf 4; 10 Rindenwächter 3, Wurzelkriecher 3, Glühwisp 2 (Ebene 3, 4, 5, 9 unverändert bis auf Randfälle).
+
 ## Offene Punkte
 - Fluchzonen, Dornen- und Brandschaden, Wind, Nacht und Nebel brauchen Umwelt-/Wetterlogik (gameplay-programmer); das Level liefert dafür nur Ort (Ebene 5, 6, 8, 9).
 - Kein Zeichen für Abgrund oder Fallzone (Ebene 9), Lampen/Bannsteine (Ressourcenpunkte sind seit T-0036 das Zeichen `G`) (Ebene 6, 8): Folge-Ticket für systems-programmer und Legende.

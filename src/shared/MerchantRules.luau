@@ -23,7 +23,6 @@ export type Vendor = {
 	id: string,
 	nameKey: string,
 	roleKey: string,
-	position: { number }, -- x, y, z
 	listings: { Listing },
 	byId: { [string]: Listing },
 }
@@ -98,13 +97,7 @@ function MerchantRules.load(
 
 	local vendors: { [string]: Vendor } = {}
 	for vendorId, def in vendorsRaw.vendors do
-		if
-			type(def) ~= "table"
-			or type(def.stock) ~= "table"
-			or type(def.nameKey) ~= "string"
-			or type(def.position) ~= "table"
-			or #def.position ~= 3
-		then
+		if type(def) ~= "table" or type(def.stock) ~= "table" or type(def.nameKey) ~= "string" then
 			return nil, string.format("vendors.json: %s ungültig", tostring(vendorId))
 		end
 		local listings: { Listing } = {}
@@ -175,7 +168,6 @@ function MerchantRules.load(
 			id = vendorId,
 			nameKey = def.nameKey,
 			roleKey = if type(def.roleKey) == "string" then def.roleKey else def.nameKey,
-			position = { def.position[1], def.position[2], def.position[3] },
 			listings = listings,
 			byId = byId,
 		}

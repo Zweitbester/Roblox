@@ -20,6 +20,7 @@ local CraftRules = require(ReplicatedStorage.Shared.CraftRules)
 local CraftSession = require(ReplicatedStorage.Shared.CraftSession)
 local CharacterService = require(script.Parent.CharacterService)
 local InventoryService = require(script.Parent.InventoryService)
+local NpcWorld = require(script.Parent.NpcWorld)
 local PlayerData = require(script.Parent.PlayerData)
 local RemoteGateway = require(script.Parent.RemoteGateway)
 
@@ -119,9 +120,8 @@ local function rootPosition(player: Player): Vector3?
 	return nil
 end
 
-local function stationPosition(station: CraftRules.Station): Vector3
-	return Vector3.new(station.position[1], station.position[2], station.position[3])
-end
+-- Weltpositionen der Werkbänke dieses Servers (data/world/layerNpcs.json, T-0037); ohne Eintrag keine Station.
+local stationPositions: { [string]: Vector3 } = {}
 
 -- Öffentliche API -------------------------------------------------------------------------------------------
 
@@ -321,11 +321,12 @@ function CraftService.begin(
 		return false, "noCharacter", nil
 	end
 	local station = cfg.stations[stationId]
-	if station == nil then
+	local stationAt = stationPositions[stationId]
+	if station == nil or stationAt == nil then
 		return false, "noStation", nil
 	end
 	local position = rootPosition(player)
-	if position == nil or (position - stationPosition(station)).Magnitude > cfg.reachStuds then
+	if position == nil or (position - stationAt).Magnitude > cfg.reachStuds then
 		return false, "tooFar", nil
 	end
 	local recipe = cfg.recipes[recipeId]
@@ -511,7 +512,8 @@ local function buildStations(mvp: any)
 	local folder = Instance.new("Folder")
 	folder.Name = stationFolderName
 	local body = mvp.service.stationBody
-	for _, station in getConfig().stations do
+	for stationId, at in stationPositions do
+		local station = getConfig().stations[stationId]
 		local model = Instance.new("Model")
 		model.Name = station.id
 		local part = Instance.new("Part")
@@ -520,7 +522,7 @@ local function buildStations(mvp: any)
 		part.Anchored = true
 		part.Color = STATION_COLOR
 		part.Material = Enum.Material.Slate
-		part.Position = stationPosition(station) + Vector3.new(0, body.height / 2, 0)
+		part.Position = at + Vector3.new(0, body.height / 2, 0)
 		part.Parent = model
 		model.PrimaryPart = part
 		model:SetAttribute("StationId", station.id)
@@ -594,6 +596,11 @@ function CraftService.start(): ()
 		end
 	end)
 
+	local knownStations: { [string]: boolean } = {}
+	for stationId in loaded.stations do
+		knownStations[stationId] = true
+	end
+	stationPositions = NpcWorld.positions({}, knownStations).stations
 	buildStations(mvp)
 end
 

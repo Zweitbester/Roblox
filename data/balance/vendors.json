@@ -9,7 +9,6 @@
       "type": "kraemer",
       "nameKey": "npc.merchant.lindenrast.name",
       "roleKey": "npc.merchant.lindenrast.role",
-      "position": [-52, 0, -28],
       "stock": [
         { "kind": "potion", "id": "healSmall", "tier": 1 },
         { "kind": "potion", "id": "manaSmall", "tier": 1 },
