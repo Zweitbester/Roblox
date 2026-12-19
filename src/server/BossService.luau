@@ -264,12 +264,6 @@ local function groundPoint(position: Vector3): Vector3
 	return Vector3.new(position.X, CombatService.groundHeight(position.X, position.Z), position.Z)
 end
 
-local function bossPosition(): Vector3?
-	local id = bossId
-	local state = if id then CombatService.monsterState(id) else nil
-	return if state then state.position else nil
-end
-
 -- Nach Ablauf der Vorwarnung: nur wenn der Kampf noch derselbe ist (kein Phasenwechsel, kein Neustart).
 local function afterTelegraph(seconds: number, action: () -> ())
 	local expected = generation
@@ -362,7 +356,7 @@ end
 
 local function spawnAdd(position: Vector3)
 	local c = getConfig()
-	local def = assert(forest).monsters[c.summonMonsterId]
+	local def = assert(forest, "Wald-Regeln nicht geladen").monsters[c.summonMonsterId]
 	if def == nil then
 		return
 	end
@@ -720,7 +714,7 @@ end
 
 spawnBoss = function()
 	local c = getConfig()
-	local def = assert(bossDef)
+	local def = assert(bossDef, "Boss-Definition fehlt")
 	local spec: MonsterTypes.Spawn = {
 		def = def,
 		level = c.level,

@@ -105,7 +105,7 @@ local function giveUnique(world: World, player: TestPlayer, userId: number): (st
 	local inst = assert(ItemCatalog.newUnique(items, TEMPLATE, created.uid))
 	local state, code, id = InventoryRules.addItem(items, player.state(), inst)
 	player.holder.set(InventoryTestData.ok(state, code))
-	return created.uid, assert(id)
+	return created.uid, assert(id, "keine Id")
 end
 
 local function ownerOf(world: World, uid: string): string

@@ -189,7 +189,7 @@ tests["sell: Rabatt erhöht den Ankaufpreis; Einzelstück wird verkauft und vers
 			richState(0),
 			(assert(ItemCatalog.newEquipment(items, "oneHandedWeapon", 4, nil, nil)))
 		)
-		return ok(state, "addItem"), assert(newId)
+		return ok(state, "addItem"), assert(newId, "keine Id")
 	end)()
 	local sold, code, gain = MerchantRules.sell(items, merchants, s, VENDOR, id, 1, 0)
 	Expect.equal(gain, 5, "Erlös ohne Rabatt")
@@ -247,7 +247,10 @@ tests["sell: Bücher ohne Wert, einzelne Pfeile (0 Gold) und Unikate gehen nicht
 	local unique = assert(ItemCatalog.newUnique(items, "u.knorrmahd.1", "uid-1"))
 	local u, _, id = InventoryRules.addItem(items, richState(0), unique)
 	Expect.equal(
-		select(2, MerchantRules.sell(items, merchants, ok(u, "u"), VENDOR, assert(id), 1, 0)),
+		select(
+			2,
+			MerchantRules.sell(items, merchants, ok(u, "u"), VENDOR, assert(id, "keine Id"), 1, 0)
+		),
 		"isUnique",
 		"Unikat"
 	)

@@ -26,7 +26,7 @@ local function withItem(
 	inst: ItemCatalog.Instance
 ): (InventoryRules.State, string)
 	local result, code, id = InventoryRules.addItem(items, state, inst)
-	return ok(result, code), assert(id)
+	return ok(result, code), assert(id, "keine Id")
 end
 
 tests["Gold: addieren, abziehen, nie negativ, nur ganze Zahlen, Obergrenze"] = function()

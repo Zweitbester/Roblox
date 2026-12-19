@@ -118,7 +118,7 @@ local function onMemberDied(slot: Slot, respawnSeconds: number)
 end
 
 spawnGroup = function(slot: Slot)
-	local config = assert(forest)
+	local config = assert(forest, "Wald-Regeln nicht geladen")
 	local def: ForestRules.MonsterDef
 	local level: number
 	if slot.dummy then
@@ -296,7 +296,7 @@ function SpawnService.start(): ()
 	task.spawn(function()
 		Workspace:WaitForChild(LEVEL_FOLDER_NAME, encounters.spawn.levelWaitSeconds)
 		local slots: { Slot } = {}
-		collectMarkerSlots(assert(forest), slots)
+		collectMarkerSlots(assert(forest, "Wald-Regeln nicht geladen"), slots)
 		if #slots == 0 and WorldLayer.isDevelopment() then
 			dummySlots(slots)
 		end
