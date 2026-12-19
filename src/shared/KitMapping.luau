@@ -19,6 +19,8 @@ export type Config = {
 	markerFootprint: number, -- Anteil der Feldkante, den eine Markierungsplatte belegt
 	waystoneHeight: number,
 	waystoneFootprint: number,
+	gatherNodeHeight: number, -- Höhe der Sammelstelle (Platzhalter)
+	gatherNodeFootprint: number, -- Anteil der Feldkante, den eine Sammelstelle belegt
 	mergeMaxCells: number, -- größte Kantenlänge (in Feldern) eines zusammengefassten Bauteils
 }
 
@@ -43,6 +45,7 @@ type MarkerInfo = {
 	style: string,
 	tag: string,
 	fullFootprint: boolean?, -- true: belegt das ganze Feld (sonst markerFootprint)
+	node: boolean?, -- true: Sammelstelle, Maße gatherNodeHeight/gatherNodeFootprint
 	mergeable: boolean?, -- true: Felder werden zu einem Bereich zusammengefasst
 }
 
@@ -71,6 +74,15 @@ local MARKERS: { [string]: MarkerInfo } = {
 		style = "themeGate",
 		tag = "ThemeGate",
 	},
+	-- Sammelstelle (T-0036): nie zusammengefasst; der LevelBuilder hängt sie mit den Attributen Line und
+	-- Tier in den Ordner Workspace.GatherNodes (src/server/GatherNodeBuilder.luau).
+	gatherNode = {
+		kitName = "GatherNode",
+		prefix = "GatherNode",
+		style = "gatherNode",
+		tag = "GatherNode",
+		node = true,
+	},
 	-- Die Arena ist ein Bereich: Spielcode prüft "Spieler in der Arena", also ein Part je Rechteck.
 	bossArena = {
 		kitName = "BossArena",
@@ -92,6 +104,8 @@ local CONFIG_KEYS: { string } = {
 	"markerFootprint",
 	"waystoneHeight",
 	"waystoneFootprint",
+	"gatherNodeHeight",
+	"gatherNodeFootprint",
 	"mergeMaxCells",
 }
 local MAX_FOOTPRINT = 1
@@ -118,7 +132,7 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 				)
 		end
 	end
-	for _, key in { "markerFootprint", "waystoneFootprint" } do
+	for _, key in { "markerFootprint", "waystoneFootprint", "gatherNodeFootprint" } do
 		if raw[key] > MAX_FOOTPRINT then
 			return nil,
 				string.format(
@@ -155,6 +169,8 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 		markerFootprint = raw.markerFootprint,
 		waystoneHeight = raw.waystoneHeight,
 		waystoneFootprint = raw.waystoneFootprint,
+		gatherNodeHeight = raw.gatherNodeHeight,
+		gatherNodeFootprint = raw.gatherNodeFootprint,
 		mergeMaxCells = raw.mergeMaxCells,
 	},
 		nil
@@ -270,10 +286,14 @@ function KitMapping.piecesFor(cell: LevelParser.Cell, config: Config): { Piece }
 	else
 		local info = MARKERS[kind]
 		if info ~= nil then
-			local isWaystone = kind == "waystone"
 			local footprint = config.markerFootprint
-			if isWaystone then
+			local height = config.markerHeight
+			if kind == "waystone" then
 				footprint = config.waystoneFootprint
+				height = config.waystoneHeight
+			elseif info.node == true then
+				footprint = config.gatherNodeFootprint
+				height = config.gatherNodeHeight
 			elseif info.fullFootprint == true then
 				footprint = 1
 			end
@@ -285,7 +305,7 @@ function KitMapping.piecesFor(cell: LevelParser.Cell, config: Config): { Piece }
 				style = info.style,
 				tag = info.tag,
 				bottom = 0,
-				height = if isWaystone then config.waystoneHeight else config.markerHeight,
+				height = height,
 				footprint = footprint,
 				mergeable = info.mergeable == true,
 			})

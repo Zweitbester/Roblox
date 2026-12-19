@@ -307,4 +307,32 @@ tests["checkRules: unbekannter Ebenentyp"] = function()
 	Expect.contains(err, "village", "Liste der Typen")
 end
 
+tests["Sammelstelle G: Felder werden gelesen, beliebig viele, getrennt oder zusammen"] = function()
+	local level = parseOk("#PG.G#\n#GG..#")
+	Expect.equal(#level.gatherNodes, 4, "Sammelstellen")
+	local first = cellAt(level, 3, 1)
+	Expect.equal(first.kind, "gatherNode", "G")
+	Expect.equal(first.steps, 0, "ohne Stufen")
+	Expect.equal(level.gatherNodes[1].column, 3, "Lesereihenfolge: Spalte")
+	Expect.equal(level.gatherNodes[1].row, 1, "Lesereihenfolge: Reihe")
+	Expect.equal(level.gatherNodes[4].column, 3, "letztes Feld: Spalte")
+	Expect.equal(level.gatherNodes[4].row, 2, "letztes Feld: Reihe")
+	Expect.equal(#parseOk("#P.#").gatherNodes, 0, "ohne G")
+end
+
+tests["Sammelstelle G: in jedem Ebenentyp erlaubt, nie Pflicht"] = function()
+	for layerKind, text in VALID_LAYERS do
+		local withNode = parseOk(text .. "G")
+		local ok, err = LevelParser.checkRules(withNode, layerKind)
+		Expect.equal(ok, true, layerKind .. " mit G")
+		Expect.isNil(err, layerKind .. " mit G: Meldung")
+		Expect.equal(#parseOk(text).gatherNodes, 0, layerKind .. " ohne G bleibt gültig")
+	end
+end
+
+tests["Sammelstelle G: die Testwelt hat sechs"] = function()
+	local testwelt = parseOk(readDataLevel("testwelt"))
+	Expect.equal(#testwelt.gatherNodes, 6, "Testwelt")
+end
+
 return tests

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "source": "T-0036 Teil b. Ergaenzt materials.json (gathering, processing) um Werte, die die Spec offen laesst. Spielregeln (Dauer, Ertrag, Erneuerung, Haltbarkeit) stehen in materials.json.",
+  "assumptions": [
+    "Sammelstellen sind Parts in Workspace.GatherNodes mit den Attributen Line (string) und Tier (number); der LevelBuilder erzeugt sie.",
+    "Die Sammeldauer (secondsPerNode) ist die Haltedauer des ProximityPrompts; der Server prueft zusaetzlich, dass der Spieler den Prompt mindestens so lange gehalten hat (abzueglich holdToleranceSeconds).",
+    "Ertrag: gleichverteilt ganzzahlig zwischen yieldPerNode.min und .max (Mittel 3). Bei Haltbarkeit 0 wirkt das Werkzeug nur zu brokenYieldFactor (aufgerundet, mindestens 1): wie bei Ausruestung wird es nie zerstoert.",
+    "Es wird automatisch das passende Werkzeug mit der niedrigsten ausreichenden Stufe benutzt (hoehere Stufen bleiben geschont), bei gleicher Stufe das mit mehr Haltbarkeit. Werkzeuge muessen nicht angelegt sein.",
+    "Haltbarkeitsverlust: ein Zaehler je Werkzeug (Feld gathers) zaehlt erfolgreiche Sammelvorgaenge; jeder durability-LossEveryNGathers-te kostet einen Punkt.",
+    "Veredeln: an jeder Berufsstation (Werkbank, Workspace.CraftStations) per zweitem ProximityPrompt; verarbeitet alle Rohstoffe im Inventar 1 : 1 in das Zwischenprodukt derselben Stufe, kostenlos. Es gibt noch keinen Materialhaendler.",
+    "Eine Sammelstelle ist je Server erschoepft (nicht je Spieler); sie erneuert sich nach nodeRespawnSeconds."
+  ],
+  "nodes": {
+    "folder": "GatherNodes",
+    "promptName": "GatherPrompt",
+    "promptDistanceStuds": 8,
+    "reachStuds": 12,
+    "attributeWaitSeconds": 10
+  },
+  "validation": {
+    "holdToleranceSeconds": 0.3,
+    "minSecondsBetweenGathers": 1.8,
+    "minSecondsBetweenProcessing": 1.0
+  },
+  "tool": {
+    "brokenYieldFactor": 0.5
+  },
+  "processing": {
+    "promptName": "ProcessPrompt",
+    "promptDistanceStuds": 8,
+    "reachStuds": 12,
+    "stationFolder": "CraftStations",
+    "uiOffsetY": 72,
+    "keyboardKey": "R",
+    "gamepadKey": "ButtonY"
+  },
+  "feedback": {
+    "toastSeconds": 3
+  }
+}

@@ -34,6 +34,8 @@ local CONFIG: KitMapping.Config = {
 	markerFootprint = 0.75,
 	waystoneHeight = 6,
 	waystoneFootprint = 0.5,
+	gatherNodeHeight = 3,
+	gatherNodeFootprint = 0.5,
 	mergeMaxCells = 16,
 }
 
@@ -295,7 +297,10 @@ tests["Testwelt baut weiter wie vorher (nur Platzhalter, gleiche Namen)"] = func
 
 	local expected = 0
 	for _, cell in level.cells do
-		expected += if cell.kind == "wall" or cell.kind == "block" then 2 else 1
+		local hasStructure = cell.kind == "wall"
+			or cell.kind == "block"
+			or cell.kind == "gatherNode"
+		expected += if hasStructure then 2 else 1
 	end
 	Expect.equal(#folder:GetChildren(), expected, "Anzahl Instanzen")
 	Expect.equal(stats.parts, expected, "Stats.parts")
@@ -486,7 +491,8 @@ tests["Zusammenfassen: Testwelt baut weiter, alle Böden und Wände bleiben bede
 	assert(spawnPart:IsA("SpawnLocation"), "Spawn_4_3 ist keine SpawnLocation")
 	expectNear(spawnPart.Position, Vector3.new((4 - 12.5) * 8, -0.5, (3 - 6.5) * 8), "Spawn Lage")
 
-	local floorCells = countKinds(level, { floor = true, wall = true, block = true })
+	local floorCells =
+		countKinds(level, { floor = true, wall = true, block = true, gatherNode = true })
 	Expect.near(areaInCells(folder, "Floor_"), floorCells, NEAR, "Bodenfläche in Feldern")
 	Expect.near(
 		areaInCells(folder, "Wall_"),

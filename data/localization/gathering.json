@@ -1,0 +1,38 @@
+{
+  "gather.prompt.ore": { "de": "Abbauen", "en": "Mine" },
+  "gather.prompt.wood": { "de": "Fällen", "en": "Chop" },
+  "gather.prompt.herb": { "de": "Pflücken", "en": "Pick" },
+  "gather.prompt.hide": { "de": "Häuten", "en": "Skin" },
+  "gather.prompt.crystal": { "de": "Schürfen", "en": "Dig" },
+  "gather.prompt.process": { "de": "Veredeln", "en": "Refine" },
+  "gather.ok": { "de": "+{amount} {name}", "en": "+{amount} {name}" },
+  "gather.processed": {
+    "de": "{amount} Rohstoffe veredelt.",
+    "en": "{amount} raw materials refined."
+  },
+  "gather.fail.noTool": {
+    "de": "Dir fehlt das passende Werkzeug: {tool}. Tilda verkauft es.",
+    "en": "You need the right tool: {tool}. Tilda sells it."
+  },
+  "gather.fail.toolTooLow": {
+    "de": "Dein Werkzeug ist zu schwach. Nötig: {tool} ab Stufe {tier}.",
+    "en": "Your tool is too weak. Needed: {tool} of tier {tier} or higher."
+  },
+  "gather.fail.depleted": {
+    "de": "Hier ist gerade nichts mehr zu holen. Komm später wieder.",
+    "en": "There is nothing left here right now. Come back later."
+  },
+  "gather.fail.tooFar": { "de": "Du bist zu weit weg.", "en": "You are too far away." },
+  "gather.fail.noSpace": {
+    "de": "Dein Inventar ist voll.",
+    "en": "Your inventory is full."
+  },
+  "gather.fail.nothing": {
+    "de": "Du hast keine Rohstoffe zum Veredeln.",
+    "en": "You have no raw materials to refine."
+  },
+  "gather.fail.other": {
+    "de": "Das geht gerade nicht.",
+    "en": "That does not work right now."
+  }
+}

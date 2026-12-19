@@ -40,6 +40,7 @@ export type Instance = {
 	uid: string?, -- nur Unikat (Registry)
 	minLevel: number?, -- nur Unikat: Mindest-Charakterstufe
 	durability: number,
+	gathers: number?, -- nur Werkzeug: Sammelvorgänge seit dem letzten Haltbarkeitsverlust (T-0036)
 }
 
 export type SlotDef = {

@@ -42,6 +42,7 @@ class Layer:
             self.g[0][i] = self.g[S - 1][i] = "#"
             self.g[i][0] = self.g[i][S - 1] = "#"
         self.zones: list[dict] = []
+        self.gather_zones: list[dict] = []
         self.hort_species: list[str] = []
 
     # ---- Grundwerkzeuge -------------------------------------------------
@@ -180,6 +181,58 @@ class Layer:
                 "count": len(pts),
             }
         )
+
+    # ---- Sammelstellen (T-0036 Teil c) -------------------------------------
+    def reach_without_gather(self) -> set[tuple[int, int]]:
+        """Wie reach(), aber G zaehlt als Hindernis (Sammelstellen kollidieren)."""
+        start = self.find("P")[0]
+        seen = {start}
+        stack = [start]
+        while stack:
+            x, y = stack.pop()
+            h = self.height(self.g[y][x])
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if not (0 <= nx < S and 0 <= ny < S) or (nx, ny) in seen:
+                    continue
+                c = self.g[ny][nx]
+                if c in "#G" or abs(self.height(c) - h) > 1:
+                    continue
+                seen.add((nx, ny))
+                stack.append((nx, ny))
+        return seen
+
+    def gather(self, count: int, rect: tuple[int, int, int, int], line: str, min_dist: float = 3) -> None:
+        """Setzt count Sammelstellen G in rect (x0, x1, y0, y1); die Zone ist genau das Rechteck."""
+        x0, x1, y0, y1 = rect
+        seen = self.reach()
+        keep_away: list[tuple[float, float, float]] = []
+        for ch, radius in (("P", 5), ("<", 4), (">", 4), ("R", 4), ("W", 3), ("O", 3), ("M", 2), ("H", 2), ("T", 3), ("B", 3)):
+            for x, y in self.find(ch):
+                keep_away.append((x, y, radius))
+        existing = self.find("G")
+        placed = 0
+        tries = 0
+        while placed < count and tries < 20000:
+            tries += 1
+            x, y = self.rng.randint(x0, x1), self.rng.randint(y0, y1)
+            if self.g[y][x] != "." or (x, y) not in seen:
+                continue
+            if any(math.hypot(x - ax, y - ay) < r for ax, ay, r in keep_away):
+                continue
+            if any(math.hypot(x - gx, y - gy) < min_dist for gx, gy in existing):
+                continue
+            before = self.reach_without_gather()
+            self.g[y][x] = "G"
+            after = self.reach_without_gather()
+            if (before - after) - {(x, y)}:
+                self.g[y][x] = "."  # wuerde einen Weg abschneiden
+                continue
+            existing.append((x, y))
+            placed += 1
+        if placed < count:
+            raise RuntimeError(f"Ebene {self.number}: nur {placed} von {count} G in {rect}")
+        self.gather_zones.append({"c0": x0 + 1, "r0": y0 + 1, "c1": x1 + 1, "r1": y1 + 1, "line": line})
 
     def text(self) -> str:
         return "\n".join("".join(row) for row in self.g) + "\n"
@@ -676,12 +729,88 @@ def layer10() -> Layer:
 
 BUILDERS = [layer1, layer2, layer3, layer4, layer5, layer6, layer7, layer8, layer9, layer10]
 
+# Sammelstellen je Ebene: (Linie, Rechteck x0, x1, y0, y1 0-basiert, Anzahl). Die Rechtecke sind zugleich die
+# Zonen in layerGather.json und ueberlappen sich nie. Siedlungen, Boss-Arena und Hort-Flaechen liegen ausserhalb.
+GATHER: dict[int, list[tuple[str, tuple[int, int, int, int], int]]] = {
+    1: [
+        ("wood", (2, 15, 13, 26), 5),
+        ("wood", (49, 62, 2, 16), 2),
+        ("herb", (49, 62, 23, 33), 3),
+        ("ore", (22, 42, 45, 51), 4),
+        ("crystal", (49, 62, 34, 50), 2),
+    ],
+    2: [
+        ("wood", (6, 30, 29, 34), 3),
+        ("wood", (8, 19, 5, 13), 3),
+        ("ore", (36, 60, 29, 34), 3),
+        ("ore", (21, 27, 47, 59), 2),
+        ("herb", (45, 58, 45, 53), 3),
+        ("crystal", (41, 55, 7, 16), 2),
+    ],
+    3: [
+        ("herb", (2, 22, 2, 18), 3),
+        ("herb", (44, 62, 2, 18), 3),
+        ("wood", (2, 22, 46, 62), 3),
+        ("ore", (44, 62, 46, 62), 3),
+        ("crystal", (52, 62, 22, 40), 2),
+    ],
+    4: [
+        ("ore", (2, 22, 5, 10), 3),
+        ("wood", (19, 24, 11, 32), 3),
+        ("crystal", (25, 36, 27, 32), 2),
+        ("ore", (57, 62, 36, 47), 2),
+        ("herb", (50, 62, 48, 55), 2),
+    ],
+    5: [
+        ("herb", (1, 62, 1, 26), 4),
+        ("crystal", (1, 62, 27, 37), 2),
+        ("wood", (1, 31, 38, 62), 3),
+        ("ore", (32, 62, 38, 62), 3),
+    ],
+    6: [
+        ("wood", (1, 31, 1, 30), 3),
+        ("ore", (1, 31, 31, 62), 3),
+        ("crystal", (32, 62, 1, 25), 3),
+        ("herb", (32, 62, 26, 62), 4),
+    ],
+    7: [
+        ("wood", (1, 10, 1, 62), 3),
+        ("ore", (55, 62, 1, 62), 3),
+        ("herb", (12, 53, 9, 30), 4),
+        ("crystal", (12, 53, 44, 56), 3),
+    ],
+    8: [
+        ("wood", (2, 62, 1, 13), 4),
+        ("herb", (2, 62, 52, 62), 3),
+        ("ore", (26, 43, 14, 50), 3),
+        ("crystal", (44, 62, 14, 50), 3),
+    ],
+    9: [
+        ("wood", (9, 27, 28, 35), 2),
+        ("herb", (28, 36, 28, 35), 2),
+        ("crystal", (28, 37, 8, 17), 3),
+        ("ore", (48, 58, 6, 17), 2),
+        ("ore", (28, 37, 44, 55), 3),
+        ("wood", (48, 58, 44, 56), 2),
+    ],
+    10: [
+        ("wood", (1, 30, 38, 50), 3),
+        ("herb", (1, 30, 51, 62), 3),
+        ("ore", (31, 62, 38, 50), 3),
+        ("crystal", (31, 62, 51, 62), 2),
+    ],
+}
+
 
 def main() -> None:
     LEVELS.mkdir(parents=True, exist_ok=True)
     monsters: dict[str, dict] = {}
+    gather_layers: dict[str, dict] = {}
     for builder in BUILDERS:
         layer = builder()
+        for line, rect, count in GATHER[layer.number]:
+            layer.gather(count, rect, line)
+        gather_layers[str(layer.number)] = {"level": NAMES[layer.number], "zones": layer.gather_zones}
         path = LEVELS / f"{NAMES[layer.number]}.txt"
         path.write_text(layer.text(), encoding="utf-8", newline="\n")
         monsters[str(layer.number)] = {
@@ -710,6 +839,12 @@ def main() -> None:
     out = ROOT / "data" / "world" / "layerMonsters.json"
     out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("geschrieben:", out.name)
+    # layerGather.json: nur "layers" wird ersetzt, "dev" und Kopf bleiben erhalten (T-0036 Teil c)
+    gpath = ROOT / "data" / "world" / "layerGather.json"
+    gdata = json.loads(gpath.read_text(encoding="utf-8"))
+    gdata["layers"] = gather_layers
+    gpath.write_text(json.dumps(gdata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print("geschrieben:", gpath.name)
 
 
 if __name__ == "__main__":

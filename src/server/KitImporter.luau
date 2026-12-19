@@ -125,6 +125,13 @@ local STYLES: { [string]: PartStyle } = {
 		transparency = 0.2,
 		canCollide = false,
 	},
+	-- Platzhalter-Sammelstelle (T-0036): grüner Brocken, Farbe nur zur Unterscheidung.
+	gatherNode = {
+		color = Color3.fromRGB(70, 160, 90),
+		material = Enum.Material.Slate,
+		transparency = 0,
+		canCollide = true,
+	},
 	bossArena = {
 		color = Color3.fromHex("B455FF"),
 		material = Enum.Material.SmoothPlastic,

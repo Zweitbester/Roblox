@@ -64,6 +64,7 @@ Geplante Weltarchitektur (noch nicht gebaut): `design/tech/feasibility.md`. Verb
 | `O` | Portal (nur Hauptstadt-Ebene) | eine zusammenhängende Gruppe |
 | `T` | Themen-Tor (nur Boss-Ebene, hinter der Arena) | eine zusammenhängende Gruppe |
 | `B` | Boss-Arena (nur Boss-Ebene) | ein zusammenhängender Bereich |
+| `G` | Sammelstelle (T-0036), Linie aus `layerGather.json`, Stufe aus der Themenstufe | beliebig |
 
 ### Weltwerte (`data/balance/world.json`)
 
@@ -81,6 +82,8 @@ Geplante Weltarchitektur (noch nicht gebaut): `design/tech/feasibility.md`. Verb
 | `markerFootprint` | Anteil der Feldkante, den eine Markierungsplatte belegt (über 0 bis 1) | 0.75 |
 | `waystoneHeight` | Höhe des Wegstein-Platzhalters | 6 |
 | `waystoneFootprint` | Anteil der Feldkante für den Wegstein (über 0 bis 1) | 0.5 |
+| `gatherNodeHeight` | Höhe der Sammelstellen-Platzhalter (`G`, T-0036) | 3 |
+| `gatherNodeFootprint` | Anteil der Feldkante für die Sammelstelle (über 0 bis 1) | 0.5 |
 | `mergeMaxCells` | größte Kantenlänge (ganze Felder) eines zusammengefassten Parts (T-0024) | 16 |
 
 `KitMapping.readConfig` prüft die Werte (Zahl, endlich, größer 0; `waterSurfaceDrop` von 0 bis unter `waterDepth`), sonst bricht der Aufbau mit Meldung ab. `mapGridSize` und `regionCells` prüft `RegionGrid.new`.
@@ -95,14 +98,14 @@ LevelParser.checkRules(level: Level, layerKind: string): (boolean, string?)
 -- layerKind: "normal" | "waystone" | "village" | "capital" | "boss"; Fehler: alle Verstöße in einer Meldung
 
 type CellKind = "floor" | "wall" | "spawn" | "block" | "water" | "returnPoint" | "waystone"
-	| "monsterSpawn" | "hort" | "exitDown" | "exitUp" | "portal" | "themeGate" | "bossArena"
+	| "monsterSpawn" | "hort" | "exitDown" | "exitUp" | "portal" | "themeGate" | "bossArena" | "gatherNode"
 type Cell = { column: number, row: number, kind: CellKind, steps: number }
 -- column/row 1-basiert; steps 1–9 bei Blöcken, sonst 0
 type Level = {
 	cells: { Cell }, width: number, height: number, spawn: Cell,
 	returnPoint: Cell?, waystone: Cell?,
 	monsterSpawns: { Cell }, hortCells: { Cell }, exitsDown: { Cell }, exitsUp: { Cell },
-	portals: { Cell }, themeGates: { Cell }, bossArenaCells: { Cell },
+	portals: { Cell }, themeGates: { Cell }, bossArenaCells: { Cell }, gatherNodes: { Cell },
 }
 LevelParser.isLayerKind(name: any): boolean
 -- cells ohne Leerzeichen; width/height = größte belegte Spalte/Reihe
@@ -127,15 +130,15 @@ Ebene -> Typ -> Level-Datei als Daten; rein geprüft von `ReplicatedStorage.Shar
 - Läuft einmal beim Serverstart. Welches Level gebaut wird, bestimmt `data/world/layers.json` (`devLevel` oder `buildLayer`, siehe Ebenenliste); gelesen werden `ReplicatedStorage.Data.levels.<Name>`, `Data.world.layers/settlements/places` und `Data.balance.world`.
 - Erst alles prüfen und komplett in einem nicht eingehängten Ordner bauen, dann als `Workspace.Level` einhängen (ein vorhandener alter Ordner wird ersetzt). Bei jedem Fehler: rote Meldung `[LevelBuilder] … Die Welt wurde nicht gebaut.` im Output, keine halbe Welt.
 - Koordinaten: Mitte des Rasters = Weltursprung (X/Z). Spalte nach rechts = +X, Reihe nach unten = +Z. Oberkante des Bodens bei Y = 0.
-- Die Bauteile je Feld bestimmt `KitMapping`, gebaut werden sie vom `KitImporter` (nächster Abschnitt). Der Importer fasst Platzhalter zusammen (`{ merge = true }`). Der Output meldet `Level "…" [(Ebene n, Typ t)] gebaut: B x H Felder, N Bauteile (K aus dem Kit, P Platzhalter, G durch Zusammenfassen gespart).`
+- Die Bauteile je Feld bestimmt `KitMapping`, gebaut werden sie vom `KitImporter` (nächster Abschnitt). Der Importer fasst Platzhalter zusammen (`{ merge = true }`). Der Output meldet `Level "…" [(Ebene n, Typ t)] gebaut: B x H Felder, N Bauteile (K aus dem Kit, P Platzhalter, G durch Zusammenfassen gespart), S Sammelstellen.` Danach hängt er `Workspace.GatherNodes` ein (Abschnitt „Sammelstellen“).
 - Steuerung der Figur: Roblox-Standard (keine eigene Steuerung).
 
 ### Modular-Kit (T-0020)
-**Zuordnung (`ReplicatedStorage.Shared.KitMapping`, rein):** `KitMapping.piecesFor(cell, config)` liefert je Feld die Bauteile von unten nach oben als `Piece`: `kitName` (Name im Kit), `partName` (Name der Instanz, z. B. `Wall_3_4`), `role` (`floor`, `structure`, `water`, `marker`, `spawn`), `style` (Platzhalter-Aussehen), `tag` (CollectionService-Tag, nur Markierungen), `bottom` (Y der Unterkante, Bodenoberkante = 0), `height`, `footprint` (Anteil der Feldkante), `namePrefix` (Namensanfang), `mergeable` (darf mit Nachbarfeldern zusammengefasst werden). `KitMapping.mergeKey(piece)` ist der Schlüssel fürs Zusammenfassen (Bauteil, Stil, Höhenlage, Größe). `KitMapping.kitNames()` liefert alle 23 Bauteil-Namen sortiert (Bestellliste für den 3d-artist): `Floor`, `Wall`, `Block1` bis `Block9`, `PlayerSpawn`, `Water`, `WaterBed`, `ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`, `Portal`, `ThemeGate`, `BossArena`. Zeichen-zu-Bauteil-Tabelle: `design/levels/legend.md`.
+**Zuordnung (`ReplicatedStorage.Shared.KitMapping`, rein):** `KitMapping.piecesFor(cell, config)` liefert je Feld die Bauteile von unten nach oben als `Piece`: `kitName` (Name im Kit), `partName` (Name der Instanz, z. B. `Wall_3_4`), `role` (`floor`, `structure`, `water`, `marker`, `spawn`), `style` (Platzhalter-Aussehen), `tag` (CollectionService-Tag, nur Markierungen), `bottom` (Y der Unterkante, Bodenoberkante = 0), `height`, `footprint` (Anteil der Feldkante), `namePrefix` (Namensanfang), `mergeable` (darf mit Nachbarfeldern zusammengefasst werden). `KitMapping.mergeKey(piece)` ist der Schlüssel fürs Zusammenfassen (Bauteil, Stil, Höhenlage, Größe). `KitMapping.kitNames()` liefert alle 24 Bauteil-Namen sortiert (Bestellliste für den 3d-artist): `Floor`, `Wall`, `Block1` bis `Block9`, `PlayerSpawn`, `Water`, `WaterBed`, `ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`, `Portal`, `ThemeGate`, `BossArena`, `GatherNode`. Zeichen-zu-Bauteil-Tabelle: `design/levels/legend.md`.
 
 **Bauen (`ServerScriptService.Server.KitImporter`):** `KitImporter.build(level, config, roots, folderName, options?): (Folder, Stats)` (`options = { merge = true }` schaltet das Zusammenfassen ein, Standard aus; der LevelBuilder schaltet es ein) baut in einen nicht eingehängten Ordner. `KitImporter.defaultRoots()` = `ReplicatedStorage.Kit` (falls vorhanden, Vorrang), dann `ReplicatedStorage` selbst. `KitImporter.findKitModel(roots, kitName)` nimmt je Wurzel das erste Kind mit dem Namen, das ein `Model` oder `BasePart` ist (Ordner, Skripte usw. zählen nicht). Gibt es ein Modell, wird es geklont, auf `Anchored = true` gesetzt und platziert; sonst entsteht ein Platzhalter-`Part` mit der Größe des Bauteils (Farben nur zur Unterscheidung, Signalfarben aus `design/art-style.md` Abschnitt 6 für Markierungen). `Stats` zählt `parts`, `fromKit`, `placeholders`, `mergedAway` (durch Zusammenfassen gesparte Instanzen) und je Bauteil-Name `kitNamesUsed` bzw. `placeholderNames`.
 
-**Zusammenfassen (T-0024, `ReplicatedStorage.Shared.CellMerge`, rein):** Mit `merge = true` werden Platzhalter benachbarter Felder mit gleichem `mergeKey` zu einem Part. Zusammenfassbar sind `Floor`, `WaterBed`, `Water`, `Wall`, `Block1` bis `Block9` und `BossArena`; Markierungen (`R`, `W`, `M`, `H`, `<`, `>`, `O`, `T`) und der Spielerstart bleiben je Feld ein Part (Spielcode findet sie über Tags je Feld). `CellMerge.merge(items, maxSpan)` ist ein Greedy-Verfahren (Lesereihenfolge, erst nach rechts, dann nach unten) mit höchstens `mergeMaxCells` Feldern je Kante; jedes Feld liegt in genau einem Rechteck, die Reihenfolge ist fest. Namen: ein Feld behält `Name_Spalte_Reihe`, ein größeres Rechteck heißt `Name_Spalte_Reihe_BreitexTiefe` (linke obere Ecke, z. B. `Floor_1_3_2x3`). Liegt für einen Bauteil-Namen ein Kit-Modell vor, bleibt dieses Bauteil je Feld einzeln (Kit-Modelle werden nicht zusammengefasst). `BossArena` ist ein Bereich: ein Part je Rechteck mit Tag `BossArena`, ohne Rand und ohne Kollision (Spielcode prüft damit „Spieler in der Arena“).
+**Zusammenfassen (T-0024, `ReplicatedStorage.Shared.CellMerge`, rein):** Mit `merge = true` werden Platzhalter benachbarter Felder mit gleichem `mergeKey` zu einem Part. Zusammenfassbar sind `Floor`, `WaterBed`, `Water`, `Wall`, `Block1` bis `Block9` und `BossArena`; Markierungen (`R`, `W`, `M`, `H`, `<`, `>`, `O`, `T`, `G`) und der Spielerstart bleiben je Feld ein Part (Spielcode findet sie über Tags je Feld). `CellMerge.merge(items, maxSpan)` ist ein Greedy-Verfahren (Lesereihenfolge, erst nach rechts, dann nach unten) mit höchstens `mergeMaxCells` Feldern je Kante; jedes Feld liegt in genau einem Rechteck, die Reihenfolge ist fest. Namen: ein Feld behält `Name_Spalte_Reihe`, ein größeres Rechteck heißt `Name_Spalte_Reihe_BreitexTiefe` (linke obere Ecke, z. B. `Floor_1_3_2x3`). Liegt für einen Bauteil-Namen ein Kit-Modell vor, bleibt dieses Bauteil je Feld einzeln (Kit-Modelle werden nicht zusammengefasst). `BossArena` ist ein Bereich: ein Part je Rechteck mit Tag `BossArena`, ohne Rand und ohne Kollision (Spielcode prüft damit „Spieler in der Arena“).
 
 **Regeln für Kit-Modelle (Auftrag an den 3d-artist):**
 - Name = Bauteil-Name aus der Liste, Typ `Model` (Pivot/`PrimaryPart` in der Mitte der Unterkante) oder `MeshPart`/`Part` (Unterkante wird auf `bottom` gesetzt). Der Importer skaliert nichts: Maße wie der Platzhalter (Feld 8 × 8 Studs, `Wall` 12 hoch, `BlockN` N × 3 hoch, `Floor` 1 dick, `Water` 2,5 hoch, Markierungen siehe `world.json`).
@@ -144,6 +147,13 @@ Ebene -> Typ -> Level-Datei als Daten; rein geprüft von `ReplicatedStorage.Shar
 - `PlayerSpawn` ist nur Dekoration: Die Spiellogik bleibt eine unsichtbare `SpawnLocation` (neutral) mit der Größe des Platzhalters.
 - Markierungen (`ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`) bekommen den gleichnamigen CollectionService-Tag auf die Wurzel-Instanz; Spielcode sucht sie mit `CollectionService:GetTagged`. Hort-Felder tragen den Tag je Feld.
 - Kit-Ablage (T-0024): Rojo bildet `assets/kit/` auf `ReplicatedStorage.Kit` ab (`default.project.json`); der Ordner ist bis zum ersten Modell leer (`.gitkeep`) und baut trotzdem. Anleitung für den Menschen: Modell in Studio importieren (3D-Importer), den Namen auf den Bauteil-Namen setzen (`Wall`, `Block3` ...), Pivot an die Unterkante (Model: `PrimaryPart`), im Explorer Rechtsklick › „Als Datei speichern“ (Save to File) › Format `.rbxm`, als `assets/kit/<Bauteil-Name>.rbxm` im Projekt ablegen (Dateiname = Instanzname, eine Datei je Bauteil; mehrere Bauteile in einer Datei ergeben ein Model mit Kindern, das der Importer nicht aufteilt). Rojo-Sync zeigt es unter `ReplicatedStorage.Kit`, der LevelBuilder nimmt es beim nächsten Start statt des Platzhalters. Binärdateien laufen über Git LFS.
+
+### Sammelstellen (T-0036 Teil a)
+Zeichen `G` (`gatherNode`, Bauteil `GatherNode`, Tag `GatherNode`, je Feld ein Part). Zuordnung zu Linie und Stufe in zwei Schritten:
+- **Rein, `ReplicatedStorage.Shared.GatherRules`** (nicht zu verwechseln mit `GatherActionRules`, den Sammel-Regeln des GatherService): `GatherRules.load(raw, materialsRaw)` prüft `data/world/layerGather.json` (Zonen mit `c0`, `r0`, `c1`, `r1`, `line`; `layers` je Ebenennummer, `dev` je Levelname mit fester `tier`; Linien und Stufenbereich aus `materials.json`). `tierForLayer(config, placeTable, layer)` = Themenstufe (`PlaceRules.themeOfLevel`), `zonesFor(config, placeTable, layer?, levelName)` wählt Zonen und Stufe (Ebene oder Entwicklungs-Level, fehlender Eintrag = keine Zonen), `lineFor(zones, column, row)` = Linie der kleinsten Zone, `assign(cells, zones, tier)` = (zugeordnete Felder mit `line`/`tier`, Felder ohne Zone).
+- **Server, `ServerScriptService.Server.GatherNodeBuilder`:** `build(levelFolder, level, layer?, levelName, { gatherRaw, materialsRaw, placesRaw }): (Result?, string?)` nimmt die vom KitImporter gebauten `GatherNode_<Spalte>_<Reihe>`-Instanzen aus dem Level-Ordner, setzt die Attribute `Line` (string) und `Tier` (number) und legt sie in einen neuen Ordner `GatherNodes`; Felder ohne Zone werden entfernt und im Ergebnis (`unassigned`) gemeldet. Der LevelBuilder hängt `Workspace.GatherNodes` zusammen mit `Workspace.Level` ein (der Ordner existiert immer, ein Fehler bricht den ganzen Aufbau ab).
+- **Vertrag mit dem GatherService:** Kinder von `Workspace.GatherNodes` sind Part (Platzhalter) oder Model (Kit-Modell) mit den Attributen `Line` und `Tier` an der Wurzel-Instanz; Lage über `Position` bzw. `GetPivot()`. Sonst nichts lesen.
+- Tests: `GatherRules.spec`, `GatherNodeBuilder.spec`, dazu Fälle in `LevelParser.spec`, `KitMapping.spec`, `KitImporter.spec`.
 
 ### Grenzen und Ausbau
 - Instanzbudget (`design/art-style.md` Abschnitt 8: Ziel 5000, Grenze 8000): Einzeln gebaut kostet ein Feld bis zu zwei Instanzen (Boden plus Aufbau, Wasser: Bett plus Fläche); eine volle 64 × 64-Ebene käme auf rund 5000. Mit Zusammenfassen kosten Böden nur wenige Parts (je höchstens 16 × 16 Felder). Schlechtester Fall ohne Wasser: ein Part je Feld mit Aufbau plus wenige Böden, also unter 4200; jedes Wasserfeld kostet bis zu zwei Instanzen, wenn es nicht an Nachbarwasser grenzt. Gemessen (Python-Nachbau, gleiches Verfahren): `data/levels/probeebene.txt` (64 × 64, Wald mit 10 % Bäumen, Teichen, Hügeln, Hort) 4991 Instanzen einzeln, 402 zusammengefasst. Die Studio-Tests `KitImporter.spec` prüfen die Grenze (unter 5000) für diese Ebene und eine Zufallsebene.
@@ -483,6 +493,14 @@ Quellen: `design/systems/classes.md`, `class-skills.md`, D-0008 (Kombination ver
 - **Remotes:** `GetCrafting`; `CraftStart(stationId, recipeId, calm, catalystId?)` (1 sofort, dann 0,5/s); `CraftRound(sessionId, round, pressMs (-1 = keine), pressCount 0–64)` (6 sofort, dann 4/s); `CraftFinish(sessionId, abort)`. Antworten `(ok, code[, Wert])`; Codes: notLoaded, noCharacter, noStation, tooFar, wrongStation, tooSoon, busy, noSession, expired, badRound, wrongMode, tooEarly, unknownRecipe, notKnown, levelTooLow, notEnough, badCatalyst, noSpace, aborted.
 - **Ereignisse** (`CraftService.onEvent`): `Started`, `StrikeResolved`, `Crafted`, `Aborted`, `Anomaly` (für Effekte, Ton, Protokoll).
 - **Tests:** `CraftRules`, `CraftSession`, `ProfileMigrations`.
+
+## Sammeln und Veredeln (T-0036 Teil b)
+
+- **Reine Regeln** (`src/shared/GatherActionRules`): lädt `materials.json` (`gathering`, `lines`) und `data/balance/gathering.json` (Nähe, Haltetoleranz, Rate, Prompt-Werte). Werkzeugwahl (niedrigste ausreichende Stufe), Ertrag 2–4, Haltbarkeit (Zähler `gathers` am Werkzeug, alle 4 Vorgänge −1), Haltedauer, Erneuerung, Veredeln 1 : 1.
+- **Server:** `GatherService` beobachtet `Workspace.GatherNodes` (Parts mit Attributen `Line` und `Tier`, `DescendantAdded`) und `Workspace.CraftStations`. Auslösung nur über `ProximityPrompt.Triggered` (kein Client-Remote mit Eingabe): Der Server prüft Nähe, erfasste Haltedauer (`PromptButtonHoldBegan/Ended`), Rate, Erschöpfung (je Server, 180 s) und Werkzeugstufe, Ergebnis über `InventoryService.transact`. Veredeln: zweiter Prompt `ProcessPrompt` an jeder Station.
+- **Remote:** `GatherFeedback` (Server -> Client, `eventName, code, a, b`).
+- **Ereignisse** (`GatherService.onEvent`): `Gathered`, `Depleted`, `Respawned`, `Processed`, `Rejected`. Attribut `Depleted` am Part für Effekte.
+- **Tests:** `GatherActionRules`.
 
 ## Fremdcode
 

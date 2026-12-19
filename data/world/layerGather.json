@@ -1,0 +1,421 @@
+{
+  "version": 1,
+  "source": "T-0036 Teil a. Aufbau wie layerMonsters.json: Spalten und Reihen 1-basiert wie im Parser.",
+  "note": "Ein G-Feld (Sammelstelle) gehoert zu der Zone (Rechteck), in der es liegt; liegen mehrere Zonen ueber einem G (Zonen duerfen sich ueberlappen), gilt die kleinste Zone, bei gleicher Groesse die zuerst genannte. line ist eine Rohstofflinie aus data/items/materials.json (ore, wood, herb, hide, crystal). Die Stufe (Tier) kommt nicht aus dieser Datei, sondern aus der Themenstufe der Ebene (PlaceRules.themeOfLevel). Ein G-Feld ohne Zone wird nicht gebaut (Warnung im LevelBuilder). layers: Ebenen aus data/world/layers.json (Ebene 1 hier nur Beispielzonen, die uebrigen Ebenen fuellt der level-designer, T-0036 Teil c); dev: Entwicklungs-Level nach Levelname, mit fester Stufe.",
+  "layers": {
+    "1": {
+      "level": "wald01_lindenrast",
+      "zones": [
+        {
+          "c0": 3,
+          "r0": 14,
+          "c1": 16,
+          "r1": 27,
+          "line": "wood"
+        },
+        {
+          "c0": 50,
+          "r0": 3,
+          "c1": 63,
+          "r1": 17,
+          "line": "wood"
+        },
+        {
+          "c0": 50,
+          "r0": 24,
+          "c1": 63,
+          "r1": 34,
+          "line": "herb"
+        },
+        {
+          "c0": 23,
+          "r0": 46,
+          "c1": 43,
+          "r1": 52,
+          "line": "ore"
+        },
+        {
+          "c0": 50,
+          "r0": 35,
+          "c1": 63,
+          "r1": 51,
+          "line": "crystal"
+        }
+      ]
+    },
+    "2": {
+      "level": "wald02_birkenallee",
+      "zones": [
+        {
+          "c0": 7,
+          "r0": 30,
+          "c1": 31,
+          "r1": 35,
+          "line": "wood"
+        },
+        {
+          "c0": 9,
+          "r0": 6,
+          "c1": 20,
+          "r1": 14,
+          "line": "wood"
+        },
+        {
+          "c0": 37,
+          "r0": 30,
+          "c1": 61,
+          "r1": 35,
+          "line": "ore"
+        },
+        {
+          "c0": 22,
+          "r0": 48,
+          "c1": 28,
+          "r1": 60,
+          "line": "ore"
+        },
+        {
+          "c0": 46,
+          "r0": 46,
+          "c1": 59,
+          "r1": 54,
+          "line": "herb"
+        },
+        {
+          "c0": 42,
+          "r0": 8,
+          "c1": 56,
+          "r1": 17,
+          "line": "crystal"
+        }
+      ]
+    },
+    "3": {
+      "level": "wald03_pilzgrund",
+      "zones": [
+        {
+          "c0": 3,
+          "r0": 3,
+          "c1": 23,
+          "r1": 19,
+          "line": "herb"
+        },
+        {
+          "c0": 45,
+          "r0": 3,
+          "c1": 63,
+          "r1": 19,
+          "line": "herb"
+        },
+        {
+          "c0": 3,
+          "r0": 47,
+          "c1": 23,
+          "r1": 63,
+          "line": "wood"
+        },
+        {
+          "c0": 45,
+          "r0": 47,
+          "c1": 63,
+          "r1": 63,
+          "line": "ore"
+        },
+        {
+          "c0": 53,
+          "r0": 23,
+          "c1": 63,
+          "r1": 41,
+          "line": "crystal"
+        }
+      ]
+    },
+    "4": {
+      "level": "wald04_raeuberschlucht",
+      "zones": [
+        {
+          "c0": 3,
+          "r0": 6,
+          "c1": 23,
+          "r1": 11,
+          "line": "ore"
+        },
+        {
+          "c0": 20,
+          "r0": 12,
+          "c1": 25,
+          "r1": 33,
+          "line": "wood"
+        },
+        {
+          "c0": 26,
+          "r0": 28,
+          "c1": 37,
+          "r1": 33,
+          "line": "crystal"
+        },
+        {
+          "c0": 58,
+          "r0": 37,
+          "c1": 63,
+          "r1": 48,
+          "line": "ore"
+        },
+        {
+          "c0": 51,
+          "r0": 49,
+          "c1": 63,
+          "r1": 56,
+          "line": "herb"
+        }
+      ]
+    },
+    "5": {
+      "level": "wald05_dornenhecken",
+      "zones": [
+        {
+          "c0": 2,
+          "r0": 2,
+          "c1": 63,
+          "r1": 27,
+          "line": "herb"
+        },
+        {
+          "c0": 2,
+          "r0": 28,
+          "c1": 63,
+          "r1": 38,
+          "line": "crystal"
+        },
+        {
+          "c0": 2,
+          "r0": 39,
+          "c1": 32,
+          "r1": 63,
+          "line": "wood"
+        },
+        {
+          "c0": 33,
+          "r0": 39,
+          "c1": 63,
+          "r1": 63,
+          "line": "ore"
+        }
+      ]
+    },
+    "6": {
+      "level": "wald06_nachtforst",
+      "zones": [
+        {
+          "c0": 2,
+          "r0": 2,
+          "c1": 32,
+          "r1": 31,
+          "line": "wood"
+        },
+        {
+          "c0": 2,
+          "r0": 32,
+          "c1": 32,
+          "r1": 63,
+          "line": "ore"
+        },
+        {
+          "c0": 33,
+          "r0": 2,
+          "c1": 63,
+          "r1": 26,
+          "line": "crystal"
+        },
+        {
+          "c0": 33,
+          "r0": 27,
+          "c1": 63,
+          "r1": 63,
+          "line": "herb"
+        }
+      ]
+    },
+    "7": {
+      "level": "wald07_keilersuhle",
+      "zones": [
+        {
+          "c0": 2,
+          "r0": 2,
+          "c1": 11,
+          "r1": 63,
+          "line": "wood"
+        },
+        {
+          "c0": 56,
+          "r0": 2,
+          "c1": 63,
+          "r1": 63,
+          "line": "ore"
+        },
+        {
+          "c0": 13,
+          "r0": 10,
+          "c1": 54,
+          "r1": 31,
+          "line": "herb"
+        },
+        {
+          "c0": 13,
+          "r0": 45,
+          "c1": 54,
+          "r1": 57,
+          "line": "crystal"
+        }
+      ]
+    },
+    "8": {
+      "level": "wald08_hexenhain",
+      "zones": [
+        {
+          "c0": 3,
+          "r0": 2,
+          "c1": 63,
+          "r1": 14,
+          "line": "wood"
+        },
+        {
+          "c0": 3,
+          "r0": 53,
+          "c1": 63,
+          "r1": 63,
+          "line": "herb"
+        },
+        {
+          "c0": 27,
+          "r0": 15,
+          "c1": 44,
+          "r1": 51,
+          "line": "ore"
+        },
+        {
+          "c0": 45,
+          "r0": 15,
+          "c1": 63,
+          "r1": 51,
+          "line": "crystal"
+        }
+      ]
+    },
+    "9": {
+      "level": "wald09_wipfelweg",
+      "zones": [
+        {
+          "c0": 10,
+          "r0": 29,
+          "c1": 28,
+          "r1": 36,
+          "line": "wood"
+        },
+        {
+          "c0": 29,
+          "r0": 29,
+          "c1": 37,
+          "r1": 36,
+          "line": "herb"
+        },
+        {
+          "c0": 29,
+          "r0": 9,
+          "c1": 38,
+          "r1": 18,
+          "line": "crystal"
+        },
+        {
+          "c0": 49,
+          "r0": 7,
+          "c1": 59,
+          "r1": 18,
+          "line": "ore"
+        },
+        {
+          "c0": 29,
+          "r0": 45,
+          "c1": 38,
+          "r1": 56,
+          "line": "ore"
+        },
+        {
+          "c0": 49,
+          "r0": 45,
+          "c1": 59,
+          "r1": 57,
+          "line": "wood"
+        }
+      ]
+    },
+    "10": {
+      "level": "wald10_eichenthron",
+      "zones": [
+        {
+          "c0": 2,
+          "r0": 39,
+          "c1": 31,
+          "r1": 51,
+          "line": "wood"
+        },
+        {
+          "c0": 2,
+          "r0": 52,
+          "c1": 31,
+          "r1": 63,
+          "line": "herb"
+        },
+        {
+          "c0": 32,
+          "r0": 39,
+          "c1": 63,
+          "r1": 51,
+          "line": "ore"
+        },
+        {
+          "c0": 32,
+          "r0": 52,
+          "c1": 63,
+          "r1": 63,
+          "line": "crystal"
+        }
+      ]
+    }
+  },
+  "dev": {
+    "testwelt": {
+      "tier": 1,
+      "zones": [
+        {
+          "c0": 14,
+          "r0": 6,
+          "c1": 20,
+          "r1": 7,
+          "line": "wood"
+        },
+        {
+          "c0": 14,
+          "r0": 10,
+          "c1": 18,
+          "r1": 11,
+          "line": "ore"
+        },
+        {
+          "c0": 19,
+          "r0": 10,
+          "c1": 23,
+          "r1": 11,
+          "line": "herb"
+        },
+        {
+          "c0": 22,
+          "r0": 10,
+          "c1": 23,
+          "r1": 11,
+          "line": "crystal"
+        }
+      ]
+    }
+  }
+}

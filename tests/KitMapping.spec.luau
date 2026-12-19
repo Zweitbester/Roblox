@@ -20,6 +20,8 @@ local CONFIG: KitMapping.Config = {
 	markerFootprint = 0.75,
 	waystoneHeight = 6,
 	waystoneFootprint = 0.5,
+	gatherNodeHeight = 3,
+	gatherNodeFootprint = 0.5,
 	mergeMaxCells = 16,
 }
 
@@ -47,7 +49,17 @@ tests["readConfig lehnt ungültige Werte mit dem Schlüssel in der Meldung ab"] 
 	Expect.isNil(config, "Text statt Tabelle")
 	Expect.truthy(err, "Meldung")
 
-	for _, key in { "cellSize", "waterDepth", "markerHeight", "waystoneHeight", "stepHeight" } do
+	for _, key in
+		{
+			"cellSize",
+			"waterDepth",
+			"markerHeight",
+			"waystoneHeight",
+			"stepHeight",
+			"gatherNodeHeight",
+			"gatherNodeFootprint",
+		}
+	do
 		local missing: any = table.clone(CONFIG)
 		missing[key] = nil
 		local c1, e1 = KitMapping.readConfig(missing)
@@ -147,6 +159,7 @@ tests["Markierungen: Boden plus Bauteil mit Tag"] = function()
 		portal = "Portal",
 		themeGate = "ThemeGate",
 		bossArena = "BossArena",
+		gatherNode = "GatherNode",
 	}
 	for kind, kitName in expected do
 		local pieces = KitMapping.piecesFor(cellOf(kind :: LevelParser.CellKind), CONFIG)
@@ -168,6 +181,10 @@ tests["Markierungen: Boden plus Bauteil mit Tag"] = function()
 	Expect.equal(arena.footprint, 1, "Arena: ganzes Feld")
 	local gate = KitMapping.piecesFor(cellOf("themeGate"), CONFIG)[2]
 	Expect.equal(gate.footprint, 0.75, "Themen-Tor: Markierungsgröße")
+	local node = KitMapping.piecesFor(cellOf("gatherNode"), CONFIG)[2]
+	Expect.equal(node.height, 3, "Sammelstelle: Höhe")
+	Expect.equal(node.footprint, 0.5, "Sammelstelle: Grundfläche")
+	Expect.equal(node.partName, "GatherNode_3_4", "Sammelstelle: Instanzname")
 end
 
 tests["zusammenfassbar sind Böden, Wände, Blöcke, Wasser und die Arena, nichts sonst"] = function()
@@ -197,6 +214,7 @@ tests["zusammenfassbar sind Böden, Wände, Blöcke, Wasser und die Arena, nicht
 		"exitUp",
 		"portal",
 		"themeGate",
+		"gatherNode",
 	}
 	for _, kind in single do
 		for _, piece in KitMapping.piecesFor(cellOf(kind), CONFIG) do
@@ -245,7 +263,7 @@ tests["jedes Bauteil jeder Feldart steht in der Kit-Liste"] = function()
 			Expect.truthy(names[index - 1] < name, "sortiert bei " .. name)
 		end
 	end
-	Expect.equal(#names, 23, "Anzahl Bauteile")
+	Expect.equal(#names, 24, "Anzahl Bauteile")
 
 	local kinds: { LevelParser.CellKind } = {
 		"floor",
@@ -261,6 +279,7 @@ tests["jedes Bauteil jeder Feldart steht in der Kit-Liste"] = function()
 		"portal",
 		"themeGate",
 		"bossArena",
+		"gatherNode",
 	}
 	for _, kind in kinds do
 		for _, piece in KitMapping.piecesFor(cellOf(kind), CONFIG) do

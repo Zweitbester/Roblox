@@ -4,7 +4,7 @@ Aufruf:  C:/Python315/python.exe tools/level/check_levels.py [Levelname ...]
 Ohne Parameter: alle Ebenen aus data/world/layers.json. Exit-Code 1 bei Fehlern.
 
 Geprueft wird wie in src/shared/LevelParser.luau und LayerPlan.luau:
-  erlaubte Zeichen, genau ein P, hoechstens ein R und W, zusammenhaengende Gruppen (H < > O T B),
+  erlaubte Zeichen (inkl. G = Sammelstelle, T-0036: jedes G liegt in einer Zone von data/world/layerGather.json), genau ein P, hoechstens ein R und W, zusammenhaengende Gruppen (H < > O T B),
   Regeln je Ebenentyp (Tabelle in design/levels/legend.md), Typ gegen den Weltplan.
 Zusaetzlich (nicht im Parser): Erreichbarkeit von P aus (Hoehenunterschied hoechstens 1 Stufe je Schritt,
 Wasser watbar), jedes M und H, R, W, O, T, B, < und > muss erreichbar sein; Instanzzahl mit Zusammenfassen
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ALLOWED = set(' .#PRMHW~<>OTB123456789')
+ALLOWED = set(' .#PRMHWG~<>OTB123456789')
 BUDGET = 5000
 KINDS = {
     #            R    W    <    >    H    O    T    B   (+ Pflicht, - verboten, o erlaubt)
@@ -82,7 +82,7 @@ def count_instances(grid: list[str], max_span: int) -> tuple[int, int]:
                     keys.append("Block" + ch)
                 elif ch == "B":
                     keys.append("BossArena")
-                elif ch in "RWMH<>OT":
+                elif ch in "RWMH<>OTG":
                     single += 1
             for key in keys:
                 merge.setdefault(key, set()).add((x, y))
@@ -106,7 +106,25 @@ def count_instances(grid: list[str], max_span: int) -> tuple[int, int]:
     return unmerged, single + rects
 
 
-def check(name: str, kind: str, max_span: int) -> tuple[list[str], str]:
+def gather_zones(gather: dict, layer: int) -> list[dict]:
+    entry = gather.get("layers", {}).get(str(layer))
+    return entry["zones"] if entry else []
+
+
+def check_gather(by: dict[str, set[tuple[int, int]]], zones: list[dict], lines: set[str]) -> list[str]:
+    """Sammelstellen (G): jede liegt in einer Zone von layerGather.json, jede Zone nennt eine bekannte Linie."""
+    problems: list[str] = []
+    for zone in zones:
+        if zone["line"] not in lines:
+            problems.append(f"layerGather.json: unbekannte Linie {zone['line']!r}")
+    for x, y in sorted(by.get("G", set()), key=lambda c: (c[1], c[0])):
+        column, row = x + 1, y + 1
+        if not any(z["c0"] <= column <= z["c1"] and z["r0"] <= row <= z["r1"] for z in zones):
+            problems.append(f"G in Spalte {column}, Reihe {row} liegt in keiner Zone von layerGather.json")
+    return problems
+
+
+def check(name: str, kind: str, max_span: int, zones: list[dict] | None = None, lines: set[str] | None = None) -> tuple[list[str], str]:
     problems: list[str] = []
     text = (ROOT / "data" / "levels" / f"{name}.txt").read_text(encoding="utf-8")
     grid = text.replace("\r", "").split("\n")
@@ -138,6 +156,8 @@ def check(name: str, kind: str, max_span: int) -> tuple[list[str], str]:
         if need == "-" and present:
             problems.append(f"{feature} nicht erlaubt (Typ {kind})")
 
+    problems += check_gather(by, zones or [], lines or set())
+
     # Erreichbarkeit
     def height(ch: str) -> int:
         return int(ch) if ch.isdigit() else 0
@@ -157,7 +177,7 @@ def check(name: str, kind: str, max_span: int) -> tuple[list[str], str]:
                 continue
             seen.add((nx, ny))
             stack.append((nx, ny))
-    for ch in "MHRWO<>TB":
+    for ch in "MHRWGO<>TB":
         lost = by.get(ch, set()) - seen
         if lost:
             problems.append(f"{len(lost)} Felder {ch} nicht erreichbar (z. B. Spalte {min(lost)[0] + 1}, Reihe {min(lost)[1] + 1})")
@@ -196,6 +216,9 @@ def main() -> int:
     settlements = json.loads((ROOT / "data" / "world" / "settlements.json").read_text(encoding="utf-8"))
     villages = {s["level"] for s in settlements if s["type"] == "village"}
     max_span = world["mergeMaxCells"]
+    gather = json.loads((ROOT / "data" / "world" / "layerGather.json").read_text(encoding="utf-8"))
+    materials = json.loads((ROOT / "data" / "items" / "materials.json").read_text(encoding="utf-8"))
+    lines = set(materials["lines"])
     wanted = sys.argv[1:]
     failed = False
     used: dict[str, int] = {}
@@ -209,7 +232,7 @@ def main() -> int:
         if entry["level"] in used:
             problems.append("Level doppelt belegt")
         used[entry["level"]] = entry["layer"]
-        more, info = check(entry["level"], entry["kind"], max_span)
+        more, info = check(entry["level"], entry["kind"], max_span, gather_zones(gather, entry["layer"]), lines)
         problems += more
         status = "OK " if not problems else "FEHLER"
         print(f"Ebene {entry['layer']:>2} {entry['level']:<24} {entry['kind']:<9} {status} {info}")

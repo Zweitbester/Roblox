@@ -433,6 +433,19 @@ check(all({"de", "en"} <= set(v) for v in craft_texts.values()), "crafting.json 
 check(all(f"craft.prof.{p}" in craft_texts for p in crafting["professions"]), "crafting.json (Texte): Berufsname fehlt")
 check(all(st["nameKey"] in craft_texts for st in mvp["stations"].values()), "crafting.json (Texte): Stationsname fehlt")
 
+# Sammeln und Veredeln (T-0036 Teil b): gathering.json gegen materials.json und Texte
+gath = load("gathering")
+gather_texts = json.loads((ROOT / "data" / "localization" / "gathering.json").read_text(encoding="utf-8"))
+check(all({"de", "en"} <= set(v) for v in gather_texts.values()), "gathering.json (Texte): de/en fehlt")
+check(all(f"gather.prompt.{ln}" in gather_texts for ln in mats["lines"]), "gathering.json (Texte): Prompt je Rohstofflinie fehlt")
+check(all(f"gather.fail.{c}" in gather_texts for c in ("noTool", "toolTooLow", "depleted", "tooFar", "noSpace", "nothing", "other")), "gathering.json (Texte): Fehlertext fehlt")
+check(gath["validation"]["minSecondsBetweenGathers"] <= mats["gathering"]["secondsPerNode"], "gathering.json: Mindestabstand groesser als die Sammeldauer (blockiert echtes Sammeln)")
+check(0 < gath["validation"]["holdToleranceSeconds"] < mats["gathering"]["secondsPerNode"], "gathering.json: Haltetoleranz")
+check(0 < gath["tool"]["brokenYieldFactor"] <= 1, "gathering.json: brokenYieldFactor")
+check(gath["nodes"]["reachStuds"] >= gath["nodes"]["promptDistanceStuds"] and gath["processing"]["reachStuds"] >= gath["processing"]["promptDistanceStuds"], "gathering.json: Server-Reichweite kleiner als Prompt-Reichweite")
+check(gath["processing"]["stationFolder"] == mvp["service"]["stationFolder"], "gathering.json: Stationsordner != craftingMvp.json")
+check(mats["processing"]["ratio"] == 1, "materials.json: Veredeln nicht 1 : 1 (GatherActionRules rechnet 1 : 1)")
+
 # Simulationen: Ziele aus forest_balance.py und explore_time.py
 with contextlib.redirect_stdout(io.StringIO()):
     fb.main()

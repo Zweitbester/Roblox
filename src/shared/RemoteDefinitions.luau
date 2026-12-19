@@ -340,6 +340,16 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 		},
 		rate = { burst = 2, perSecond = 1 },
 	},
+	-- T-0036 Sammeln und Veredeln. Server -> Client: Rückmeldung (eventName: string, code: string, a: string,
+	-- b: number). eventName: Gathered (a = Rohstoff-Stapel-Id, b = Menge), Processed (b = Anzahl),
+	-- Rejected (code = Grund; bei noTool/toolTooLow a = Werkzeug-Id, b = nötige Stufe). Der Client sendet nie;
+	-- ausgelöst wird über ProximityPrompt.Triggered (serverseitig geprüft, siehe GatherService).
+	{
+		name = "GatherFeedback",
+		kind = "event",
+		params = {},
+		rate = { burst = 1, perSecond = 1 },
+	},
 	-- Server -> Client: Klassen-Rückmeldung (eventName: string, classId: string, value: number, code:
 	-- string). eventName: RankUp (value = neuer Rang), AcquisitionComplete, Combined (classId = Ergebnis),
 	-- BookRead (value = Anteil), TrainingOffered, TrainingStarted, TrainingEnded (value = Anteil gutgeschrieben,

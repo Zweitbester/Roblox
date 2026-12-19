@@ -370,7 +370,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer, ui-ux-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 615 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 615 bestanden)
 - Abhängig von: T-0030 (Inventar)
 - Kontext lesen: `design/systems/crafting.md`, `items.md`, `data/balance/crafting.json`, `data/items/`
 - Ziel: 2 Berufe, 1 Minispiel mit Qualitätsformel, Ruhiger Modus ohne Minispiel; Bedienung auf allen Geräten
@@ -410,7 +410,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 615 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 615 bestanden)
 - Abhängig von: T-0027 (gleiche Dateien CombatRules/CombatService – danach)
 - Kontext lesen: `production/handoffs/T-0028.md` (offene Punkte), D-0020
 - Ziel: Attributbonus, LP-Faktor, Rüstungsart und Passive der Hauptklasse in `CharacterRules.summary`/`CombatRules` einrechnen (statt `startClass`); die 41 als `unsupported` abgelehnten Klassen-Skills schrittweise umsetzen (zuerst die der 10 Grundklassen bis Rang 3)
@@ -435,3 +435,16 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Kontext lesen: D-0021, `design/systems/combat.md`, `data/balance/progression.json`, `production/handoffs/T-0023.md`
 - Ziel: Starterbonus schrittweise bis etwa Stufe 10 auf 0; Todesregeln (D-0021) in `combat.md` festhalten
 - Akzeptanzkriterien: Prüfskript grün, Zeit je Stufe ohne Sprung (Simulation)
+
+### T-0036 – Materialquellen: Sammeln und Veredeln (Wälder)
+- Agent: systems-programmer (Teil a), gameplay-programmer (Teil b), level-designer (Teil c)
+- Meilenstein: Erster spielbarer Abschnitt (Phase 2)
+- Priorität: hoch
+- Abhängig von: T-0029, T-0030; Teil c nach Teil a
+- Status: Studio: 659 bestanden, CI offen
+- Grundlage: `design/systems/items.md` (Sammeln, Veredeln, Werkzeug), `data/items/materials.json` (`gathering`, `processing`), `design/systems/crafting.md`
+- Vertrag zwischen den Teilen: Sammelstellen sind Parts im Ordner `Workspace.GatherNodes` mit den Attributen `Line` (string, Rohstofflinie aus `materials.json`) und `Tier` (number, Themenstufe). Der LevelBuilder erzeugt sie, GatherService liest nur diese Attribute.
+- Teil a (systems-programmer): Legendenzeichen für Sammelstellen im Level-Format (`design/levels/legend.md`, LevelParser, KitMapping, KitImporter); Linienzuordnung je Ebene über Zonen in `data/world/layerGather.json` (Aufbau wie `layerMonsters.json`); Testwelt bekommt einige Sammelstellen; Tests.
+- Teil b (gameplay-programmer): GatherService (Sammeln 2 s, 2–4 Stück, Erneuerung 180 s pro Server, Werkzeugstufe ≥ Materialstufe, Haltbarkeit, Rate und Nähe serverseitig geprüft), Veredeln Rohstoff → Zwischenprodukt 1 : 1 an der Werkbank oder beim Materialhändler laut Spec; Starterwerkzeuge beim Händler (`vendors.json`, additiv); Anzeige mit ProximityPrompt (Touch, Maus/Tastatur, Gamepad); Texte in `data/localization/`; Tests.
+- Teil c (level-designer): Sammelstellen in alle 10 Wald-Ebenen setzen (Dichte laut Einkommensprüfung in `items.md`), `layerGather.json` füllen, `check_levels.py` erweitern.
+- Akzeptanzkriterien: Ein neuer Charakter kann mit dem Startwerkzeug Rohstoffe sammeln, veredeln und daraus beim Schmied oder Lederer etwas herstellen; Studio-Tests grün, CI grün.

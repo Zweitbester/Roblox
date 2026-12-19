@@ -19,6 +19,7 @@ Gilt für alle Dateien in `data/levels/`. Eine Zeile = eine Rasterreihe, ein Zei
 | `O` | Portal der Hauptstadt (nur Ebene x1; Reise zwischen den Hauptstädten freigeschalteter Themen) | beliebig, eine zusammenhängende Gruppe |
 | `T` | Themen-Tor (nur Boss-Ebene x0, **hinter** der Arena; führt in das nächste Thema) | beliebig, eine zusammenhängende Gruppe |
 | `B` | Boss-Arena (Kampfbereich, nur Boss-Ebene x0; flacher Boden, ein Fokuspunkt) | beliebig, ein zusammenhängender Bereich |
+| `G` | Sammelstelle (Rohstoff, T-0036): Boden mit einem Sammelpunkt; Linie (Erz, Holz, Kräuter ...) aus den Zonen in `data/world/layerGather.json`, Stufe aus der Themenstufe der Ebene. Kein Ebenentyp verlangt oder verbietet sie. | beliebig viele, je Feld eine (keine Gruppe nötig) |
 
 Jedes Feld trägt genau ein Zeichen: Ein `M` mitten im Hort ersetzt dort ein `H` und zählt nicht als Hort-Feld (Hort-Felder = Felder mit `H`; der Bereich muss auch ohne das `M` zusammenhängen, z. B. als Ring).
 
@@ -81,15 +82,24 @@ Der LevelBuilder baut jedes Feld aus Kit-Bauteilen (`src/shared/KitMapping.luau`
 | `O` | `Floor`, `Portal` (Tag `Portal`) |
 | `T` | `Floor`, `ThemeGate` (Tag `ThemeGate`) |
 | `B` | `Floor`, `BossArena` (Tag `BossArena`, ganzes Feld, ein Part je zusammengefasstem Rechteck) |
+| `G` | `Floor`, `GatherNode` (Tag `GatherNode`, je Feld ein Part, `gatherNodeFootprint` der Feldkante, `gatherNodeHeight` hoch) |
 
 Spielcode findet Markierungen über `CollectionService:GetTagged(...)`, nicht über Namen.
+
+## Sammelstellen (`G`, T-0036)
+- Jedes `G` ist ein eigener Part (nie zusammengefasst, auch nicht benachbarte), in Studio Platzhalter-Optik (grüner Brocken, 4 x 4 x 3 Studs); ein Kit-Modell `GatherNode` ersetzt ihn.
+- **Linie** (`ore`, `wood`, `herb`, `hide`, `crystal` aus `data/items/materials.json`) bestimmt die Zone in `data/world/layerGather.json` (Rechtecke `c0`/`r0`/`c1`/`r1`, 1-basiert wie im Parser, Feld `line`; bei Überlappung gilt die kleinste Zone, bei gleicher Größe die zuerst genannte). Das Level selbst trägt nur das `G`.
+- **Stufe** (`Tier`) ist die Themenstufe der Ebene (Ebenen 1 bis 10 = 1, 11 bis 20 = 2 ...). Entwicklungs-Level (Testwelt) tragen ihre Stufe im Abschnitt `dev` der Datei.
+- Ein `G` ohne Zone wird nicht gebaut; der LevelBuilder warnt, `tools/level/check_levels.py` meldet es als Fehler. Ein Level ohne `G` braucht keinen Eintrag.
+- Der LevelBuilder legt alle Sammelstellen in den Ordner `Workspace.GatherNodes` mit den Attributen `Line` (string) und `Tier` (number); der GatherService liest nur diese beiden Attribute. Der Ordner existiert immer, auch ohne `G`.
+- Platzierung (level-designer): nicht in Engstellen (Sammelstelle belegt die Feldmitte, halbe Feldbreite), nicht auf Wegsteinen, Ausgängen und Händlerplätzen; Dichte laut Einkommensprüfung in `design/systems/items.md`.
 
 **Zusammenfassen:** Der LevelBuilder fasst benachbarte Platzhalter gleicher Art zu einem Part zusammen (`Floor`, `Wall`, `Block1` bis `Block9`, `Water`, `WaterBed`, `BossArena`; höchstens 16 × 16 Felder je Part, `mergeMaxCells`). Namen: `Floor_3_4` (ein Feld) oder `Floor_3_4_5x2` (5 breit, 2 tief ab Spalte 3, Reihe 4). Markierungen und der Spielerstart bleiben je Feld. Kit-Modelle werden nie zusammengefasst. Eine volle 64 × 64-Ebene bleibt so unter dem Ziel von 5000 Instanzen.
 
 Startwerte: `cellSize` 8, `floorThickness` 1, `wallHeight` 12, `stepHeight` 3 Studs; weitere Werte (`waterDepth`, `markerHeight`, `waystoneHeight` ...) stehen in `data/balance/world.json`.
 
 ## Testlevel
-- `data/levels/testwelt.txt`: Laufen, Springen, Treppe (T-0002); nur `P`, `.`, `#`, `1`-`3`.
+- `data/levels/testwelt.txt`: Laufen, Springen, Treppe (T-0002); `P`, `.`, `#`, `1`-`3`, dazu sechs Sammelstellen `G` im freien Ostteil (T-0036: 2 x Holz, 2 x Erz, 1 x Kräuter, 1 x Kristall, Stufe 1).
 - `data/levels/probeebene.txt`: volle 64 × 64-Ebene (Wald mit 10 % Bäumen, Teichen, Hügeln, Hort, `<` und `>`), erzeugt von `tools/level/make_probeebene.py`; erfüllt die Regeln des Typs `normal`. Nur Messobjekt für das Instanzbudget (402 Instanzen zusammengefasst, 4991 einzeln).
 - `data/levels/probewelt.txt`: ein Raum mit jedem Zeichen (Teich, Treppe `1` bis `9`, Hort mit `M`, `R`, `W`, `<`, `>`). Kein echtes Spiellevel und absichtlich nicht regelkonform für einen Ebenentyp (hat `R` und `W` zugleich). Für den Playtest in `data/world/layers.json` `devLevel` auf `"probewelt"` (oder `"probeebene"`) setzen, `buildLayer` bleibt 0.
 - `data/levels/wald01_lindenrast.txt` bis `wald10_eichenthron.txt`: die zehn Wald-Ebenen (T-0025), in `data/world/layers.json` eingetragen. Beschreibung je Ebene: `design/levels/wald-ebenen.md`; Gegnerarten je Zone: `data/world/layerMonsters.json` (das Level trägt nur `M`). Erzeugung und Prüfung: `tools/level/make_waldebenen.py`, `tools/level/check_levels.py`. Die Legende selbst blieb unverändert.

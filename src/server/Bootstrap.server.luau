@@ -2,7 +2,7 @@
 -- Bootstrap: startet die gemeinsamen Server-Dienste in fester Reihenfolge (T-0016).
 -- 1. Place-Rolle bestimmen (data/world/places.json, PlaceId), 2. Remotes anlegen, 3. Spielerprofile,
 -- 4. Charakter (T-0017: Regeln aus data/balance/, Handler für die Charakter-Remotes), 5. Kampf (T-0018),
--- 6. Klassen (T-0028), 6b. Inventar und Händler (T-0030), 6c. Crafting (T-0029), 7. Skills (T-0019; nutzt die aktiven Klassen),
+-- 6. Klassen (T-0028), 6b. Inventar und Händler (T-0030), 6c. Crafting (T-0029), 6d. Sammeln und Veredeln (T-0036), 7. Skills (T-0019; nutzt die aktiven Klassen),
 -- 8. Gegner, Tod und Boss (T-0027: Spawns, Todesregeln, Urahn Knorrmahd).
 -- Details: design/tech/architecture.md, Abschnitte „Places“, „Remotes“, „Spielerprofil“.
 
@@ -16,6 +16,7 @@ local BossService = require(script.Parent.BossService)
 local CombatService = require(script.Parent.CombatService)
 local CraftService = require(script.Parent.CraftService)
 local DeathService = require(script.Parent.DeathService)
+local GatherService = require(script.Parent.GatherService)
 local InventoryService = require(script.Parent.InventoryService)
 local PlayerData = require(script.Parent.PlayerData)
 local RemoteGateway = require(script.Parent.RemoteGateway)
@@ -38,6 +39,7 @@ CombatService.start()
 ClassService.start()
 InventoryService.start()
 CraftService.start()
+GatherService.start() -- T-0036: Sammeln und Veredeln, nach den Werkbänken
 SkillService.start()
 SpawnService.start()
 DeathService.start()

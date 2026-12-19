@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local KitMapping = require(ReplicatedStorage.Shared.KitMapping)
+local GatherNodeBuilder = require(script.Parent.GatherNodeBuilder)
 local KitImporter = require(script.Parent.KitImporter)
 local LevelLoader = require(script.Parent.LevelLoader)
 
@@ -67,18 +68,51 @@ local level = loaded.level
 local folder, stats =
 	KitImporter.build(level, world, KitImporter.defaultRoots(), LEVEL_FOLDER_NAME, { merge = true })
 
-local oldFolder = Workspace:FindFirstChild(LEVEL_FOLDER_NAME)
-if oldFolder ~= nil then
-	oldFolder:Destroy()
+-- Sammelstellen (Zeichen G): Linie und Stufe zuordnen und in Workspace.GatherNodes sammeln (T-0036).
+local function buildGatherNodes(): GatherNodeBuilder.Result
+	local data = findChildOfClass(ReplicatedStorage, "Data", "Folder")
+	local worldData = findChildOfClass(data, "world", "Folder")
+	local itemData = findChildOfClass(data, "items", "Folder")
+	local function readModule(parent: Instance, name: string): any
+		return require(findChildOfClass(parent, name, "ModuleScript") :: ModuleScript)
+	end
+	local result, err = GatherNodeBuilder.build(folder, level, loaded.layer, loaded.levelName, {
+		gatherRaw = readModule(worldData, "layerGather"),
+		materialsRaw = readModule(itemData, "materials"),
+		placesRaw = readModule(worldData, "places"),
+	})
+	if result == nil then
+		error(failure("Sammelstellen: " .. (err or "unbekannter Fehler")), 0)
+	end
+	return result
+end
+local gather = buildGatherNodes()
+for _, cell in gather.unassigned do
+	warn(
+		string.format(
+			"%s Sammelstelle in Spalte %d, Reihe %d liegt in keiner Zone von data/world/layerGather.json und wurde nicht gebaut.",
+			LOG_PREFIX,
+			cell.column,
+			cell.row
+		)
+	)
+end
+
+for _, oldName in { LEVEL_FOLDER_NAME, GatherNodeBuilder.folderName } do
+	local old = Workspace:FindFirstChild(oldName)
+	if old ~= nil then
+		old:Destroy()
+	end
 end
 folder.Parent = Workspace
+gather.folder.Parent = Workspace
 
 local layerInfo = ""
 if loaded.layer ~= nil and loaded.kind ~= nil then
 	layerInfo = string.format(" (Ebene %d, Typ %s)", loaded.layer, loaded.kind)
 end
 local summary = string.format(
-	"%s Level %q%s gebaut: %d x %d Felder, %d Bauteile (%d aus dem Kit, %d Platzhalter, %d durch Zusammenfassen gespart).",
+	"%s Level %q%s gebaut: %d x %d Felder, %d Bauteile (%d aus dem Kit, %d Platzhalter, %d durch Zusammenfassen gespart), %d Sammelstellen.",
 	LOG_PREFIX,
 	loaded.levelName,
 	layerInfo,
@@ -87,6 +121,7 @@ local summary = string.format(
 	stats.parts,
 	stats.fromKit,
 	stats.placeholders,
-	stats.mergedAway
+	stats.mergedAway,
+	gather.assigned
 )
 print(summary)

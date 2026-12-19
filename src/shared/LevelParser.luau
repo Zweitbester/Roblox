@@ -18,6 +18,7 @@ export type CellKind =
 	| "portal"
 	| "themeGate"
 	| "bossArena"
+	| "gatherNode"
 
 export type Cell = {
 	column: number, -- 1-basiert, von links
@@ -40,6 +41,7 @@ export type Level = {
 	portals: { Cell }, -- alle Felder mit „O“ (Portal der Hauptstadt, eine Gruppe)
 	themeGates: { Cell }, -- alle Felder mit „T“ (Themen-Tor hinter der Boss-Arena, eine Gruppe)
 	bossArenaCells: { Cell }, -- alle Felder mit „B“ (Boss-Arena, ein zusammenhängender Bereich)
+	gatherNodes: { Cell }, -- alle Felder mit „G“ (Sammelstellen, beliebig viele, je Feld eine)
 }
 
 -- Ebenentypen für checkRules (design/levels/legend.md, Abschnitt „Regeln je Ebenentyp“).
@@ -68,7 +70,7 @@ local EMPTY_CHAR = " "
 local UTF8_BOM = "\u{FEFF}"
 local MAX_BLOCK_STEPS = 9
 local ALLOWED_CHARS =
-	'Leerzeichen, ".", "#", "P", "R", "M", "H", "W", "~", "<", ">", "O", "T", "B", "1" bis "9"'
+	'Leerzeichen, ".", "#", "P", "R", "M", "H", "W", "G", "~", "<", ">", "O", "T", "B", "1" bis "9"'
 
 -- Nachbarschaft für „zusammenhängend“: nur über Kanten, nicht diagonal.
 local NEIGHBOURS = {
@@ -94,6 +96,7 @@ local LEGEND: { [string]: LegendEntry } = {
 	["O"] = { kind = "portal", steps = 0 },
 	["T"] = { kind = "themeGate", steps = 0 },
 	["B"] = { kind = "bossArena", steps = 0 },
+	["G"] = { kind = "gatherNode", steps = 0 },
 }
 for steps = 1, MAX_BLOCK_STEPS do
 	LEGEND[tostring(steps)] = { kind = "block", steps = steps }
@@ -284,6 +287,7 @@ function LevelParser.parse(text: string): (Level?, string?)
 		portal = {},
 		themeGate = {},
 		bossArena = {},
+		gatherNode = {},
 	}
 	local width = 0
 	local height = 0
@@ -384,6 +388,7 @@ function LevelParser.parse(text: string): (Level?, string?)
 		portals = byKind.portal,
 		themeGates = byKind.themeGate,
 		bossArenaCells = byKind.bossArena,
+		gatherNodes = byKind.gatherNode,
 	}
 	return level, nil
 end

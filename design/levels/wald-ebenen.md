@@ -14,16 +14,16 @@ Alle Ebenen sind 64 x 64 Felder (512 x 512 Studs bei `cellSize` 8). Angaben "Spa
 ## Zahlen (Prüfskript, Zusammenfassen wie `CellMerge`, Budget unter 5000)
 | Ebene | Level | Typ | Instanzen | einzeln | `M` | `H` |
 |---|---|---|---|---|---|---|
-| 1 | wald01_lindenrast | capital | 297 | 4872 | 7 | 0 |
-| 2 | wald02_birkenallee | normal | 557 | 5225 | 20 | 22 |
-| 3 | wald03_pilzgrund | village | 557 | 5416 | 15 | 36 |
-| 4 | wald04_raeuberschlucht | normal | 158 | 7429 | 12 | 64 |
-| 5 | wald05_dornenhecken | waystone | 279 | 5499 | 14 | 0 |
-| 6 | wald06_nachtforst | normal | 645 | 5400 | 15 | 41 |
-| 7 | wald07_keilersuhle | normal | 540 | 5217 | 14 | 68 |
-| 8 | wald08_hexenhain | village | 404 | 5020 | 15 | 36 |
-| 9 | wald09_wipfelweg | normal | 128 | 7384 | 15 | 41 |
-| 10 | wald10_eichenthron | boss | 383 | 5267 | 8 | 0 |
+| 1 | wald01_lindenrast | capital | 313 | 4888 | 7 | 0 |
+| 2 | wald02_birkenallee | normal | 573 | 5241 | 20 | 22 |
+| 3 | wald03_pilzgrund | village | 571 | 5430 | 15 | 36 |
+| 4 | wald04_raeuberschlucht | normal | 170 | 7441 | 12 | 64 |
+| 5 | wald05_dornenhecken | waystone | 291 | 5511 | 14 | 0 |
+| 6 | wald06_nachtforst | normal | 658 | 5413 | 15 | 41 |
+| 7 | wald07_keilersuhle | normal | 553 | 5230 | 14 | 68 |
+| 8 | wald08_hexenhain | village | 417 | 5033 | 15 | 36 |
+| 9 | wald09_wipfelweg | normal | 142 | 7398 | 15 | 41 |
+| 10 | wald10_eichenthron | boss | 394 | 5278 | 8 | 0 |
 
 (`M`- und `H`-Felder zählen je Feld einzeln und sind in den Instanzen enthalten.)
 
@@ -88,7 +88,25 @@ Alle Ebenen sind 64 x 64 Felder (512 x 512 Studs bei `cellSize` 8). Angaben "Spa
 - **Gefahren:** Zugang mit 3 Rindenwächtern und 3 Wurzelkriechern (Warm-up vor `R`), Glühwisps am Anfang. Boss in drei Phasen; Adds (Brutwelle) kommen über den Arenarand (Server).
 - **Unterschiede:** L runde Arena mit Wurzelhindernissen und Tor-Gang; Z Bosskampf, Rückkehrpunkt, Themen-Tor; U Wurzelstöße; G Adds (Rindenwächter, Wurzelkriecher, Glühwisp).
 
+## Sammelstellen (`G`, T-0036 Teil c)
+Zeichen `G`, Zonen und Linien in `data/world/layerGather.json` (erzeugt von `make_waldebenen.py`, Tabelle `GATHER`; `dev` bleibt unberührt). Alle Ebenen haben Themenstufe 1 (Stufe-1-Rohstoffe: Raseneisen, Birkenholz, Heilkraut, Bernstein). Dichte: 11 bis 16 Stellen je Ebene; bei 180 s Erneuerung reichen sie für rund 15 Stellen pro Stunde (`items.md`), ohne dass ein Spieler auf eine Erneuerung warten muss. Regeln beim Setzen: nur Bodenfeld `.`, vom Start erreichbar, 3 Felder Abstand zu anderen `G`, 5 vom Start `P`, 4 von `<` `>` `R`, 2 von `M` und `H`; eine Sammelstelle darf nie einen Weg abschneiden (Gehbarkeit mit `G` als Hindernis wird geprüft). Keine `G` in Städten und Dörfern, in der Boss-Arena und hinter ihr. Häute (`hide`) fallen von Gegnern und haben keine Sammelstelle.
+
+| Ebene | Holz | Erz | Kräuter | Kristall | Summe | Ort |
+|---|---|---|---|---|---|---|
+| 1 | 7 | 4 | 3 | 2 | 16 | Sammelwald West (Holz), Übungswiese Süd (Erz), Ostwald |
+| 2 | 6 | 5 | 3 | 2 | 16 | Allee West (Holz), Allee Ost und Wolfsbau-Vorplatz (Erz), Birkenhain, Kräuterlichtung Süd |
+| 3 | 3 | 3 | 6 | 2 | 14 | Außenwald um das Dorf (Pilzkräuter), Ostrand |
+| 4 | 3 | 5 | 2 | 2 | 12 | Zugang und Südschlucht (Erz), erste Schlucht (Holz), Bogen (Kristall) |
+| 5 | 3 | 3 | 4 | 2 | 12 | Labyrinth: Kräuter Nord, Holz Südwest, Erz Südost, Kristall Mittelband |
+| 6 | 3 | 3 | 4 | 3 | 13 | Holz Nordwest, Erz Südwest, Kristall Nordost, Kräuter Südost |
+| 7 | 3 | 3 | 4 | 3 | 13 | Rand West (Holz) und Ost (Erz), Arena Nord (Kräuter) und Süd (Kristall, riskant) |
+| 8 | 4 | 3 | 3 | 3 | 13 | Waldstreifen Nord (Holz) und Süd (Kräuter), Steinringe (Erz West, Kristall Ost); Weiler frei |
+| 9 | 4 | 5 | 2 | 3 | 14 | Plattformen A, B, C, D, E, F (nicht auf den Brücken) |
+| 10 | 3 | 3 | 3 | 2 | 11 | Nur Zugangsbereich südlich der Wurzelwand; Arena und Bereich dahinter frei |
+
+Anfänger-Versorgung: Ebene 1 und 2 haben zusammen 11 Holz- und 9 Erzstellen, genug für Barren und Bretter (Werkzeug: 3 Barren + 1 Brett) für Schmied und Lederer.
+
 ## Offene Punkte
 - Fluchzonen, Dornen- und Brandschaden, Wind, Nacht und Nebel brauchen Umwelt-/Wetterlogik (gameplay-programmer); das Level liefert dafür nur Ort (Ebene 5, 6, 8, 9).
-- Kein Zeichen für Abgrund oder Fallzone (Ebene 9), kein Zeichen für Ressourcenpunkte (Holz, Heilkraut, Pilze) und Lampen/Bannsteine (Ebene 6, 8): Folge-Ticket für systems-programmer und Legende.
+- Kein Zeichen für Abgrund oder Fallzone (Ebene 9), Lampen/Bannsteine (Ressourcenpunkte sind seit T-0036 das Zeichen `G`) (Ebene 6, 8): Folge-Ticket für systems-programmer und Legende.
 - 3d-artist: Bauteile `Wall` in Varianten Baum, Fels, Hecke, Palisade, Hauswand (Wand ist heute eine Art); `Water` als Schlamm (Ebene 7); Block-Optik für Randwall (3), Felsvorsprung (4), Baumkrone/Brücke (9), Bannstein (8).
