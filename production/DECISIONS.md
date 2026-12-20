@@ -12,6 +12,27 @@
 - Folgen:
 ```
 
+### D-0027 – Auch Klassen-Skills steigen im Rang, Rang-Boni, steile Rangkurve
+- Datum: 2026-12-20
+- Entscheider: Mensch (Antwort auf offene Fragen aus T-0040)
+- Entscheidung:
+  - Klassen-Skills steigen ebenfalls durch Einsatz im Rang (ersetzt die Annahme „Klassen-Skills ohne Ränge“).
+  - Höhere Ränge schalten besondere Boni des Skills frei (nicht nur mehr Zahlenwert).
+  - Rangkurve: die ersten Ränge brauchen wenig Rang-XP, hohe Ränge sehr viel. Leitprinzip: „Mittelmaß erfordert wenig Aufwand, echte Meisterschaft verlangt anhaltende, bewusste Übung.“
+  - Der Klassen-Skill „Wutstau“ behält seinen Namen.
+- Betrifft: `design/systems/skills.md`, `design/systems/class-skills.md`, `data/balance/skills.json`, `classSkills.json`, Vertrag für T-0041
+
+### D-0026 – Skill-Fortschritt durch Nutzung, Wut und Energie (Playtest Wälder)
+- Datum: 2026-12-20
+- Entscheider: Mensch (Rückmeldung zum Wald-Playtest)
+- Entscheidung:
+  - Skills steigen durch häufige Verwendung im Rang, nicht mehr durch Skillpunkte.
+  - Skillpunkte heißen künftig Gedächtnispunkte und schalten Skills nur frei (Anzahl gleichzeitig beherrschter Skills begrenzt).
+  - Nahkampf-Skills verbrauchen **Wut**, Fernkampf-Skills **Energie**, Magie weiter **Mana**. Ausdauer als Skill-Ressource entfällt.
+  - Später (eigenes Ticket): Besondere Skill-Effekte abhängig von Statpunkten und Stufe.
+- Details (Aufbau und Abbau von Wut, Regeneration von Energie, Rang-XP je Einsatz, Migration der bisher vergebenen Punkte) legt der game-designer fest und dokumentiert sie als Annahmen.
+- Betrifft: `design/systems/skills.md`, `data/balance/skills.json`, `classSkills.json`, `skillCast.json`, Skill-Code, Profil-Migration, Skill-UI
+
 ### D-0025 – Crafting-MVP: Berufe, Sitzung und Profil-Version 6 (T-0029)
 - Datum: 2026-12-19
 - Entschieden von: gameplay-programmer (Annahmen, vom Teamlead und game-designer zu bestätigen)

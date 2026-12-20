@@ -89,6 +89,7 @@ end
 
 local function pushView(player: Player, state: InventoryRules.State)
 	RemoteGateway.fireClient("InventoryChanged", player, InventoryRules.view(getItems(), state))
+	emit("Changed", { player = player, state = state }) -- T-0039: GatherService pflegt die Werkzeug-Attribute
 end
 
 local function commit(player: Player, state: InventoryRules.State)
@@ -157,7 +158,7 @@ end
 -- Öffentliche API --------------------------------------------------------------------------------------
 
 -- Ereignisse: "Equipped" { player, key, itemId }, "Unequipped" { player, key },
--- "Bought" / "Sold" { player, vendorId, itemId, amount, gold }.
+-- "Bought" / "Sold" { player, vendorId, itemId, amount, gold }, "Changed" { player, state } (nach jedem Commit).
 function InventoryService.onEvent(listener: Listener): ()
 	table.insert(listeners, listener)
 end

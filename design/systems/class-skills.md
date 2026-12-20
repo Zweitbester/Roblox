@@ -12,8 +12,8 @@
 Pillar-Bezug (vorläufig): Eigener Weg (Klassen-Sammlung), Gemeinsam (Gruppen-Skills der Unterstützer).
 
 ## Regeln
-1. **Je Klasse 4 Klassen-Skills**, frei bei Klassenrang 1 / 3 / 6 / 10 (`classes.md` Regel 4). Klassen-Skills haben **keine eigenen Ränge**; ihre Stärke steht fest in `classSkills.json` und wächst über das Attribut des Zweigs (`stats.md`: Skillfaktor × Attributbonus).
-2. **Ressource und Attribut** folgen dem Zweig (`branch`): Nahkampf/Fernkampf = Ausdauer, Magie = Mana (Grundkosten × (1 + L/10), `skills.md`). Heilung nutzt WEI, sonst das Attribut des Zweigs.
+1. **Je Klasse 4 Klassen-Skills**, frei bei Klassenrang 1 / 3 / 6 / 10 (`classes.md` Regel 4). Klassen-Skills steigen **wie Zweig-Skills im Rang durch Einsatz** (D-0027; Rang 1 bis 10, Obergrenze 10 Hauptklasse, 5 Nebenklasse und Fremd-Skill): `classSkills.json` enthält die Werte von Rang 1, der Hauptwert wächst mit dem Rang um 4 % je Zahlenrang (`skills.json` → `rankUse.classSkills`), dazu schalten die Rang-Boni (`skillBonuses.json`) besondere Wirkungen frei (`skills.md`). Die Stärke wächst außerdem über das Attribut des Zweigs (`stats.md`: Skillfaktor × Attributbonus). Passive Klassen-Skills haben keine Ränge. Das Balance-Budget unten gilt für Rang 1; höhere Ränge liegen bewusst darüber (Rang 10: +26 % Hauptwert plus Boni).
+2. **Ressource und Attribut** folgen dem Zweig (`branch`): Nahkampf = Wut, Fernkampf = Energie, Magie = Mana (D-0026; `skills.md`) (Grundkosten × (1 + L/10), `skills.md`). Heilung nutzt WEI, sonst das Attribut des Zweigs.
 3. **Grundklassen** haben 4 eigene Skills (Rang 1 = Kennzeichen-Skill aus `classes.md`).
 4. **Pfadklassen** (ungewöhnlich, selten) übernehmen **Rang 1 und 3** ihrer Grundklasse und haben **2 eigene Skills** für Rang 6 und 10. Die Klasse der Grundklasse bleibt eine eigene Klasse in der Sammlung; ihre Rang-6/10-Skills gehören nur ihr.
 5. **Kombinationsklassen** erhalten **alle Skills ihrer beiden Eingänge ab Rang 1** (die Eingänge waren auf Rang 10, das Können geht nicht verloren) plus **2 eigene** (Rang 1 und Rang 10). Da nur 6 Slots gelten, wählt der Spieler.
@@ -58,7 +58,7 @@ Damit 132 Skills vergleichbar bleiben, gilt ein einfaches Budget (Werte in `clas
 | Untergrenze | `Budget × 0,75` (mit Zusatzeffekt wie Betäuben, Heranziehen, Rüstung aufreißen: `× 0,35`) |
 | Seltenheitsfaktor | gewöhnlich 1,0 · ungewöhnlich 1,1 · selten 1,2 · episch 1,3 · legendär 1,5 |
 | Buff/Debuff | Wert × Dauer / Abklingzeit ≤ `0,07 × Seltenheitsfaktor` (also im Schnitt höchstens +7 % Wirkung) |
-| Kosten Schaden-Skills (Ausdauer) | `min(100, 8 + 2 × Abklingzeit)` ± 50 % |
+| Kosten Schaden-Skills (Wut oder Energie) | `min(100, 8 + 2 × Abklingzeit)` ± 50 % |
 | Kosten Schaden-Skills (Mana, Grundkosten) | `min(60, 5 + 0,8 × Abklingzeit)` ± 50 % |
 
 Begründung: Die Zweig-Skills in `skills.md` liegen bereits auf dieser Linie (Wuchtschlag 1,8 bei 4 s gegen Budget 1,86; Durchschlagsschuss 3,0 bei 18 s gegen 3,12; Erdspalter 2,5 bei 15 s gegen 2,85; Wirbelhieb je Ziel 1,2 gegen 1,21). Ein Klassen-Skill darf nicht mehr Schaden je Sekunde Abklingzeit bringen als ein Zweig-Skill derselben Stufe, sonst werden Zweig-Skills überflüssig.

@@ -169,6 +169,35 @@ function GatherActionRules.pickTool(
 	return nil, if anyOfKind then "toolTooLow" else "noTool"
 end
 
+-- Höchste Stufe je Werkzeugart im Inventar: [toolId] = Stufe (Art ohne Werkzeug fehlt). Der Server veröffentlicht
+-- das als Spieler-Attribute, damit der Client vor dem Halten prüfen kann (T-0039).
+function GatherActionRules.toolTiers(state: InventoryRules.State): { [string]: number }
+	local tiers: { [string]: number } = {}
+	for _, item in state.items do
+		if item.kind == "tool" and item.toolId ~= nil and item.tier ~= nil then
+			local id: string = item.toolId
+			tiers[id] = math.max(tiers[id] or 0, item.tier)
+		end
+	end
+	return tiers
+end
+
+-- Vorabprüfung nur aus der besten Stufe der Art (nil/0 = keines): "ok", "noTool" oder "toolTooLow".
+-- Entspricht der Entscheidung von pickTool; der Server prüft beim Abschluss trotzdem selbst.
+function GatherActionRules.checkTool(
+	mustReachTier: boolean,
+	bestTier: number?,
+	nodeTier: number
+): string
+	if bestTier == nil or bestTier <= 0 then
+		return "noTool"
+	end
+	if mustReachTier and bestTier < nodeTier then
+		return "toolTooLow"
+	end
+	return "ok"
+end
+
 -- Ertrag einer Sammelstelle aus roll in [0, 1]: ganzzahlig gleichverteilt, bei Haltbarkeit 0 gemindert.
 function GatherActionRules.yield(config: Config, roll: number, toolDurability: number): number
 	local span = config.yieldMax - config.yieldMin + 1

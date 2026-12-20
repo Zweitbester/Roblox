@@ -88,6 +88,12 @@ Ein Tod kostet also etwa 0,09 Minuten je Stufe (1 Minute auf Stufe 11, knapp 9 M
 - Ersatz (`combat.json` → `regen`): Im Kampf keine Regeneration; nach 5 s ohne Kampf 2 % der max. LP je Sekunde (volle Erholung in rund 50 s). „Im Kampf“ ist, wer in den letzten 5 s Schaden verursacht, Schaden erlitten oder einen Skill eingesetzt hat (gilt auch für die Mana-Regeneration, `skillCast.json` → `combatTriggers`).
 - Heilung im Kampf kommt aus Heiltrank (35 % der max. LP, 30 s Abklingzeit, `consumables.json`) und Heilskills.
 
+### Ressourcen im Kampf (T-0040, D-0026)
+- Nahkampf-Skills verbrauchen **Wut**, Fernkampf-Skills **Energie**, Magie **Mana**. Ausdauer entfällt. Werte, Formeln und Simulation: `skills.md` (Abschnitt Ressourcen), `skillCast.json` → `resources`.
+- Wut wächst durch **Treffen** (Basisangriff +4, Skill +2 je Einsatz) und **Getroffenwerden** (`3 + 40 × Schaden/max. LP`, höchstens +12), nur durch direkte Treffer, und verfällt außerhalb des Kampfes (−6 je Sekunde nach 5 s ohne `combatTriggers`). Start 0. Der Kampfdienst meldet dem Skill-Dienst jeden direkten Treffer (Täter, Opfer, Schaden) – Gegner-Schaden gegen Spieler und Spieler-Schaden gegen Gegner.
+- Energie regeneriert 20 je Sekunde nach 0,5 s ohne Verbrauch, auch im Kampf.
+- Rang-XP der Skills (Gegnerfaktor, Gegner-Budget, Gegenwehr) berechnet derselbe Dienst; ein Gegner im KI-Zustand `idle` oder `return` gibt keine Rang-XP (`skills.md`, Abschnitt Rang durch Nutzung).
+
 ### Erfahrung (korrigiert)
 - Der flache Wert 10 XP je Kill aus T-0018 passt nicht zur Level-Kurve (Stufe 10 nach 17 min, Stufe 99 nie sinnvoll). Neu: `XP(Kill) = baseXp × Stufe_Gegner^1,1 × xpFactor des Gegners`, Elite × 3, danach × Stufenunterschied-Faktor (`stats.md` Regel 6) und × Starterfaktor (`progression.json` → `starterBonus`, läuft aus: 1,5 auf Ebene 1, linear sinkend auf 1,0 ab Ebene 10; Annahme: gilt für Kills, bis es Aufgaben gibt), gerundet auf ganze Zahlen (mindestens 1).
 - Herleitung: Soll-Erfahrung je Minute `28 × L^1,1` (`progression.json`). Davon kommen 75 % aus Kills (Rest Aufgaben, Boss, Entdeckung) bei 6 Kills je Minute: `baseXp = 0,75 × 28 / 6 = 3,5`. Der Exponent 1,1 ist derselbe wie in der Soll-Kurve, deshalb bleibt die Zeit je Stufe über alle Stufen proportional zu `1,8 × L` Minuten.

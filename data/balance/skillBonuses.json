@@ -1,0 +1,1237 @@
+{
+  "version": 1,
+  "source": "tools/balance/gen_skill_bonuses.py (erzeugt, nicht von Hand aendern); Spec: design/systems/skills.md, Abschnitt Rang-Boni (D-0027)",
+  "bonusRanks": [
+    5,
+    8,
+    10
+  ],
+  "rule": "Der i-te Eintrag von skills[id] wird bei Rang bonusRanks[i] frei und bleibt danach aktiv. Parameter stehen in effects[id].values[Rang]. Mehrere Boni addieren sich bei gleichem Wirkungstyp nicht, weil ein Skill jede Wirkung nur einmal hat.",
+  "effects": {
+    "costFactor": {
+      "text": "Kosten sinken",
+      "kinds": "all",
+      "minCost": 10,
+      "values": {
+        "5": {
+          "value": -0.1
+        },
+        "8": {
+          "value": -0.15
+        },
+        "10": {
+          "value": -0.2
+        }
+      }
+    },
+    "cooldownFactor": {
+      "text": "Abklingzeit sinkt",
+      "kinds": "all",
+      "minCooldownSeconds": 6,
+      "values": {
+        "5": {
+          "value": -0.05
+        },
+        "8": {
+          "value": -0.1
+        },
+        "10": {
+          "value": -0.15
+        }
+      }
+    },
+    "distanceAdd": {
+      "text": "Reichweite oder Strecke waechst (Studs)",
+      "kinds": "all",
+      "anyField": [
+        "rangeStuds",
+        "dashRangeStuds",
+        "teleportStuds",
+        "hopDistanceStuds",
+        "distanceStuds",
+        "dashStuds",
+        "maxRangeStuds",
+        "lineLengthStuds",
+        "lengthStuds"
+      ],
+      "values": {
+        "5": {
+          "studs": 2
+        },
+        "8": {
+          "studs": 4
+        },
+        "10": {
+          "studs": 6
+        }
+      }
+    },
+    "radiusAdd": {
+      "text": "Wirkradius waechst (Studs; bei Durchmesser doppelt)",
+      "kinds": "all",
+      "anyField": [
+        "radiusStuds",
+        "areaDiameterStuds"
+      ],
+      "values": {
+        "5": {
+          "studs": 1.5
+        },
+        "8": {
+          "studs": 3
+        },
+        "10": {
+          "studs": 4.5
+        }
+      }
+    },
+    "durationFactor": {
+      "text": "Dauer waechst",
+      "kinds": "all",
+      "anyField": [
+        "durationSeconds",
+        "holdSeconds",
+        "stanceSeconds",
+        "lifetimeSeconds",
+        "slowSeconds",
+        "rootSeconds",
+        "poisonSeconds"
+      ],
+      "values": {
+        "5": {
+          "value": 0.1
+        },
+        "8": {
+          "value": 0.2
+        },
+        "10": {
+          "value": 0.3
+        }
+      }
+    },
+    "extraTargets": {
+      "text": "Zusaetzliche Ziele, Geschosse, Wellen oder Begleiter",
+      "kinds": "all",
+      "anyField": [
+        "targetsByRank",
+        "projectiles",
+        "waves",
+        "maxActive"
+      ],
+      "values": {
+        "8": {
+          "count": 1
+        },
+        "10": {
+          "count": 2
+        }
+      }
+    },
+    "slowOnHit": {
+      "text": "Treffer verlangsamt",
+      "kinds": [
+        "strike",
+        "area",
+        "zone",
+        "trap",
+        "summon"
+      ],
+      "lacksField": [
+        "slow",
+        "rootSeconds",
+        "slowSeconds"
+      ],
+      "values": {
+        "5": {
+          "slow": 0.15,
+          "seconds": 1.5
+        },
+        "8": {
+          "slow": 0.25,
+          "seconds": 2
+        },
+        "10": {
+          "slow": 0.35,
+          "seconds": 2.5
+        }
+      }
+    },
+    "stunOnHit": {
+      "text": "Treffer betaeubt kurz (nicht Boss, Elite halbe Dauer, hoechstens alle 10 s je Ziel)",
+      "kinds": [
+        "strike",
+        "area"
+      ],
+      "lacksField": [
+        "stunSeconds",
+        "rootSeconds"
+      ],
+      "values": {
+        "10": {
+          "seconds": 0.8,
+          "internalCooldownSeconds": 10
+        }
+      }
+    },
+    "armorBreak": {
+      "text": "Treffer reisst Ruestung auf",
+      "kinds": [
+        "strike",
+        "area",
+        "summon"
+      ],
+      "lacksField": [
+        "armorBreak"
+      ],
+      "values": {
+        "8": {
+          "fraction": 0.08,
+          "seconds": 4
+        },
+        "10": {
+          "fraction": 0.12,
+          "seconds": 5
+        }
+      }
+    },
+    "critAdd": {
+      "text": "Kritische Trefferchance dieses Skills",
+      "kinds": [
+        "strike",
+        "area"
+      ],
+      "values": {
+        "5": {
+          "value": 0.05
+        },
+        "8": {
+          "value": 0.1
+        },
+        "10": {
+          "value": 0.15
+        }
+      }
+    },
+    "bonusVsLowHp": {
+      "text": "Mehr Schaden gegen Ziele mit wenig LP",
+      "kinds": [
+        "strike",
+        "area"
+      ],
+      "lacksField": [
+        "bonusVsLowHp"
+      ],
+      "values": {
+        "8": {
+          "hpBelow": 0.3,
+          "bonus": 0.15
+        },
+        "10": {
+          "hpBelow": 0.3,
+          "bonus": 0.3
+        }
+      }
+    },
+    "dotAdd": {
+      "text": "Treffer laesst Ziel nachbluten oder brennen",
+      "kinds": [
+        "strike"
+      ],
+      "lacksField": [
+        "dotTicks",
+        "poisonTicks"
+      ],
+      "values": {
+        "8": {
+          "ticks": 3,
+          "tickFactor": 0.1,
+          "seconds": 3
+        },
+        "10": {
+          "ticks": 4,
+          "tickFactor": 0.15,
+          "seconds": 4
+        }
+      }
+    },
+    "resourceRefund": {
+      "text": "Erstattet Anteil der Kosten bei Wirkung",
+      "kinds": "all",
+      "minCost": 10,
+      "values": {
+        "5": {
+          "value": 0.1
+        },
+        "8": {
+          "value": 0.2
+        },
+        "10": {
+          "value": 0.3
+        }
+      }
+    },
+    "lifeSteal": {
+      "text": "Heilt Anteil des verursachten Schadens",
+      "kinds": [
+        "strike",
+        "area"
+      ],
+      "values": {
+        "8": {
+          "value": 0.04
+        },
+        "10": {
+          "value": 0.08
+        }
+      }
+    },
+    "selfShield": {
+      "text": "Schild fuer den Anwender (Anteil der max. LP)",
+      "kinds": "all",
+      "values": {
+        "5": {
+          "fraction": 0.03,
+          "seconds": 4
+        },
+        "8": {
+          "fraction": 0.05,
+          "seconds": 4
+        },
+        "10": {
+          "fraction": 0.08,
+          "seconds": 5
+        }
+      }
+    },
+    "moveSpeedOnUse": {
+      "text": "Anwender wird kurz schneller",
+      "kinds": "all",
+      "values": {
+        "5": {
+          "value": 0.1,
+          "seconds": 2
+        },
+        "8": {
+          "value": 0.15,
+          "seconds": 3
+        },
+        "10": {
+          "value": 0.2,
+          "seconds": 3
+        }
+      }
+    },
+    "damageReductionOnUse": {
+      "text": "Anwender erleidet kurz weniger Schaden",
+      "kinds": "all",
+      "values": {
+        "8": {
+          "value": 0.1,
+          "seconds": 3
+        },
+        "10": {
+          "value": 0.15,
+          "seconds": 4
+        }
+      }
+    },
+    "alliesShare": {
+      "text": "Wirkt zu einem Anteil auch auf Verbuendete im Umkreis 10 Studs",
+      "kinds": [
+        "heal",
+        "shield",
+        "buff",
+        "cleanse"
+      ],
+      "targetNot": [
+        "group"
+      ],
+      "values": {
+        "5": {
+          "value": 0.25,
+          "radiusStuds": 10
+        },
+        "8": {
+          "value": 0.5,
+          "radiusStuds": 10
+        },
+        "10": {
+          "value": 0.75,
+          "radiusStuds": 10
+        }
+      }
+    },
+    "knockbackAdd": {
+      "text": "Stoesst zurueck (Studs; Elite halb, Boss nie)",
+      "kinds": [
+        "strike",
+        "area"
+      ],
+      "lacksField": [
+        "knockbackStuds"
+      ],
+      "values": {
+        "5": {
+          "studs": 1.5
+        },
+        "8": {
+          "studs": 3
+        },
+        "10": {
+          "studs": 4
+        }
+      }
+    },
+    "chargeFactor": {
+      "text": "Aufladezeit sinkt",
+      "kinds": "all",
+      "anyField": [
+        "chargeSeconds",
+        "castSeconds"
+      ],
+      "values": {
+        "5": {
+          "value": -0.1
+        },
+        "8": {
+          "value": -0.2
+        },
+        "10": {
+          "value": -0.3
+        }
+      }
+    },
+    "selfCleanse": {
+      "text": "Befreit den Anwender bei Einsatz von Verlangsamung (Rang 10: auch Festhalten)",
+      "kinds": "all",
+      "minCooldownSeconds": 10,
+      "values": {
+        "8": {
+          "removes": [
+            "slow"
+          ]
+        },
+        "10": {
+          "removes": [
+            "slow",
+            "root"
+          ]
+        }
+      }
+    },
+    "echo": {
+      "text": "Nachhall: zweiter Treffer nach kurzer Zeit",
+      "kinds": [
+        "strike",
+        "area"
+      ],
+      "anyField": [
+        "factor",
+        "baseFactor"
+      ],
+      "values": {
+        "10": {
+          "factor": 0.35,
+          "delaySeconds": 1.0
+        }
+      }
+    },
+    "cooldownResetChance": {
+      "text": "Chance, dass die Abklingzeit sofort endet",
+      "kinds": "all",
+      "minCooldownSeconds": 8,
+      "values": {
+        "8": {
+          "value": 0.1
+        },
+        "10": {
+          "value": 0.2
+        }
+      }
+    },
+    "rageOnHit": {
+      "text": "Zusaetzliche Wut bei Treffer",
+      "kinds": [
+        "strike",
+        "area"
+      ],
+      "branches": [
+        "melee"
+      ],
+      "values": {
+        "5": {
+          "amount": 2
+        },
+        "8": {
+          "amount": 3
+        },
+        "10": {
+          "amount": 5
+        }
+      }
+    }
+  },
+  "branchKinds": {
+    "wuchtschlag": "strike",
+    "fusstritt": "strike",
+    "wirbelhieb": "area",
+    "sturmlauf": "strike",
+    "kampfschrei": "buff",
+    "konterhaltung": "buff",
+    "erdspalter": "area",
+    "klingenfuror": "buff",
+    "gezielterSchuss": "strike",
+    "rueckzugsschuss": "strike",
+    "faecherschuss": "area",
+    "fangnetz": "debuff",
+    "giftpfeil": "strike",
+    "markieren": "debuff",
+    "pfeilhagel": "area",
+    "durchschlagsschuss": "area",
+    "funkenlanze": "strike",
+    "heilendeHand": "heal",
+    "frostfessel": "strike",
+    "arkanerSchild": "shield",
+    "kettenblitz": "area",
+    "phasenschritt": "mobility",
+    "flammensaeule": "zone",
+    "segenskreis": "heal"
+  },
+  "skills": {
+    "wuchtschlag": [
+      "critAdd",
+      "armorBreak",
+      "echo"
+    ],
+    "fusstritt": [
+      "costFactor",
+      "slowOnHit",
+      "stunOnHit"
+    ],
+    "wirbelhieb": [
+      "radiusAdd",
+      "knockbackAdd",
+      "resourceRefund"
+    ],
+    "sturmlauf": [
+      "distanceAdd",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "kampfschrei": [
+      "durationFactor",
+      "radiusAdd",
+      "selfShield"
+    ],
+    "konterhaltung": [
+      "durationFactor",
+      "selfCleanse",
+      "cooldownFactor"
+    ],
+    "erdspalter": [
+      "distanceAdd",
+      "armorBreak",
+      "stunOnHit"
+    ],
+    "klingenfuror": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownFactor"
+    ],
+    "gezielterSchuss": [
+      "chargeFactor",
+      "critAdd",
+      "bonusVsLowHp"
+    ],
+    "rueckzugsschuss": [
+      "distanceAdd",
+      "slowOnHit",
+      "cooldownResetChance"
+    ],
+    "faecherschuss": [
+      "costFactor",
+      "extraTargets",
+      "armorBreak"
+    ],
+    "fangnetz": [
+      "durationFactor",
+      "distanceAdd",
+      "cooldownFactor"
+    ],
+    "giftpfeil": [
+      "distanceAdd",
+      "durationFactor",
+      "bonusVsLowHp"
+    ],
+    "markieren": [
+      "durationFactor",
+      "distanceAdd",
+      "resourceRefund"
+    ],
+    "pfeilhagel": [
+      "radiusAdd",
+      "slowOnHit",
+      "extraTargets"
+    ],
+    "durchschlagsschuss": [
+      "distanceAdd",
+      "armorBreak",
+      "echo"
+    ],
+    "funkenlanze": [
+      "distanceAdd",
+      "critAdd",
+      "echo"
+    ],
+    "heilendeHand": [
+      "costFactor",
+      "selfShield",
+      "alliesShare"
+    ],
+    "frostfessel": [
+      "durationFactor",
+      "armorBreak",
+      "stunOnHit"
+    ],
+    "arkanerSchild": [
+      "durationFactor",
+      "alliesShare",
+      "cooldownFactor"
+    ],
+    "kettenblitz": [
+      "distanceAdd",
+      "extraTargets",
+      "cooldownResetChance"
+    ],
+    "phasenschritt": [
+      "distanceAdd",
+      "selfShield",
+      "cooldownResetChance"
+    ],
+    "flammensaeule": [
+      "radiusAdd",
+      "slowOnHit",
+      "durationFactor"
+    ],
+    "segenskreis": [
+      "radiusAdd",
+      "durationFactor",
+      "resourceRefund"
+    ],
+    "herausfordern": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "schildwall": [
+      "moveSpeedOnUse",
+      "durationFactor",
+      "selfShield"
+    ],
+    "schildschlag": [
+      "rageOnHit",
+      "armorBreak",
+      "lifeSteal"
+    ],
+    "bollwerkRuf": [
+      "radiusAdd",
+      "cooldownResetChance",
+      "durationFactor"
+    ],
+    "raserei": [
+      "selfShield",
+      "damageReductionOnUse",
+      "resourceRefund"
+    ],
+    "henkersschlag": [
+      "rageOnHit",
+      "armorBreak",
+      "lifeSteal"
+    ],
+    "amoklauf": [
+      "durationFactor",
+      "alliesShare",
+      "resourceRefund"
+    ],
+    "sprungtritt": [
+      "rageOnHit",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "innereRuhe": [
+      "durationFactor",
+      "alliesShare",
+      "resourceRefund"
+    ],
+    "tausendFaeuste": [
+      "slowOnHit",
+      "bonusVsLowHp",
+      "echo"
+    ],
+    "verschwinden": [
+      "durationFactor",
+      "resourceRefund",
+      "cooldownFactor"
+    ],
+    "giftklinge": [
+      "knockbackAdd",
+      "damageReductionOnUse",
+      "stunOnHit"
+    ],
+    "todeszeichen": [
+      "slowOnHit",
+      "bonusVsLowHp",
+      "echo"
+    ],
+    "spurenblick": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "tierruf": [
+      "moveSpeedOnUse",
+      "selfCleanse",
+      "armorBreak"
+    ],
+    "dornenfalle": [
+      "radiusAdd",
+      "durationFactor",
+      "selfShield"
+    ],
+    "adlerauge": [
+      "selfShield",
+      "damageReductionOnUse",
+      "resourceRefund"
+    ],
+    "hakenBolzen": [
+      "knockbackAdd",
+      "lifeSteal",
+      "stunOnHit"
+    ],
+    "sprengbolzen": [
+      "knockbackAdd",
+      "damageReductionOnUse",
+      "stunOnHit"
+    ],
+    "belagerungssalve": [
+      "slowOnHit",
+      "lifeSteal",
+      "echo"
+    ],
+    "elementarschlag": [
+      "moveSpeedOnUse",
+      "dotAdd",
+      "lifeSteal"
+    ],
+    "manaquell": [
+      "durationFactor",
+      "cooldownResetChance",
+      "selfShield"
+    ],
+    "sturmDerElemente": [
+      "critAdd",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "lichtsegen": [
+      "distanceAdd",
+      "alliesShare",
+      "cooldownResetChance"
+    ],
+    "schutzsiegel": [
+      "distanceAdd",
+      "alliesShare",
+      "cooldownResetChance"
+    ],
+    "reinigung": [
+      "selfShield",
+      "damageReductionOnUse",
+      "cooldownFactor"
+    ],
+    "himmlischerBeistand": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "rankenbett": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "dornenpeitsche": [
+      "slowOnHit",
+      "lifeSteal",
+      "echo"
+    ],
+    "waldregen": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "naturgewalt": [
+      "durationFactor",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "kampflied": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "misston": [
+      "radiusAdd",
+      "cooldownResetChance",
+      "durationFactor"
+    ],
+    "heilgesang": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "heldenhymne": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "bollwerkstoss": [
+      "critAdd",
+      "dotAdd",
+      "lifeSteal"
+    ],
+    "eisenwall": [
+      "moveSpeedOnUse",
+      "durationFactor",
+      "selfShield"
+    ],
+    "brecherhieb": [
+      "knockbackAdd",
+      "damageReductionOnUse",
+      "stunOnHit"
+    ],
+    "sturmflut": [
+      "critAdd",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "windstoss": [
+      "critAdd",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "sturmschritt": [
+      "selfShield",
+      "damageReductionOnUse",
+      "resourceRefund"
+    ],
+    "schattenschritt": [
+      "costFactor",
+      "damageReductionOnUse",
+      "resourceRefund"
+    ],
+    "klingentanz": [
+      "critAdd",
+      "bonusVsLowHp",
+      "armorBreak"
+    ],
+    "fesselschuss": [
+      "moveSpeedOnUse",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "jagdinstinkt": [
+      "moveSpeedOnUse",
+      "durationFactor",
+      "selfShield"
+    ],
+    "klemmfalle": [
+      "durationFactor",
+      "extraTargets",
+      "cooldownResetChance"
+    ],
+    "minenfeld": [
+      "slowOnHit",
+      "radiusAdd",
+      "selfShield"
+    ],
+    "elementarbruch": [
+      "slowOnHit",
+      "lifeSteal",
+      "echo"
+    ],
+    "elementarfokus": [
+      "selfShield",
+      "damageReductionOnUse",
+      "resourceRefund"
+    ],
+    "gnadenstrahl": [
+      "distanceAdd",
+      "alliesShare",
+      "resourceRefund"
+    ],
+    "lebensquell": [
+      "radiusAdd",
+      "cooldownResetChance",
+      "durationFactor"
+    ],
+    "wurzelgriff": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "dornenhain": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "ohrwurm": [
+      "moveSpeedOnUse",
+      "radiusAdd",
+      "selfShield"
+    ],
+    "kriegstrommel": [
+      "moveSpeedOnUse",
+      "radiusAdd",
+      "selfShield"
+    ],
+    "lanzenangriff": [
+      "critAdd",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "ehrenduell": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "resourceRefund"
+    ],
+    "blutwirbel": [
+      "rageOnHit",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "schlachtrausch": [
+      "alliesShare",
+      "durationFactor",
+      "selfShield"
+    ],
+    "klingenhagel": [
+      "rageOnHit",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "gleichgewicht": [
+      "durationFactor",
+      "alliesShare",
+      "resourceRefund"
+    ],
+    "meuchelstoss": [
+      "knockbackAdd",
+      "lifeSteal",
+      "stunOnHit"
+    ],
+    "schleiertanz": [
+      "costFactor",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "sperrfeuer": [
+      "knockbackAdd",
+      "damageReductionOnUse",
+      "stunOnHit"
+    ],
+    "meisterschuetze": [
+      "durationFactor",
+      "alliesShare",
+      "resourceRefund"
+    ],
+    "breschenbolzen": [
+      "critAdd",
+      "dotAdd",
+      "bonusVsLowHp"
+    ],
+    "geschuetz": [
+      "durationFactor",
+      "armorBreak",
+      "cooldownResetChance"
+    ],
+    "arkaneExplosion": [
+      "moveSpeedOnUse",
+      "bonusVsLowHp",
+      "armorBreak"
+    ],
+    "zeitblase": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "heiligesFeuer": [
+      "moveSpeedOnUse",
+      "bonusVsLowHp",
+      "armorBreak"
+    ],
+    "letzterSegen": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "resourceRefund"
+    ],
+    "baerengestalt": [
+      "moveSpeedOnUse",
+      "durationFactor",
+      "selfShield"
+    ],
+    "sturmgestalt": [
+      "moveSpeedOnUse",
+      "durationFactor",
+      "selfShield"
+    ],
+    "schlachtgesang": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "epos": [
+      "moveSpeedOnUse",
+      "radiusAdd",
+      "selfShield"
+    ],
+    "lichtklinge": [
+      "slowOnHit",
+      "bonusVsLowHp",
+      "echo"
+    ],
+    "heiligerZorn": [
+      "slowOnHit",
+      "lifeSteal",
+      "echo"
+    ],
+    "schattenbolzen": [
+      "moveSpeedOnUse",
+      "dotAdd",
+      "lifeSteal"
+    ],
+    "schattenhuelle": [
+      "durationFactor",
+      "alliesShare",
+      "resourceRefund"
+    ],
+    "rudelruf": [
+      "moveSpeedOnUse",
+      "selfCleanse",
+      "armorBreak"
+    ],
+    "herrDerBestien": [
+      "selfShield",
+      "extraTargets",
+      "resourceRefund"
+    ],
+    "schlachtruf": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "kriegslied": [
+      "selfShield",
+      "selfCleanse",
+      "resourceRefund"
+    ],
+    "lichtlanze": [
+      "critAdd",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "sonnensturz": [
+      "slowOnHit",
+      "lifeSteal",
+      "echo"
+    ],
+    "doppelhieb": [
+      "slowOnHit",
+      "bonusVsLowHp",
+      "echo"
+    ],
+    "klingensturm": [
+      "knockbackAdd",
+      "damageReductionOnUse",
+      "stunOnHit"
+    ],
+    "krallenhieb": [
+      "slowOnHit",
+      "lifeSteal",
+      "echo"
+    ],
+    "bestienrausch": [
+      "durationFactor",
+      "alliesShare",
+      "resourceRefund"
+    ],
+    "runengeschoss": [
+      "critAdd",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "runenbombardement": [
+      "critAdd",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "klingenzauber": [
+      "critAdd",
+      "dotAdd",
+      "lifeSteal"
+    ],
+    "arkaneRuestung": [
+      "selfShield",
+      "damageReductionOnUse",
+      "resourceRefund"
+    ],
+    "dornenpfeil": [
+      "critAdd",
+      "lifeSteal",
+      "bonusVsLowHp"
+    ],
+    "wildnisbund": [
+      "moveSpeedOnUse",
+      "radiusAdd",
+      "durationFactor"
+    ],
+    "trugbild": [
+      "selfShield",
+      "damageReductionOnUse",
+      "resourceRefund"
+    ],
+    "maskenball": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "heilenderAtem": [
+      "radiusAdd",
+      "cooldownResetChance",
+      "durationFactor"
+    ],
+    "windkreis": [
+      "moveSpeedOnUse",
+      "radiusAdd",
+      "selfShield"
+    ],
+    "schlachtsegen": [
+      "selfShield",
+      "damageReductionOnUse",
+      "cooldownFactor"
+    ],
+    "eisernerGlaube": [
+      "durationFactor",
+      "alliesShare",
+      "resourceRefund"
+    ],
+    "zauberpfeil": [
+      "slowOnHit",
+      "bonusVsLowHp",
+      "echo"
+    ],
+    "pfeilDerElemente": [
+      "moveSpeedOnUse",
+      "bonusVsLowHp",
+      "armorBreak"
+    ],
+    "verwirrspiel": [
+      "radiusAdd",
+      "cooldownResetChance",
+      "durationFactor"
+    ],
+    "grosserCoup": [
+      "rageOnHit",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "runenhieb": [
+      "rageOnHit",
+      "armorBreak",
+      "bonusVsLowHp"
+    ],
+    "runenpanzer": [
+      "durationFactor",
+      "alliesShare",
+      "resourceRefund"
+    ],
+    "sprungDerWanderer": [
+      "selfShield",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "kartenblick": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "horizont": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "funkenschlag": [
+      "knockbackAdd",
+      "lifeSteal",
+      "stunOnHit"
+    ],
+    "glutpanzer": [
+      "moveSpeedOnUse",
+      "durationFactor",
+      "selfShield"
+    ],
+    "aschestoss": [
+      "knockbackAdd",
+      "damageReductionOnUse",
+      "stunOnHit"
+    ],
+    "flammensturm": [
+      "slowOnHit",
+      "lifeSteal",
+      "echo"
+    ],
+    "schildwand": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "mauerAusLicht": [
+      "radiusAdd",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "letzteBastion": [
+      "radiusAdd",
+      "cooldownResetChance",
+      "durationFactor"
+    ],
+    "waffeSchaerfen": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "ruestungHaerten": [
+      "durationFactor",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "schmiedefeuer": [
+      "slowOnHit",
+      "lifeSteal",
+      "echo"
+    ],
+    "hornstoss": [
+      "rageOnHit",
+      "damageReductionOnUse",
+      "stunOnHit"
+    ],
+    "brandfackel": [
+      "radiusAdd",
+      "damageReductionOnUse",
+      "cooldownResetChance"
+    ],
+    "zerschmetterer": [
+      "rageOnHit",
+      "armorBreak",
+      "bonusVsLowHp"
+    ]
+  }
+}

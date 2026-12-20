@@ -20,6 +20,8 @@ local ClassText = require(script.Parent.ClassText)
 local UiKit = require(script.Parent.UiKit)
 local UiText = require(script.Parent.UiText)
 local UiTheme = require(script.Parent.UiTheme)
+local WindowArea = require(script.Parent.WindowArea)
+local WindowManager = require(script.Parent.WindowManager)
 
 export type View = {
 	show: () -> (),
@@ -97,11 +99,12 @@ function ClassWindowView.new(): View
 		BackgroundTransparency = 0.35,
 		Active = true,
 	}, gui)
+	local area, refreshArea = WindowArea.attach(gui, dim)
 	local scaleHolder: Frame = UiKit.new("Frame", {
 		Name = "ScaleHolder",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-	}, dim)
+	}, area)
 	local uiScale: UIScale = UiKit.new("UIScale", { Scale = 1 }, scaleHolder)
 	local panel: Frame = UiKit.new("Frame", {
 		Name = "Panel",
@@ -1232,19 +1235,13 @@ function ClassWindowView.new(): View
 	end)
 	local view = {} :: View
 
-	local function onBack(
-		_: string,
-		state: Enum.UserInputState,
-		_input: InputObject
-	): Enum.ContextActionResult
-		if state == Enum.UserInputState.Begin then
-			if confirmOpen then
-				setConfirm(false)
-			else
-				view.hide()
-			end
+	-- Esc/B: zuerst die offene Rückfrage abbrechen, sonst das Fenster schließen.
+	local function closeOrCancel()
+		if confirmOpen then
+			setConfirm(false)
+		else
+			view.hide()
 		end
-		return Enum.ContextActionResult.Sink
 	end
 
 	local function onTabKey(
@@ -1308,6 +1305,7 @@ function ClassWindowView.new(): View
 		local scale = UiTheme.scaleFor(gui.AbsoluteSize.Y)
 		uiScale.Scale = scale
 		scaleHolder.Size = UDim2.fromScale(1 / scale, 1 / scale)
+		refreshArea()
 		layout()
 	end
 	table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
@@ -1363,13 +1361,7 @@ function ClassWindowView.new(): View
 		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 		gui.Enabled = true
 		local high = Enum.ContextActionPriority.High.Value
-		ContextActionService:BindActionAtPriority(
-			BACK_ACTION,
-			onBack,
-			false,
-			high,
-			Enum.KeyCode.ButtonB
-		)
+		WindowManager.opened(BACK_ACTION, closeOrCancel) -- Esc und B über den Fensterstapel (T-0038)
 		ContextActionService:BindActionAtPriority(
 			TAB_ACTION,
 			onTabKey,
@@ -1397,7 +1389,7 @@ function ClassWindowView.new(): View
 		end
 		shown = false
 		setConfirm(false)
-		ContextActionService:UnbindAction(BACK_ACTION)
+		WindowManager.closed(BACK_ACTION)
 		ContextActionService:UnbindAction(TAB_ACTION)
 		ContextActionService:UnbindAction(SINK_ACTION)
 		gui.Enabled = false

@@ -1,0 +1,18 @@
+{
+  "hud.exp.level": {
+    "de": "Stufe {level}",
+    "en": "Level {level}"
+  },
+  "hud.exp.progress": {
+    "de": "{xp} / {next} EP",
+    "en": "{xp} / {next} XP"
+  },
+  "hud.exp.max": {
+    "de": "Höchststufe",
+    "en": "Max level"
+  },
+  "hud.exp.debt": {
+    "de": "Schuld {debt}",
+    "en": "Debt {debt}"
+  }
+}

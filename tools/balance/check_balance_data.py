@@ -66,6 +66,65 @@ for bid, b in skills["branches"].items():
     tiers = sorted(s["tier"] for s in b["skills"].values())
     check(tiers == [1, 1, 2, 2, 3, 3, 4, 4], f"Zweig {bid}: Tiers {tiers}")
 
+# --- Skills: Gedaechtnispunkte, Rang-XP, Wut/Energie (T-0040, D-0026) -----------------------------
+mem, ru, rs = skills["memory"], skills["rankUse"], load("skillCast")["resources"]
+unlock = mem["unlockCostByTier"]
+check(len(unlock) == len(skills["tiers"]) == 4, "Gedaechtnis: Kosten je Tier != 4 Eintraege")
+for bid, b in skills["branches"].items():
+    check(sum(unlock[s_["tier"] - 1] for s_ in b["skills"].values()) == mem["fullBranchCost"], f"Zweig {bid}: Gedaechtniskosten != fullBranchCost")
+    check(b["resourceV2"] == rs["byBranch"][bid], f"Zweig {bid}: resourceV2 != resources.byBranch")
+check(2 * mem["fullBranchCost"] <= sk["totalAtLevelCap"], "zwei Zweige voll nicht moeglich")
+check(3 * mem["fullBranchCost"] > sk["totalAtLevelCap"] + 5, "drei Zweige voll moeglich")
+check(
+    [t["memoryInBranch"] for t in skills["tiers"]] == [sum(unlock[:i]) for i in range(4)],
+    "tiers[].memoryInBranch != Summe der Kosten der niedrigeren Tiers (je Tier ein Skill)",
+)
+check(len(ru["xpToRank"]) == ru["maxRank"] and ru["xpToRank"][0] == 0, "xpToRank: Laenge/Start")
+check(ru["maxRankWithoutAffinity"] <= ru["maxRank"] and ru["bonusRanks"] == sorted(ru["bonusRanks"]) and ru["bonusRanks"][-1] == ru["maxRank"], "rankUse: Rangobergrenzen/bonusRanks")
+check(all(a < b_ for a, b_ in zip(ru["xpToRank"], ru["xpToRank"][1:])), "xpToRank nicht aufsteigend")
+check(0 < ru["cooldownWeight"]["min"] <= ru["cooldownWeight"]["max"], "cooldownWeight min/max")
+check(ru["enemy"]["zeroAtLevelDelta"] < ru["enemy"]["fullFromLevelDelta"] <= 0, "enemy: Stufenunterschiede")
+check(ru["enemyBudgetXp"]["normal"] < ru["enemyBudgetXp"]["elite"] < ru["enemyBudgetXp"]["boss"], "enemyBudgetXp nicht aufsteigend")
+check(rs["rage"]["gainBasicHit"] > 0 and rs["rage"]["max"] >= max(
+    s_["cost"] for s_ in skills["branches"]["melee"]["skills"].values()
+), "Wut: Hoechstwert unter den Skill-Kosten")
+check(
+    rs["energy"]["max"] == {k: stats["derived"]["stamina"][k] for k in ("base", "perConstitution", "perDexterity")},
+    "resources.energy.max != stats.json derived.stamina",
+)
+# Rang-Boni (D-0027): jeder aktive Skill (Zweig und Klasse) hat genau einen Bonus je Bonus-Rang, anwendbar und definiert
+import sys as _sys
+
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_skill_bonuses as _gen  # noqa: E402
+
+_bonus = load("skillBonuses")
+check(_bonus["bonusRanks"] == ru["bonusRanks"], "skillBonuses.bonusRanks != skills.json rankUse.bonusRanks")
+_expected, _bonus_errors = _gen.build()
+for _msg in _bonus_errors:
+    check(False, f"Rang-Bonus: {_msg}")
+check(_bonus["skills"] == _expected["skills"], "skillBonuses.json passt nicht zum Erzeuger (gen_skill_bonuses.py neu ausfuehren)")
+check(_bonus["effects"] == _expected["effects"], "skillBonuses.json: Wirkungen weichen vom Erzeuger ab")
+_active = {sid for sid, s_ in load("classSkills")["skills"].items() if s_["kind"] != "passive"} | {sid for b_ in skills["branches"].values() for sid in b_["skills"]}
+check(set(_bonus["skills"]) == _active, "skillBonuses: Skill-Menge != aktive Skills")
+for _sid, _list in _bonus["skills"].items():
+    check(len(_list) == len(ru["bonusRanks"]) and len(set(_list)) == len(_list), f"skillBonuses {_sid}: Anzahl oder doppelte Wirkung")
+for _eid, _e in _bonus["effects"].items():
+    _vals = _e["values"]
+    check(set(_vals) <= {str(r_) for r_ in ru["bonusRanks"]}, f"Wirkung {_eid}: Rang ausserhalb bonusRanks")
+    _nums = [next(iter(_vals[k_].values())) for k_ in sorted(_vals, key=int) if isinstance(next(iter(_vals[k_].values())), (int, float))]
+    check(all(abs(a_) <= abs(b_) for a_, b_ in zip(_nums, _nums[1:])), f"Wirkung {_eid}: Werte wachsen nicht mit dem Rang")
+check(skills["rankUse"]["classSkills"]["maxRankByAccess"]["main"] == ru["maxRank"], "Klassen-Skill Hauptklasse: Obergrenze != maxRank")
+_cs = load("classSkills")["skills"]
+check(
+    all(s_["cost"] <= rs["rage"]["max"] for s_ in _cs.values() if s_["branch"] == "melee"),
+    "Klassen-Skill (Nahkampf) kostet mehr Wut als der Hoechstwert",
+)
+check(
+    all(s_["cost"] <= rs["energy"]["max"]["base"] for s_ in _cs.values() if s_["branch"] == "ranged"),
+    "Klassen-Skill (Fernkampf) kostet mehr Energie als der Mindest-Hoechstwert",
+)
+
 # --- bosses ------------------------------------------------------------------
 sc = bosses["scaling"]
 

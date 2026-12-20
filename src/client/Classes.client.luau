@@ -6,6 +6,7 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 
+local InputPriority = require(script.Parent.ui.InputPriority)
 local ClassWindowView = require(script.Parent.ui.ClassWindowView)
 local ClassNoticeView = require(script.Parent.ui.ClassNoticeView)
 local ClassUi = require(script.Parent.ui.ClassUi)
@@ -23,7 +24,7 @@ ClassNoticeView.new({
 	gamepad = SkillFormat.keyLabel(GAMEPAD_KEY.Name),
 })
 
-ContextActionService:BindAction(
+ContextActionService:BindActionAtPriority(
 	TOGGLE_ACTION,
 	function(_actionName: string, state: Enum.UserInputState, _input: InputObject)
 		if state == Enum.UserInputState.Begin then
@@ -32,6 +33,7 @@ ContextActionService:BindAction(
 		return Enum.ContextActionResult.Sink
 	end,
 	false,
+	InputPriority.value,
 	KEYBOARD_KEY,
 	GAMEPAD_KEY
 )

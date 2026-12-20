@@ -57,7 +57,14 @@ UiTheme.size = {
 	panelMaxHeight = 720,
 	slot = 64, -- Skill-Knopf (Touch-Ziel, mindestens 48)
 	bar = 24, -- Höhe eines Ressourcenbalkens
+	expBar = 22, -- Höhe der EXP-Leiste am unteren Rand (T-0038)
+	windowMinWidth = 480, -- kleinste Fensterbreite neben dem Chat, in Bildschirmpixeln (T-0038)
+	windowMinHeight = 300,
+	hudBottomReserve = 200, -- Entwurfs-Pixel unten für Skill-Leiste, Balken, Knöpfe und EXP-Leiste; Fenster sparen sie aus
 }
+
+-- Ersatzfläche des Chats (Anteil des Bildschirms oben links), wenn TextChatService sie nicht liefert (T-0038).
+UiTheme.chatFallback = { width = 0.4, height = 0.3 }
 
 -- UIScale: Entwurfshöhe 800 Pixel, damit Handy (klein) und 4K (groß) lesbar bleiben.
 UiTheme.scale = { referenceHeight = 800, min = 0.7, max = 1.75 }

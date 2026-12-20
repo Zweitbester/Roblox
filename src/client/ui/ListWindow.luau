@@ -5,13 +5,14 @@
 -- Maus und Touch 1 s Halten, auf dem Gamepad zweimal Drücken (market.md „Eingaben“). Alle Texte kommen vom Aufrufer.
 -- Nur Darstellung; was ein Knopf bewirkt, entscheidet der Aufrufer (Server fragt er selbst).
 
-local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local UiKit = require(script.Parent.UiKit)
 local UiTheme = require(script.Parent.UiTheme)
+local WindowArea = require(script.Parent.WindowArea)
+local WindowManager = require(script.Parent.WindowManager)
 
 export type ButtonSpec = {
 	text: string,
@@ -32,7 +33,7 @@ export type RowSpec = {
 export type Config = {
 	name: string,
 	displayOrder: number,
-	backAction: string,
+	backAction: string, -- nicht mehr genutzt: Esc/B laufen über WindowManager (T-0038)
 	onHidden: (() -> ())?,
 }
 
@@ -71,6 +72,7 @@ local CONFIRM_SECONDS = 3
 local DISABLED_TRANSPARENCY = 0.5
 local PANEL_MAX_WIDTH = 900
 local DIM_TRANSPARENCY = 0.35
+local MIN_VISIBLE = 100
 
 local colors = UiTheme.colors
 local sizes = UiTheme.size
@@ -102,11 +104,12 @@ function ListWindow.new(config: Config): Window
 		BackgroundTransparency = DIM_TRANSPARENCY,
 		Active = true,
 	}, gui)
+	local area, refreshArea = WindowArea.attach(gui, dim)
 	local scaleHolder: Frame = UiKit.new("Frame", {
 		Name = "ScaleHolder",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-	}, dim)
+	}, area)
 	local uiScale: UIScale = UiKit.new("UIScale", { Scale = 1 }, scaleHolder)
 	local panel: Frame = UiKit.new("Frame", {
 		Name = "Panel",
@@ -198,8 +201,11 @@ function ListWindow.new(config: Config): Window
 	local function updateScale()
 		local camera = Workspace.CurrentCamera
 		if camera then
-			uiScale.Scale = UiTheme.scaleFor(camera.ViewportSize.Y)
+			local scale = UiTheme.scaleFor(camera.ViewportSize.Y)
+			uiScale.Scale = scale
+			scaleHolder.Size = UDim2.fromScale(1 / scale, 1 / scale)
 		end
+		refreshArea()
 	end
 
 	local window = {} :: Window
@@ -430,7 +436,7 @@ function ListWindow.new(config: Config): Window
 		end
 		shown = false
 		gui.Enabled = false
-		ContextActionService:UnbindAction(config.backAction)
+		WindowManager.closed(config.name)
 		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
 			GuiService.SelectedObject = nil
 		end
@@ -440,25 +446,36 @@ function ListWindow.new(config: Config): Window
 	end
 
 	function window.show()
-		if shown then
-			return
+		if shown and gui.Enabled then
+			return -- läuft schon; war "shown" gesetzt, das Gui aber aus, wird neu geöffnet
 		end
 		shown = true
-		updateScale()
+		gui.Enabled = true -- zuerst: Fehler in Layout oder Fensterstapel dürfen das Öffnen nie verhindern
+		local ok, err = pcall(function()
+			updateScale()
+			refreshArea()
+			WindowManager.opened(config.name, window.hide) -- Esc und B über den Fensterstapel
+		end)
+		if not ok then
+			warn("[ListWindow] " .. config.name .. ": " .. tostring(err))
+		end
 		gui.Enabled = true
-		ContextActionService:BindActionAtPriority(
-			config.backAction,
-			function(_name: string, state: Enum.UserInputState, _input: InputObject)
-				if state == Enum.UserInputState.Begin then
-					window.hide()
-				end
-				return Enum.ContextActionResult.Sink
-			end,
-			false,
-			Enum.ContextActionPriority.High.Value,
-			Enum.KeyCode.ButtonB,
-			Enum.KeyCode.Escape
-		)
+		task.defer(function()
+			-- Diagnose: unsichtbar kleine Fläche sofort im Output sichtbar machen
+			if
+				shown and (panel.AbsoluteSize.X < MIN_VISIBLE or panel.AbsoluteSize.Y < MIN_VISIBLE)
+			then
+				warn(
+					string.format(
+						"[ListWindow] %s: Fenster zu klein (Panel %s, Fläche %s, Gui %s)",
+						config.name,
+						tostring(panel.AbsoluteSize),
+						tostring(area.AbsoluteSize),
+						tostring(gui.AbsoluteSize)
+					)
+				)
+			end
+		end)
 		task.defer(selectFirst)
 	end
 

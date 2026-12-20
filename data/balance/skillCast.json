@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "source": "T-0019: Einsatz der Zweig-Skills (skills.md). Zahlen und Zuordnungen, die skills.md/skills.json nicht nennen, sind Annahmen. T-0023: alle Annahmen aus D-0017 geprüft (bestätigt, eine korrigiert: combatTriggers, d. h. Kampf beginnt auch durch Basisangriff und erlittenen Schaden; Tabelle in design/systems/skills.md); im Playtest weiter zu prüfen",
   "cooldownToleranceSeconds": 0.1,
   "combatSeconds": 5,
@@ -11,6 +11,34 @@
   "healTickSeconds": 1,
   "dashStopGapStuds": 1,
   "wallClearanceStuds": 2,
+  "resources": {
+    "note": "T-0040/D-0026: Nahkampf-Skills (Zweig melee) verbrauchen Wut, Fernkampf-Skills (ranged) Energie, Magie (magic) weiter Mana. Ausdauer entfaellt als Skill-Ressource. Kosten stehen unveraendert in skills.json und classSkills.json (cost). Kampf = combatSeconds/combatTriggers dieser Datei. Annahmen siehe design/systems/skills.md.",
+    "byBranch": { "melee": "rage", "ranged": "energy", "magic": "mana" },
+    "rage": {
+      "max": 100,
+      "gainBasicHit": 4,
+      "gainSkillHit": 2,
+      "gainHitTaken": { "flat": 3, "perMaxHpFraction": 40, "maxPerHit": 12 },
+      "directHitsOnly": true,
+      "decayPerSecond": 6,
+      "decayOnlyOutOfCombat": true,
+      "atLogin": 0,
+      "atRespawn": 0
+    },
+    "energy": {
+      "max": { "base": 100, "perConstitution": 1, "perDexterity": 0.5 },
+      "regenPerSecond": 20,
+      "regenDelaySeconds": 0.5,
+      "atLoginFraction": 1.0,
+      "atRespawnFraction": 1.0
+    },
+    "legacyStaminaMapping": {
+      "statsJson": "stamina und staminaRegen (stats.json) werden in T-0041 durch resources.energy ersetzt; bis dahin stimmen max-Werte ueberein (check_balance_data.py)",
+      "consumable": "Ausdauertrank (consumables.json, effect stamina) stellt Energie wieder her, nie Wut",
+      "regenBonus": "staminaRegenBonus (Gegenstaende, Klassen-Skill-Zusatzfeld extra): Energie-Regeneration; beim Nahkampf-Zweig Wut-Zuwachs (gainBasicHit, gainSkillHit, gainHitTaken) um denselben Anteil",
+      "restoreFraction": "staminaRestoreFraction (Epos): Energie um den Anteil des Hoechstwerts, Wut um Anteil x max"
+    }
+  },
   "input": {
     "keyboard": ["One", "Two", "Three", "Four", "Five", "Six"],
     "gamepad": {

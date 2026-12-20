@@ -1,6 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "source": "design/systems/skills.md",
+  "d0026": "T-0040/D-0026, Nachtrag D-0027 (Klassen-Skills mit Raengen, Rang-Boni in skillBonuses.json, 10 Raenge): Skillpunkte heissen Gedaechtnispunkte (nur Freischalten), Raenge steigen durch Nutzung (rankUse), Nahkampf nutzt Wut, Fernkampf Energie. Die neuen Felder (memory, rankUse, tiers[].memoryInBranch, branches.*.resourceV2) stehen neben den alten; der heutige Code liest nur die alten. T-0041 stellt um und entfernt die Felder aus legacyFields (siehe design/systems/skills.md, Abschnitt Vertrag fuer T-0041).",
+  "legacyFields": ["ranks.max", "ranks.maxWithoutAffinity", "ranks.costPerRank", "tiers[].pointsInBranch", "branches.*.resource", "rankConvention"],
   "rankConvention": "Werte mit perRank-Zuwachs gelten ab Rang 2: Wert(r) = base + (r - 1) * perRank",
   "points": {
     "perLevel": 1,
@@ -14,11 +16,41 @@
     "maxWithoutAffinity": 3,
     "costPerRank": [1, 1, 1, 2, 2]
   },
+  "memory": {
+    "note": "Gedaechtnispunkte (GP) = bisherige Skillpunkte (points). Einen Skill freischalten kostet unlockCostByTier[tier]; Vergessen gibt die Punkte zurueck. Der Rang bleibt beim Vergessen erhalten.",
+    "unlockCostByTier": [1, 4, 9, 14],
+    "forget": { "goldPerLevel": 2, "freeUntilLevel": 10 },
+    "keepRankOnForget": true,
+    "fullBranchCost": 56
+  },
+  "rankUse": {
+    "note": "D-0026/D-0027: Skill-Raenge 1 bis maxRank durch Einsatz (Zweig-Skills und aktive Klassen-Skills). Rang-XP je gueltigem Einsatz = cooldownWeight x enemyFactor mit cooldownWeight = clamp((Abklingzeit + offsetSeconds) / referenceSeconds, min, max). Rang r ist erreicht bei xpToRank[r] (kumuliert, Index 1 = Rang 1). Kurve bewusst steil: erste Raenge in Minuten, Rang 10 nach rund 100 Stunden Dauereinsatz (Mittelmass braucht wenig Aufwand, Meisterschaft anhaltende Uebung).",
+    "maxRank": 10,
+    "maxRankWithoutAffinity": 5,
+    "xpToRank": [0, 12, 40, 110, 300, 750, 1800, 4200, 9500, 21000],
+    "numericRank": { "fullUntilRank": 5, "stepAfter": 0.5, "note": "Zahlenrang n(r) = r bis fullUntilRank, danach fullUntilRank + (r - fullUntilRank) x stepAfter. Faktor(r) = base + (n(r) - 1) x perRank; targetsByRank wird mit min(r, 5) indiziert; Abklingzeit sinkt nie unter minCooldownFraction x Grundwert" },
+    "minCooldownFraction": 0.5,
+    "bonusRanks": [5, 8, 10],
+    "bonusFile": "data/balance/skillBonuses.json",
+    "classSkills": {
+      "note": "Aktive Klassen-Skills steigen nach denselben Regeln. Primaerwert x (1 + scalePerNumericRank x (n(r) - 1)). Passive Klassen-Skills haben keine Raenge (Annahme, kein Einsatz). Rang-Obergrenze nach Zugang.",
+      "scalePerNumericRank": 0.04,
+      "primaryFields": ["factor", "healFractionOfMaxHp", "absorbFractionOfCasterMaxHp", "absorbFractionOfTargetMaxHp", "value"],
+      "maxRankByAccess": { "main": 10, "sub": 5, "foreign": 5 }
+    },
+    "cooldownWeight": { "referenceSeconds": 6, "offsetSeconds": 1.5, "min": 0.5, "max": 20.0 },
+    "enemy": { "fullFromLevelDelta": -2, "zeroAtLevelDelta": -8, "eliteFactor": 1.5, "bossFactor": 2.0 },
+    "enemyBudgetXp": { "normal": 24, "elite": 60, "boss": 180 },
+    "minSecondsBetweenAwards": 1.0,
+    "engagedStates": ["chase", "attack"],
+    "needsThreatOnPlayer": true,
+    "support": { "windowSeconds": 6, "minMissingHpFraction": 0.1 }
+  },
   "tiers": [
-    { "tier": 1, "pointsInBranch": 0, "minLevel": 1 },
-    { "tier": 2, "pointsInBranch": 5, "minLevel": 10 },
-    { "tier": 3, "pointsInBranch": 12, "minLevel": 25 },
-    { "tier": 4, "pointsInBranch": 20, "minLevel": 40 }
+    { "tier": 1, "pointsInBranch": 0, "memoryInBranch": 0, "minLevel": 1 },
+    { "tier": 2, "pointsInBranch": 5, "memoryInBranch": 1, "minLevel": 10 },
+    { "tier": 3, "pointsInBranch": 12, "memoryInBranch": 5, "minLevel": 25 },
+    { "tier": 4, "pointsInBranch": 20, "memoryInBranch": 14, "minLevel": 40 }
   ],
   "maxActiveSlots": 6,
   "globalCooldownSeconds": 0.5,
@@ -45,6 +77,7 @@
   "branches": {
     "melee": {
       "resource": "stamina",
+      "resourceV2": "rage",
       "attribute": "strength",
       "attributeException": { "faustkaempfer": "dexterity" },
       "skills": {
@@ -120,6 +153,7 @@
     },
     "ranged": {
       "resource": "stamina",
+      "resourceV2": "energy",
       "attribute": "dexterity",
       "skills": {
         "gezielterSchuss": {
@@ -200,6 +234,7 @@
     },
     "magic": {
       "resource": "mana",
+      "resourceV2": "mana",
       "attribute": "intelligence",
       "attributeHealing": "wisdom",
       "skills": {

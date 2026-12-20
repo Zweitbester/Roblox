@@ -9,6 +9,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local UserInputService = game:GetService("UserInputService")
 
+local InputPriority = require(script.Parent.ui.InputPriority)
 local SkillClient = require(script.Parent.SkillClient)
 
 local LOG_PREFIX = "[SkillInput]"
@@ -41,7 +42,7 @@ end
 for slot, name in config.cast.input.keyboard do
 	local key = keyCode(name)
 	if key then
-		ContextActionService:BindAction(
+		ContextActionService:BindActionAtPriority(
 			KEY_ACTION_PREFIX .. slot,
 			function(_actionName: string, state: Enum.UserInputState, _input: InputObject)
 				if state == Enum.UserInputState.Begin then
@@ -50,6 +51,7 @@ for slot, name in config.cast.input.keyboard do
 				return Enum.ContextActionResult.Sink
 			end,
 			false,
+			InputPriority.value,
 			key
 		)
 	end
@@ -61,7 +63,7 @@ for index, name in padKeys do
 	local key = keyCode(name)
 	if key and modifierKey then
 		local modifier: Enum.KeyCode = modifierKey
-		ContextActionService:BindAction(
+		ContextActionService:BindActionAtPriority(
 			PAD_ACTION_PREFIX .. index,
 			function(_actionName: string, state: Enum.UserInputState, _input: InputObject)
 				if state == Enum.UserInputState.Begin then
@@ -73,6 +75,7 @@ for index, name in padKeys do
 				return Enum.ContextActionResult.Sink
 			end,
 			false,
+			InputPriority.value,
 			key
 		)
 	end

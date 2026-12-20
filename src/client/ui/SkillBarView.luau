@@ -137,7 +137,7 @@ function SkillBarView.new(
 	local bottom: Frame = UiKit.new("Frame", {
 		Name = "Bottom",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -EDGE),
+		Position = UDim2.new(0.5, 0, 1, -(EDGE + sizes.expBar)), -- unter der Leiste liegt die EXP-Leiste (T-0038)
 		Size = UDim2.fromOffset(BAR_WIDTH, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,

@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local GatherActionRules = require(ReplicatedStorage.Shared.GatherActionRules)
 local ItemCatalog = require(ReplicatedStorage.Shared.ItemCatalog)
 local ItemText = require(script.Parent.ui.ItemText)
 local UiKit = require(script.Parent.ui.UiKit)
@@ -20,11 +21,18 @@ local gatherSettings: any = require(
 	ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("gathering") :: ModuleScript
 )
 
+local materialData: any = require(
+	ReplicatedStorage:WaitForChild("Data"):WaitForChild("items"):WaitForChild("materials") :: ModuleScript
+)
+
+local TOOL_ATTRIBUTE_PREFIX: string = gatherSettings.tool.attributePrefix
+local MUST_REACH_TIER: boolean = materialData.gathering.toolTierMustBeAtLeastMaterialTier
 local NODE_PROMPT_NAME: string = gatherSettings.nodes.promptName
 local PROCESS_PROMPT_NAME: string = gatherSettings.processing.promptName
 local NODE_FOLDER_NAME: string = gatherSettings.nodes.folder
 local STATION_FOLDER_NAME: string = gatherSettings.processing.stationFolder
 local TOAST_SECONDS: number = gatherSettings.feedback.toastSeconds
+local HOLD_CANCEL_SECONDS = 0.3 -- so lange bleibt der Prompt nach dem Abbruch aus
 local GUI_NAME = "GatherNotice"
 local DISPLAY_ORDER = 6
 local TOAST_WIDTH = 420
@@ -32,6 +40,29 @@ local TOAST_BOTTOM_OFFSET = 150 -- Pixel über dem unteren Rand (über Skill-Lei
 local TOAST_HEIGHT = 44
 
 -- Prompts beschriften ---------------------------------------------------------------------------------------
+
+-- Werkzeug-Vorabprüfung (T-0039): der Server veröffentlicht je Werkzeugart die beste Stufe als Spieler-Attribut.
+-- Fehlt das Attribut (noch nicht geladen), bleibt der Prompt normal; der Server prüft immer selbst.
+local function toolProblem(line: string, tier: number): (string?, string)
+	local def = materialData.lines[line]
+	if def == nil then
+		return nil, ""
+	end
+	local toolId: string = def.gatherTool
+	local best = Players.LocalPlayer:GetAttribute(TOOL_ATTRIBUTE_PREFIX .. toolId)
+	if type(best) ~= "number" then
+		return nil, toolId
+	end
+	local code = GatherActionRules.checkTool(MUST_REACH_TIER, best, tier)
+	return if code == "ok" then nil else code, toolId
+end
+
+local function toolName(toolId: string): string
+	local key = "inv.name.tool." .. toolId
+	local text = UiText.get(key)
+	return if text == key then toolId else text
+end
+local showToast: (text: string, isError: boolean) -> () -- unten definiert
 
 local function labelNode(prompt: ProximityPrompt)
 	local part = prompt.Parent
@@ -44,12 +75,46 @@ local function labelNode(prompt: ProximityPrompt)
 		if type(line) ~= "string" or type(tier) ~= "number" then
 			return
 		end
-		prompt.ActionText = UiText.get("gather.prompt." .. line)
+		local problem, toolId = toolProblem(line, tier)
+		if problem then
+			prompt.ActionText =
+				UiText.get("gather.prompt." .. problem, { tool = toolName(toolId), tier = tier })
+		else
+			prompt.ActionText = UiText.get("gather.prompt." .. line)
+		end
+		prompt.ClickablePrompt = problem == nil
 		prompt.ObjectText = ItemText.stackName(ItemCatalog.stackId("raw", line, tier))
 	end
 	refresh()
 	part:GetAttributeChangedSignal("Line"):Connect(refresh)
 	part:GetAttributeChangedSignal("Tier"):Connect(refresh)
+	Players.LocalPlayer.AttributeChanged:Connect(function(name: string)
+		if string.sub(name, 1, #TOOL_ATTRIBUTE_PREFIX) == TOOL_ATTRIBUTE_PREFIX then
+			refresh()
+		end
+	end)
+	-- Halten ohne Werkzeug: sofort abbrechen (Prompt kurz aus) und den Grund zeigen.
+	prompt.PromptButtonHoldBegan:Connect(function()
+		local line = part:GetAttribute("Line")
+		local tier = part:GetAttribute("Tier")
+		if type(line) ~= "string" or type(tier) ~= "number" then
+			return
+		end
+		local problem, toolId = toolProblem(line, tier)
+		if problem == nil then
+			return
+		end
+		prompt.Enabled = false
+		showToast(
+			UiText.get("gather.fail." .. problem, { tool = toolName(toolId), tier = tier }),
+			true
+		)
+		task.delay(HOLD_CANCEL_SECONDS, function()
+			if part:GetAttribute("Depleted") ~= true then
+				prompt.Enabled = true
+			end
+		end)
+	end)
 end
 
 local function labelProcess(prompt: ProximityPrompt)
@@ -118,7 +183,7 @@ gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local toastUntil = 0
 
-local function showToast(text: string, isError: boolean)
+function showToast(text: string, isError: boolean)
 	toastLabel.Text = text
 	toastLabel.TextColor3 = if isError then UiTheme.colors.error else UiTheme.colors.text
 	toast.Visible = true
@@ -130,12 +195,6 @@ RunService.Heartbeat:Connect(function()
 		toast.Visible = false
 	end
 end)
-
-local function toolName(toolId: string): string
-	local key = "inv.name.tool." .. toolId
-	local text = UiText.get(key)
-	return if text == key then toolId else text
-end
 
 local function rejectedText(code: string, a: string, b: number): string
 	if code == "noTool" then

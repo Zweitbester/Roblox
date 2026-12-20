@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 require(script.Parent.InventoryClient) -- lädt den Stand und meldet die Klassenbücher
+local InputPriority = require(script.Parent.ui.InputPriority)
 local InventoryWindowView = require(script.Parent.ui.InventoryWindowView)
 local UiKit = require(script.Parent.ui.UiKit)
 local UiText = require(script.Parent.ui.UiText)
@@ -53,7 +54,7 @@ button.Text = UiText.get("inv.open") .. " [" .. KEYBOARD_KEY.Name .. "]"
 button.Activated:Connect(toggleInventory)
 buttonGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-ContextActionService:BindAction(
+ContextActionService:BindActionAtPriority(
 	TOGGLE_ACTION,
 	function(_actionName: string, state: Enum.UserInputState, _input: InputObject)
 		if state == Enum.UserInputState.Begin then
@@ -62,6 +63,7 @@ ContextActionService:BindAction(
 		return Enum.ContextActionResult.Sink
 	end,
 	false,
+	InputPriority.value, -- höher als die Standardkamera (I zoomt sonst)
 	KEYBOARD_KEY,
 	GAMEPAD_KEY
 )

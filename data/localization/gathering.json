@@ -4,6 +4,14 @@
   "gather.prompt.herb": { "de": "Pflücken", "en": "Pick" },
   "gather.prompt.hide": { "de": "Häuten", "en": "Skin" },
   "gather.prompt.crystal": { "de": "Schürfen", "en": "Dig" },
+  "gather.prompt.noTool": {
+    "de": "Braucht: {tool}",
+    "en": "Needs: {tool}"
+  },
+  "gather.prompt.toolTooLow": {
+    "de": "Braucht: {tool} ab Stufe {tier}",
+    "en": "Needs: {tool}, tier {tier}+"
+  },
   "gather.prompt.process": { "de": "Veredeln", "en": "Refine" },
   "gather.ok": { "de": "+{amount} {name}", "en": "+{amount} {name}" },
   "gather.processed": {

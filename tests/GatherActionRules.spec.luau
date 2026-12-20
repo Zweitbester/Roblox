@@ -317,4 +317,45 @@ tests["Veredeln: Rohstoffe ergeben die Zutaten des Werkzeugrezepts (3 Barren, 1 
 	Expect.equal(after.stacks["mid.plank.1"], recipe.plank, "Bretter")
 end
 
+-- Werkzeug-Vorabprüfung (T-0039) -------------------------------------------------------------------------------
+
+tests["Vorabprüfung: toolTiers liefert die höchste Stufe je Art"] = function()
+	local state = toolState("ore", 2)
+	local second = assert(ItemCatalog.newTool(items, "pickaxe", 4))
+	state = InventoryTestData.ok(InventoryRules.addItem(items, state, second))
+	local tiers = GatherActionRules.toolTiers(state)
+	Expect.equal(tiers.pickaxe, 4, "Spitzhacke")
+	Expect.isNil(tiers.axe, "keine Axt")
+	Expect.isNil(next(GatherActionRules.toolTiers(InventoryTestData.emptyState())), "leer")
+end
+
+tests["Vorabprüfung: checkTool meldet noTool, toolTooLow, ok"] = function()
+	Expect.equal(GatherActionRules.checkTool(true, nil, 1), "noTool", "kein Werkzeug")
+	Expect.equal(GatherActionRules.checkTool(true, 0, 1), "noTool", "Stufe 0")
+	Expect.equal(GatherActionRules.checkTool(true, 2, 3), "toolTooLow", "zu schwach")
+	Expect.equal(GatherActionRules.checkTool(true, 3, 3), "ok", "gleiche Stufe")
+	Expect.equal(GatherActionRules.checkTool(false, 1, 5), "ok", "Stufe egal")
+end
+
+tests["Vorabprüfung: checkTool stimmt mit pickTool überein"] = function()
+	local empty = InventoryTestData.emptyState()
+	for nodeTier = config.tierMin, config.tierMax do
+		for toolTier = config.tierMin, config.tierMax do
+			local state = toolState("ore", toolTier)
+			local _, pickCode = GatherActionRules.pickTool(config, state, "ore", nodeTier)
+			local tiers = GatherActionRules.toolTiers(state)
+			local code =
+				GatherActionRules.checkTool(config.toolMustReachTier, tiers.pickaxe, nodeTier)
+			Expect.equal(code, if pickCode == "ok" then "ok" else pickCode, "Stufen")
+		end
+		local _, noneCode = GatherActionRules.pickTool(config, empty, "ore", nodeTier)
+		local tiers = GatherActionRules.toolTiers(empty)
+		Expect.equal(
+			GatherActionRules.checkTool(config.toolMustReachTier, tiers.pickaxe, nodeTier),
+			noneCode,
+			"ohne Werkzeug"
+		)
+	end
+end
+
 return tests

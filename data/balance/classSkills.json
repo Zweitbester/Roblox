@@ -16,7 +16,7 @@
     "lowerFactorSecondary": 0.35,
     "rarityPower": { "common": 1.0, "uncommon": 1.1, "rare": 1.2, "epic": 1.3, "legendary": 1.5 },
     "buffUptimeMax": 0.07,
-    "staminaCost": { "base": 8, "perCooldown": 2, "max": 100 },
+    "staminaCost": { "base": 8, "perCooldown": 2, "max": 100, "note": "gilt fuer Wut (melee) und Energie (ranged); Schluessel wird in T-0041 zu resourceCost umbenannt" },
     "manaCost": { "base": 5, "perCooldown": 0.8, "max": 60 },
     "costBand": { "min": 0.5, "max": 1.5 }
   },
@@ -29,7 +29,7 @@
     "bossDebuffFactor": 0.5,
     "note": "Annahmen T-0028: Bodenflaechen ohne rangeStuds werden bis zu dieser Entfernung gesetzt; Flaechen ohne hits wirken einmal (Verlangsamung/Festhalten gelten fuer die Dauer). Annahmen T-0033: Diener suchen Gegner bis summonSearchStuds um den Besitzer und stehen summonSideStuds neben ihm; Fallen pruefen alle trapPollSeconds; Minen liegen im Kreis mineSpreadStuds; Schwaechung wirkt gegen Bosse zu bossDebuffFactor"
   },
-  "rules": { "noSkillRanks": true, "bossControl": "wie skills.json control", "attributeFrom": "Zweig des Skills (skills.json branches.<branch>.attribute)", "heroicSlotLimit": 6 },
+  "rules": { "noSkillRanks": true, "ranksFrom": "D-0027: aktive Klassen-Skills steigen im Rang, Regeln in skills.json rankUse.classSkills, Boni in skillBonuses.json; noSkillRanks gilt nur fuer den heutigen Code und entfaellt in T-0041", "noMemoryCost": true, "resourceByBranch": "skillCast.json resources.byBranch: melee = Wut, ranged = Energie, magic = Mana (D-0026); cost bleibt der Zahlenwert", "bossControl": "wie skills.json control", "attributeFrom": "Zweig des Skills (skills.json branches.<branch>.attribute)", "heroicSlotLimit": 6 },
   "skills": {
     "herausfordern": { "branch": "melee", "kind": "taunt", "cost": 15, "cooldownSeconds": 12, "radiusStuds": 12, "durationSeconds": 4, "bossDurationFactor": 0.5 },
     "schildwall": { "branch": "melee", "kind": "buff", "cost": 25, "cooldownSeconds": 25, "target": "self", "effect": "damageTakenReduction", "value": 0.3, "durationSeconds": 5 },

@@ -8,6 +8,7 @@
     "Es wird automatisch das passende Werkzeug mit der niedrigsten ausreichenden Stufe benutzt (hoehere Stufen bleiben geschont), bei gleicher Stufe das mit mehr Haltbarkeit. Werkzeuge muessen nicht angelegt sein.",
     "Haltbarkeitsverlust: ein Zaehler je Werkzeug (Feld gathers) zaehlt erfolgreiche Sammelvorgaenge; jeder durability-LossEveryNGathers-te kostet einen Punkt.",
     "Veredeln: an jeder Berufsstation (Werkbank, Workspace.CraftStations) per zweitem ProximityPrompt; verarbeitet alle Rohstoffe im Inventar 1 : 1 in das Zwischenprodukt derselben Stufe, kostenlos. Es gibt noch keinen Materialhaendler.",
+    "Werkzeug-Vorabpruefung (T-0039): der Server setzt je Werkzeugart das Spieler-Attribut tool.attributePrefix + toolId auf die hoechste Stufe im Inventar (0 = keines); der Client zeigt daran den Hinweis am Prompt. Fehlt das Attribut, prueft nur der Server.",
     "Eine Sammelstelle ist je Server erschoepft (nicht je Spieler); sie erneuert sich nach nodeRespawnSeconds."
   ],
   "nodes": {
@@ -23,7 +24,8 @@
     "minSecondsBetweenProcessing": 1.0
   },
   "tool": {
-    "brokenYieldFactor": 0.5
+    "brokenYieldFactor": 0.5,
+    "attributePrefix": "GatherTool_"
   },
   "processing": {
     "promptName": "ProcessPrompt",

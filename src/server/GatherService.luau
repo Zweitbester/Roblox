@@ -22,6 +22,7 @@ local Workspace = game:GetService("Workspace")
 
 local GatherActionRules = require(ReplicatedStorage.Shared.GatherActionRules)
 local CharacterService = require(script.Parent.CharacterService)
+local InventoryRules = require(ReplicatedStorage.Shared.InventoryRules)
 local InventoryService = require(script.Parent.InventoryService)
 local RemoteGateway = require(script.Parent.RemoteGateway)
 
@@ -46,6 +47,7 @@ local bound: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local holds: { [Player]: Hold } = {}
 local lastGather: { [Player]: number } = {}
 local lastProcess: { [Player]: number } = {}
+local lastNotice: { [Player]: number } = {}
 
 local function dataModule(folder: string, name: string): any
 	local module = ReplicatedStorage:WaitForChild("Data"):WaitForChild(folder):WaitForChild(name)
@@ -109,6 +111,37 @@ local function setDepleted(part: BasePart, prompt: ProximityPrompt?, depleted: b
 	part:SetAttribute(DEPLETED_ATTRIBUTE, depleted)
 	if prompt then
 		prompt.Enabled = not depleted
+	end
+end
+
+-- Werkzeug-Attribute am Spieler (T-0039): je Werkzeugart die höchste Stufe, 0 = keines. Nur Anzeige für den
+-- Client; beim Start und beim Abschluss des Haltens prüft der Server selbst über pickTool.
+local function publishTools(player: Player, state: InventoryRules.State)
+	local cfg = getConfig()
+	local tiers = GatherActionRules.toolTiers(state)
+	for _, def in cfg.lines do
+		player:SetAttribute(extra.tool.attributePrefix .. def.toolId, tiers[def.toolId] or 0)
+	end
+end
+
+-- Beginnt das Halten ohne passendes Werkzeug, meldet der Server es sofort (Rückfall, falls der Client es nicht
+-- schon selbst verhindert hat).
+local function checkToolAtHoldStart(player: Player, part: BasePart)
+	local cfg = getConfig()
+	local line = part:GetAttribute(LINE_ATTRIBUTE)
+	local tier = part:GetAttribute(TIER_ATTRIBUTE)
+	local state = InventoryService.getState(player)
+	if state == nil or not GatherActionRules.validNode(cfg, line, tier) then
+		return
+	end
+	local tool, code = GatherActionRules.pickTool(cfg, state, line :: string, tier :: number)
+	if tool == nil then
+		local now = os.clock()
+		if GatherActionRules.rateOk(cfg, lastNotice[player], now) then
+			lastNotice[player] = now
+			local def = cfg.lines[line :: string]
+			reject(player, code, def and def.toolId, tier :: number)
+		end
 	end
 end
 
@@ -203,6 +236,9 @@ local function bindNode(part: BasePart)
 	nodePrompt.RequiresLineOfSight = false
 	nodePrompt.Enabled = GatherActionRules.isReady(readyAt[part], os.clock())
 	trackHold(nodePrompt)
+	nodePrompt.PromptButtonHoldBegan:Connect(function(player: Player)
+		checkToolAtHoldStart(player, part)
+	end)
 	nodePrompt.Triggered:Connect(function(player: Player)
 		onGather(player, part, nodePrompt)
 	end)
@@ -365,6 +401,12 @@ function GatherService.start(): ()
 		holds[player] = nil
 		lastGather[player] = nil
 		lastProcess[player] = nil
+		lastNotice[player] = nil
+	end)
+	InventoryService.onEvent(function(eventName: string, data: { [string]: any })
+		if eventName == "Changed" then
+			publishTools(data.player, data.state)
+		end
 	end)
 
 	watchFolder(extra.nodes.folder, considerNode)

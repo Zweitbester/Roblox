@@ -18,7 +18,7 @@
 |---|---|---|
 | STÄ | Stärke | Nahkampfschaden, Traglast |
 | GES | Geschick | Fernkampfschaden, Präzision, Ausweichen, Kritische Treffer |
-| KON | Konstitution | Lebenspunkte, Ausdauer |
+| KON | Konstitution | Lebenspunkte, Energie (Höchstwert) |
 | INT | Intelligenz | Magieschaden (Elemente, Arkan), Mana |
 | WEI | Weisheit | Heilung, Naturmagie, Mana-Regeneration, Magieschutz |
 | CHA | Charisma | Barden-/Unterstützungseffekte, Händlerpreise, Gruppenaura-Reichweite |
@@ -41,8 +41,8 @@
 | Lebenspunkte (LP) | `50 + 10 × KON + Klassen-LP-Faktor × L` | Faktor 6 (Magier) bis 12 (Krieger), siehe `classes.md` |
 | Mana | `30 + 5 × INT + 3 × WEI + 2 × L` | |
 | Mana-Regeneration / s | `1 % von Mana + 0,1 × WEI` | im Kampf halbiert |
-| Ausdauer | `100 + KON + 0,5 × GES` | wächst bewusst wenig; Kosten sind feste Werte |
-| Ausdauer-Regeneration / s | `15` nach 1 s ohne Verbrauch | |
+| Energie (früher Ausdauer) | `100 + KON + 0,5 × GES` | Fernkampf-Ressource (D-0026); wächst bewusst wenig; Kosten sind feste Werte. Wut (Nahkampf) ist fest 100, siehe `skills.md` |
+| Energie-Regeneration / s | `20` nach 0,5 s ohne Verbrauch (D-0026, vorher 15 nach 1 s) | auch im Kampf |
 | Waffengrundschaden `W` | `6 + 1,6 × Gegenstandsstufe` | Gegenstandsstufe ≈ Stufe der Ebene, aus der das Item stammt |
 | Schaden je Treffer | `W × (1 + A / 40) × Skillfaktor × Qualitätsfaktor × Krit × (1 − Schutz)` | Qualitätsfaktor aus `crafting.md` |
 | Heilung | `W_Fokus × (1 + WEI / 40) × Skillfaktor × Qualitätsfaktor` | |

@@ -7,6 +7,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 
 local ClassUi = require(script.Parent.ui.ClassUi)
+local InputPriority = require(script.Parent.ui.InputPriority)
 local SkillBarView = require(script.Parent.ui.SkillBarView)
 local SkillFormat = require(script.Parent.ui.SkillFormat)
 local SkillTreeView = require(script.Parent.ui.SkillTreeView)
@@ -38,7 +39,7 @@ SkillBarView.new(toggleTree, {
 	},
 })
 
-ContextActionService:BindAction(
+ContextActionService:BindActionAtPriority(
 	TOGGLE_ACTION,
 	function(_actionName: string, state: Enum.UserInputState, _input: InputObject)
 		if state == Enum.UserInputState.Begin then
@@ -47,6 +48,7 @@ ContextActionService:BindAction(
 		return Enum.ContextActionResult.Sink
 	end,
 	false,
+	InputPriority.value,
 	KEYBOARD_KEY,
 	GAMEPAD_KEY
 )

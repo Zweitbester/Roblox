@@ -453,9 +453,54 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: level-designer (Daten), gameplay-programmer (Code)
 - Meilenstein: Erster spielbarer Abschnitt (Phase 2)
 - Priorität: hoch (blockiert den Playtest T-0032)
-- Status: Studio: 672 bestanden, CI offen; Playtest-Bestätigung offen
+- Status: erledigt (CI grün, Studio: 672 bestanden); Playtest-Bestätigung offen
 - Grundlage: `production/bugs/B-0001.md`, `B-0002.md`, `B-0003.md`, `production/qa/abnahme-waelder.md`
 - Vertrag: Händler und Stationen werden je Ebene aus neuer Datei `data/world/layerNpcs.json` platziert: `{ "version": 1, "layers": { "<n>": { "vendors": [{ "id", "column", "row" }], "stations": [{ "id", "column", "row" }] } }, "dev": { "<levelName>": { ... } } }`. Spalten und Reihen 1-basiert wie im Parser, Weltposition = Feldmitte über die vorhandene Umrechnung aus KitMapping/`world.json`. Ebene ohne Eintrag = keine Händler und keine Stationen. `id` der Händler = Schlüssel in `vendors.json`, `id` der Stationen = Stations-Id aus `craftingMvp.json`.
 - level-designer: `layerNpcs.json` (über `tools/level/make_waldebenen.py`) für Lindenrast und die Wald-Dörfer sowie `dev.testwelt` (gleiche Stellen wie heute); `layerMonsters.json` so korrigieren, dass jedes `M` eindeutig der gewollten Zone zugeordnet ist (B-0002); `check_levels.py` prüft NPC-Felder (Boden, erreichbar, nicht in Arena/Wand) und gleich große Zonen-Überlappungen.
 - gameplay-programmer: feste Positionen aus `vendors.json`/`craftingMvp.json` durch `layerNpcs.json` ersetzen (Händlerin, Werkbänke, Veredeln-Prompt); SpawnService warnt bei gleich großen überlappenden Zonen; Regressionstests.
 - Akzeptanzkriterien: B-0001 bis B-0003 im Code und in den Daten behoben, Studio-Tests und CI grün, Prüfskripte grün.
+
+### T-0038 – UI aus dem Wald-Playtest: ESC, Chat-Überlappung, EXP-Leiste
+- Agent: ui-ux-designer
+- Status: Studio: 697 bestanden, I und ESC geprüft; CI offen
+- Quelle: `production/qa/playtest-waelder-ergebnis.md` (1, 4, 7)
+- Aufgabe:
+  - ESC (Tastatur) bzw. B (Gamepad) schließt das oberste offene Fenster (Inventar, Händler, Klassen, Skillbaum, Werkbank). Roblox-Menü auf ESC nicht blockieren, wenn kein eigenes Fenster offen ist.
+  - Inventar (und andere Fenster) dürfen den Roblox-Chat nicht überdecken: sichere Bereiche prüfen, auf Handy, Tablet, PC.
+  - EXP-Leiste im HUD: aktuelle Stufe, XP in der Stufe, Erfahrungsschuld (D-0021) sichtbar. Texte über die Lokalisierung.
+- Akzeptanzkriterien: Studio-Tests für reine Logik (z. B. Fensterstapel), CI grün, Prüfschritte im Übergabebericht.
+
+### T-0039 – Sammeln prüft das Werkzeug vor dem Abbauen
+- Agent: gameplay-programmer
+- Status: Studio: 697 bestanden, CI offen
+- Quelle: `production/qa/playtest-waelder-ergebnis.md` (2)
+- Aufgabe: Fehlt das passende Werkzeug (Stufe), zeigt die Sammelstelle das sofort (Hinweis am Prompt, Halten startet nicht). Der Server prüft weiterhin beim Abschluss.
+- Akzeptanzkriterien: Studio-Test für die Prüfung, CI grün.
+
+### T-0040 – Spec: Skill-Ränge durch Nutzung, Gedächtnispunkte, Wut und Energie (D-0026)
+- Agent: game-designer
+- Status: Nachtrag nach D-0027 in Arbeit
+- Aufgabe:
+  - `design/systems/skills.md` umschreiben: Rang-XP je Einsatz (nur bei Treffer/Wirkung, gegen gleichstufige Gegner voll), Ranggrenzen, Schutz gegen Ausnutzen (z. B. kein Rang-XP an Trainingszielen ohne Gegenwehr, Abklingzeit zählt).
+  - Gedächtnispunkte: Herkunft (bisherige Skillpunkte), Kosten je Freischaltung, Vergessen/Zurücksetzen.
+  - Wut: Aufbau durch Treffen und Getroffenwerden, Abbau außerhalb des Kampfes, Höchstwert. Energie: Höchstwert, schnelle Regeneration. Mana unverändert.
+  - Werte in `data/balance/` (skills.json, classSkills.json, skillCast.json), Migration bisher vergebener Punkte beschreiben.
+- Akzeptanzkriterien: Spec und Daten konsistent, `tools/balance/check_balance_data.py` grün; Vertrag für T-0041 im Übergabebericht.
+
+### T-0041 – Umsetzung: Skill-Ränge durch Nutzung, Wut und Energie
+- Nebenbei: `NpcWorld.positions` warnt fälschlich „unbekannt“, weil CraftService und InventoryService jeweils nur ihre Hälfte übergeben (harmlos, Warnung bereinigen).
+- Hinweis: Vertrag nach D-0027 aktualisiert (T-0040 Nachtrag erledigt, siehe production/handoffs/T-0040.md); kann starten.
+- Agent: gameplay-programmer (Logik), ui-ux-designer (Ressourcenbalken, Skillbaum)
+- Status: offen (T-0040 fertig, Vertrag in production/handoffs/T-0040.md)
+- Aufgabe: Skill-Code, Ressourcen Wut/Energie, Profil-Migration (neue Version), Skillbaum auf Gedächtnispunkte, Balken in der Skill-Leiste.
+- Akzeptanzkriterien: Studio-Tests, CI grün, Migration aus Profil v6 getestet.
+
+### T-0042 – Gegner finden Wege zu erhöhten Spielern (später)
+- Agent: gameplay-programmer
+- Status: später (Mensch: „kann später angepasst werden")
+- Quelle: `production/qa/playtest-waelder-ergebnis.md` (3)
+- Aufgabe: Steht ein Spieler auf einer Mauer, die Gegner nicht erreichen, darf er nicht gefahrlos angreifen können (z. B. Fernangriff des Gegners, Rückzug mit Heilung, Mauerkanten unbegehbar machen).
+
+### T-0043 – Besondere Skill-Effekte nach Statpunkten und Stufe (später)
+- Agent: game-designer, danach gameplay-programmer
+- Status: später (D-0026)
