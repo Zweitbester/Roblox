@@ -1,6 +1,6 @@
 # Audio-Stil: Klangbild, Lautheit, Mix
 
-> Stand 2026-12-18 · Ticket T-0021 (Teil Audio) · Quellen: `design/concept-brief.md`, `design/world/world-plan.md`, `design/world/themes/01-waelder.md` bis `10-hoelle.md`, `CLAUDE.md`
+> Stand 2026-12-21 · Tickets T-0021 (Teil Audio), T-0031 (Wald-SFX: Abschnitte 5a und 7a) · Quellen: `design/concept-brief.md`, `design/world/world-plan.md`, `design/world/themes/01-waelder.md` bis `10-hoelle.md`, `CLAUDE.md`
 > Gepflegt von sound-designer (SFX, Mix) und composer (Musik-Umsetzung). Lizenzen: `design/audio/licenses.md`. Ereignis-Liste: Abschnitt 10, Übergabe an gameplay-programmer.
 
 ## 1. Grundsätze
@@ -66,6 +66,8 @@ Messung: Peak am Sample-Maximum, RMS über die aktive Länge, Lautheit (LUFS) na
 | F Umwelt-Loop | Ambience, Wind, Regen, Ruinenhall | 30 bis 60 s | – | −3 dBFS | −26 LUFS integriert | – |
 | G Musik | Themen-Loop, Hauptstadt, Boss | 60 bis 120 s | – | −1 dBTP | −16 LUFS integriert | – |
 
+**5a Untergruppe B-leise (Bq, seit T-0031):** Sehr häufige oder nebensächliche UI-Klänge (Fenster auf/zu, „Ressource fehlt“, Takt-Tick im Minispiel) sind um 4 dB leiser als Klasse B: Peak −10 dBFS, RMS −26 dBFS, Länge max. 0,3 s, 1 Variante, PlaybackSpeed 0,98 bis 1,02. Sie gehören in dieselbe SoundGroup `UI`. Begründung: Sie laufen bei jedem Fensterwechsel bzw. mehrmals pro Sekunde und dürfen nie die Kampf-Rückmeldung verdecken (Grundsatz 3).
+
 **Regeln**
 - Gefahr-Sounds (D) sind klanglich eindeutig: gleicher Klang nur für eine Gefahrenart. Die Varianz wird zugunsten der Erkennbarkeit gestrichen.
 - Häufige Sounds (A, B) liegen immer unter den markanten (E). Die Klassen werden in der Lautheit gestaffelt, nicht nur über die Lautsprecherlautstärke.
@@ -102,6 +104,46 @@ Messung: Peak am Sample-Maximum, RMS über die aktive Länge, Lautheit (LUFS) na
 - Räumlich gespielte SFX als Mono-Dateien (Annahme: Roblox ortet Stereo nicht sauber, zu prüfen im Studio-Test).
 - Ambience und Musik sind 2D (in der SoundGroup ohne Positions-Bezug). Sie stehen als Stereo bereit.
 
+## 7a. Mix mit der neuen Audio-API (AudioPlayer, AudioEmitter, AudioListener, Wire)
+
+Roblox empfiehlt für neue Projekte die Audio-API statt `Sound`/`SoundGroup`. Die Mix-Gruppen aus Abschnitt 7 bleiben fachlich gleich (Master, Musik, Ambience, SFX, UI); nur die Umsetzung ändert sich. Dies ist reine Vorgabe für den gameplay-programmer, kein Code. Eigenschaftsnamen und das Verhalten der Effekte sind vor der Umsetzung im Studio gegen die aktuelle Roblox-Dokumentation zu prüfen (offener Punkt 8).
+
+**Bausteine und Entsprechung**
+
+| Bisher | Neu | Aufgabe |
+|---|---|---|
+| `Sound` (Wiedergabe) | `AudioPlayer` (`AssetId`, `Looping`, `PlaybackSpeed`, `Volume`, `Play()`/`Stop()`) | spielt die Datei ab, hat nur einen Ausgang |
+| `Sound` an Part/Attachment (3D) | `AudioPlayer` → `AudioEmitter` (als Kind des Parts/Attachments) | bringt das Signal an einen Ort in der Welt |
+| Zuhörer (Kamera, implizit) | `AudioListener` (an der Kamera oder dem Charakterkopf) | nimmt alle Emitter in Reichweite auf, räumlich gemischt |
+| Lautsprecher (implizit) | `AudioDeviceOutput` | gibt das Ergebnis aus |
+| `SoundGroup` | `AudioFader` (Lautstärke der Gruppe) plus Effekt-Instanzen | eine Gruppe = ein Fader |
+| `SoundEffect`s | `AudioCompressor`, `AudioEqualizer`, `AudioReverb`, `AudioEcho`, `AudioLimiter` u. a. | Effektkette zwischen Fadern |
+| `SoundId`/`Parent`-Zuweisung | `Wire` (`SourceInstance` → `TargetInstance`) | verbindet jeden Ausgang mit einem Eingang |
+
+**Gruppenbaum als Wire-Netz (Vorschlag)**
+
+```
+AudioFader "Master"  -> AudioDeviceOutput
+  AudioFader "Musik"      -> Master     (Effekt: AudioEqualizer)
+  AudioFader "Ambience"   -> Master     (je Ambience-Quelle höchstens ein Effekt, z. B. AudioReverb)
+  AudioFader "SFX"        -> Master     (Effekte: AudioCompressor, AudioEqualizer)
+  AudioFader "UI"         -> Master
+```
+
+Die Gruppen-Fader und Effekte entstehen einmal beim Start des Clients (z. B. im Ordner `SoundService.AudioMix`) und bleiben bestehen. Jeder Fader ist Ziel mehrerer Wires. Die Regler der Einstellungen (Abschnitt 9) setzen nur `Volume` der Fader.
+
+**Wiedergabe 2D (Musik, Ambience, UI, Signaturen ohne Ortsbezug):** `AudioPlayer` → `Wire` → Gruppen-Fader. Kein Emitter, kein Listener. Beispiele: Level-Up, Fenster, Kauf, Wald-Ambience, Musik.
+
+**Wiedergabe 3D (Gegner- und Treffer-Sounds, Sammeln, Werkbank):** `AudioPlayer` → `Wire` → `AudioEmitter` am Part/Attachment des Ereignisses. Ein einziger `AudioListener` an der Kamera → `Wire` → Fader `SFX`. So laufen alle räumlichen SFX durch dieselbe Kompressor-/EQ-Kette wie im bisherigen Entwurf. Der Emitter ersetzt `RollOffMode`/`RollOffMin/MaxDistance`: Entfernungsdämpfung des Emitters so einstellen, dass sie 8 Studs (voller Pegel) bis 80 Studs (unhörbar) entspricht (Werte aus Abschnitt 7, im Playtest prüfen). Räumliche Dateien bleiben Mono (Abschnitt 7).
+
+**Einmal-Sounds:** Je Ereignis einen `AudioPlayer` (mit Emitter) erzeugen, `Play()`, am Ende der Datei (`Ended`) samt Wires zerstören, oder einen kleinen Pool je Klasse wiederverwenden. Das Limit „höchstens 8 gleichzeitig je Klasse A und C“ (Abschnitt 5) gilt unverändert, der Pool setzt es um.
+
+**Zufall:** `PlaybackSpeed` des `AudioPlayer` wird je Klasse gestreut (Tabelle Abschnitt 5), Variante per Zufall aus der Liste in `design/audio/sound-list.md`.
+
+**Ducking (Boss-Stinger):** `Volume` der Fader `Musik` und `Ambience` für die Dauer des Stingers um ca. 3 dB absenken (Abschnitt 4), danach über 0,5 s zurück.
+
+**Zusammenspiel mit altem Stand:** Bis zur Umstellung bleiben Abschnitt 7 und die Zuordnung `SoundGroup` in `sound-list.md` gültig; die Spalte „Gruppe“ nennt in beiden Fällen dieselbe Gruppe.
+
 ## 8. Formate, Längen, Dateinamen
 
 - **Format Upload:** OGG (Vorbis). Render intern 48 kHz, 24 Bit (Zwischenformat nicht in den Upload).
@@ -111,7 +153,8 @@ Messung: Peak am Sample-Maximum, RMS über die aktive Länge, Lautheit (LUFS) na
   - `sfx_<klasse>_<name>_<nn>.ogg` (z. B. `sfx_a_schritt_holz_01.ogg`)
   - `amb_<thema>_<tag|nacht>.ogg` (z. B. `amb_03_jungle_tag.ogg`)
   - `mus_<thema>_<name>.ogg` (z. B. `mus_05_berge_haupt.ogg`)
-  - `sig_<signatur>.ogg` für die gemeinsamen Signaturen aus Abschnitt 2
+  - `sig_<signatur>.ogg` für die gemeinsamen Signaturen aus Abschnitt 2 (mit Varianten je Zustand: `sig_<signatur>_<nn>.ogg`)
+  - Das Klassenkürzel im Namen ist der Buchstabe der Klasse in Kleinbuchstaben; B-leise trägt `b` (`sfx_b_fenster_auf_01.ogg`).
 - **Ablage:** Rezepte in `tools/audio/sfx/`, Ergebnisse in `assets/audio/sfx/`. Musik ist Sache des composer (`assets/audio/music/`).
 
 ## 9. Grenzen für Handy, Tablet und Konsole
@@ -156,5 +199,6 @@ Messung: Peak am Sample-Maximum, RMS über die aktive Länge, Lautheit (LUFS) na
 4. **Lautheitsziele** nach Playtest auf echtem Handy (Mensch) nachziehen.
 5. **Tonarten und Instrumente** der Themen: composer bestätigt oder ändert. Es gibt keine Melodien in diesem Dokument.
 6. **Gewalt-Darstellung** und Altersfreigabe: Mensch entscheidet (Gore und Schrei-Ersatz sind ausgeschlossen, bis entschieden ist).
-7. **Ereignisliste** (Abschnitt 10) mit gameplay-programmer abgleichen. Daraus entsteht `design/audio/sound-list.md` (Asset-IDs trägt der Mensch nach dem Upload ein).
-8. **Entscheidungen** mit Tragweite (Klassen-Lautheit, gemeinsame Signaturen) per Teamlead in `production/DECISIONS.md` eintragen.
+7. **Ereignisliste** (Abschnitt 10) mit gameplay-programmer abgleichen. `design/audio/sound-list.md` ist seit T-0031 angelegt (Asset-IDs trägt der Mensch nach dem Upload ein); Abgleich der Hooks mit dem gameplay-programmer steht aus.
+8. **Audio-API:** Eigenschaftsnamen und Verhalten von `AudioPlayer`, `AudioEmitter` (Entfernungsdämpfung), `AudioListener`, `Wire` und der Effekt-Instanzen im Studio gegen die aktuelle Dokumentation prüfen, bevor Abschnitt 7a umgesetzt wird.
+9. **Entscheidungen** mit Tragweite (Klassen-Lautheit, gemeinsame Signaturen) per Teamlead in `production/DECISIONS.md` eintragen.

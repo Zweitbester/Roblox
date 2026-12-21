@@ -1,0 +1,102 @@
+# Musik-Render in GitHub Actions (D-0028).
+# Die Windows-Anwendungssteuerung blockiert libfluidsynth-3.dll lokal; deshalb rendert
+# dieser Workflow die Stuecke tools/audio/music/mus_*.py unter Linux mit FluidSynth und
+# stellt die OGG-Dateien als Artefakt "music-ogg" bereit. Der Mensch laedt es herunter
+# und legt es nach assets/audio/music/ (Anleitung: production/handoffs/D-0028-music-ci.md).
+# Keine Secrets, nur Lesezugriff, kein Commit/Push durch den Workflow.
+name: Music
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/audio/music/**"
+      - "tools/audio/soundfonts/**"
+      - "tools/build/music_ci.py"
+      - "tools/requirements.txt"
+      - ".github/workflows/music.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: music-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Musik rendern (FluidSynth, ffmpeg)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: Repository auschecken (mit Git LFS fuer den SoundFont)
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - name: SoundFont pruefen (kein LFS-Zeiger)
+        run: |
+          set -euo pipefail
+          sf2=tools/audio/soundfonts/GeneralUser-GS.sf2
+          size=$(stat -c %s "$sf2")
+          magic=$(head -c 4 "$sf2")
+          echo "SoundFont: ${size} Bytes, Kennung '${magic}'"
+          if [ "$magic" != "RIFF" ] || [ "$size" -lt 1000000 ]; then
+            echo "::error file=${sf2},title=SoundFont ungueltig::Datei ist kein SF2 (RIFF) oder zu klein (${size} Bytes). LFS-Objekt nicht geladen?"
+            exit 1
+          fi
+
+      - name: FluidSynth und ffmpeg installieren
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fluidsynth ffmpeg python3-venv
+          fluidsynth --version | head -n 2
+          ffmpeg -hide_banner -version | head -n 1
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -i libvorbis
+          python3 --version
+
+      - name: Python-Umgebung anlegen
+        run: |
+          set -euo pipefail
+          # Ubuntu-System-Python ist "externally managed" -> eigene venv.
+          # ubuntu-latest liefert Python 3.12; bei anderer Version nur Hinweis.
+          case "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" in
+            3.12) ;;
+            *) echo "::warning title=Python-Version::System-Python ist nicht 3.12 ($(python3 --version))" ;;
+          esac
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --upgrade pip
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet -r tools/requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" -c "import numpy, scipy, soundfile, pretty_midi, pyloudnorm; print('Python-Pakete OK')"
+
+      - name: Musik rendern
+        id: render
+        run: |
+          set -euo pipefail
+          # Nur frisch gerenderte Dateien ins Artefakt (keine LFS-Altbestaende).
+          rm -rf assets/audio/music
+          "$RUNNER_TEMP/venv/bin/python" tools/build/music_ci.py render
+
+      - name: Messwerte zusammenfassen
+        if: ${{ !cancelled() }}
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" tools/build/music_ci.py summary
+
+      - name: Dateien auflisten
+        if: ${{ !cancelled() && hashFiles('assets/audio/music/*.ogg') != '' }}
+        run: ls -l assets/audio/music
+
+      - name: Musik als Artefakt hochladen
+        if: ${{ !cancelled() && hashFiles('assets/audio/music/*.ogg') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: music-ogg
+          path: |
+            assets/audio/music/*.ogg
+            assets/audio/music/loops.json
+          if-no-files-found: error
+          retention-days: 30

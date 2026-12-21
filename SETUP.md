@@ -22,7 +22,7 @@ Hinweis: Die Windows-Anwendungssteuerung kann diese `.exe`-Dateien blockieren. D
 
 ## 4. Python-Umgebung (Asset-Skripte)
 ```
-py -3.11 -m venv .venv
+py -3 -m venv .venv
 .venv/Scripts/python -m pip install -r tools/requirements.txt
 .venv/Scripts/python -m pip install -r tools/requirements-3d.txt
 ```

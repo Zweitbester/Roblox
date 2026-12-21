@@ -391,7 +391,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: narrative-designer, composer, sound-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: in Arbeit (Texte); Audio wartet auf .venv
+- Status: Texte und SFX fertig (Hörtest offen); Musik: Rendern in CI (D-0028) in Arbeit
 - Abhängig von: –
 - Kontext lesen: `design/world/themes/` (Wälder), `design/audio-style.md`, `data/localization/`
 - Ziel: Tutorial- und Ortstexte, Gegner- und Item-Namen (de/en) in der Lokalisierung, englische Texte aus T-0017/T-0019 prüfen; Musik (Lindenrast, Wald, Boss) und Wald-SFX nach `assets/audio/`
@@ -507,16 +507,16 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 
 ### T-0044 – Namen und Beschreibungen der Klassen-Skills
 - Agent: narrative-designer
-- Status: Studio: 759 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 759 bestanden)
 - Aufgabe: `skill.<id>.name` und `.desc` für alle Klassen-Skills (`data/balance/classSkills.json`) in `data/localization/` (de/en). Die UI zeigt bisher Ersatznamen aus der Id (T-0041-ui).
 
 ### T-0045 – Klassen-Skill-Ränge und Freischaltung im Client
 - Agent: gameplay-programmer, danach ui-ux-designer
-- Status: Studio: 759 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 759 bestanden)
 - Aufgabe: Freischalt-Ränge (`unlockRanks`) und Rang je Klassen-Skill im `ClassView` liefern; Klassenfenster zeigt „ab Rang n“ statt „noch gesperrt“. Klären und umsetzen, wie Klassen-Skills auf Slots kommen (Skillbaum oder Klassenfenster).
 - Daneben (klein, game-designer): `rankUse.support.threatRadiusStuds` = 40 bestätigen; `stats.json derived.stamina/staminaRegen` entfernen, nachdem `forest_balance.py` und `skill_progress_sim.py` umgestellt sind.
 
 ### T-0046 – Sound und Symbole für Ränge und Ressourcen (später)
 - Agent: sound-designer, pixel-artist
-- Status: später
+- Status: Audio erledigt in T-0031 (SFX); Symbole (pixel-artist) später
 - Aufgabe: kurzer Klang bei Rangaufstieg, leiser Ton „Ressource fehlt“, Klänge Fenster auf/zu und Stufenaufstieg; Symbole für Wut, Energie, Mana, EP, Schuld.

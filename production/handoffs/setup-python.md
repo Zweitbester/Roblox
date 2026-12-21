@@ -1,0 +1,25 @@
+# Übergabe setup-python – Schritt 7 von install_tools.ps1 findet das neueste Python ab 3.11
+- Agent: build-release-engineer
+- Ergebnis: erledigt (Syntax geprüft, Interpreter-Suche testweise gelaufen; Schritt 7 selbst nicht ausgeführt, das macht der Mensch)
+- Geänderte/neue Dateien:
+  - tools/setup/install_tools.ps1 – Schritt 7 neu; neue Hilfsfunktionen `Get-PythonInfo`, `Find-Python`; neuer Parameter `-PythonVersion`; Status `Warnung` (gelb, zählt nicht als Fehler)
+  - production/handoffs/setup-python.md – dieser Bericht
+- Akzeptanzkriterien:
+  - Neueste installierte Version ab 3.11 wird genutzt: erfüllt. Kandidaten aus `py -0p` (Free-threaded-Builds wie 3.14t werden übersprungen), Rückfall `py -3`, dann `python`/`python3` im PATH (Store-Platzhalter unter `WindowsApps` werden nicht gestartet). Jeder Kandidat wird mit `-c "import sys..."` geprüft, der höchste Wert gewinnt. Test auf dem Rechner (nur Lesen): Treffer `3.15.0 final`, `C:\Python315\python.exe`.
+  - Version wird vor dem Anlegen der `.venv` gemeldet: erfüllt (`Verwende Python 3.15.0 (final): <Pfad>`, dazu Zeile `Python OK` in der Zusammenfassung). Eine vorhandene `.venv` meldet ihre Version ebenfalls; startet ihr Python nicht mehr, kommt ein Fehler mit dem Hinweis, den Ordner `.venv` zu löschen (das Skript löscht nichts).
+  - Klare Anleitung bei fehlendem Python: erfüllt. Ausgegeben werden gefundene Interpreter (z. B. zu alte), Download-Link python.org bzw. `winget install Python.Python.3.13`, Hinweis auf `py -0p` und den erneuten Start.
+  - Versionsgrenzen in `tools/requirements.txt`: keine vorhanden (alle Pakete ungepinnt: ruff, Pillow, numpy, scipy, soundfile, pretty_midi, mido, pyloudnorm). `pyproject.toml` verlangt nur `requires-python >= 3.11`. Kollisionen durch Pins sind also ausgeschlossen. Das Risiko bei 3.15 sind fehlende Wheels (vor allem scipy, numpy, Pillow, soundfile/cffi).
+  - Verständliche pip-Meldung: erfüllt. Scheitert die Sammelinstallation, installiert das Skript die Pakete einzeln und nennt das fehlerhafte Paket (`pip <Paket>` in der Zusammenfassung) samt Hinweis auf fehlende Wheels und Abhilfe.
+  - `soundfile` nur Warnung: erfüllt. Scheitert nur `soundfile` (Installation oder Import), steht `Warnung` mit dem Hinweis auf den `wave`-Ausweg; Exitcode bleibt 0.
+  - Zusätzlich: Import-Test aller Pakete nach der Installation (erkennt installierte, aber nicht ladbare Pakete).
+  - Syntaxprüfung `[Parser]::ParseFile`: ohne Fehler. Datei weiter UTF-8 mit BOM, LF.
+- Getroffene Annahmen:
+  - Neuer optionaler Parameter `-PythonVersion 3.13` (über `install_tools.cmd -WithPython -PythonVersion 3.13` nutzbar), damit bei mehreren Installationen nicht zwingend die neueste gewählt wird. Ohne Angabe gilt immer die neueste.
+  - Es gibt keine Python-Obergrenze; 3.15 wird zugelassen. Ab 3.14 erscheint ein gelber Hinweis auf mögliche Wheel-Lücken.
+- Offene Punkte / Risiken:
+  - Der Mensch muss `install_tools.cmd -WithPython` erneut starten. Erwartung: Python 3.15.0 wird gewählt; pip-Erfolg für scipy/numpy/Pillow auf 3.15 ist ungeprüft (ich habe bewusst nichts installiert oder heruntergeladen). Scheitert ein Paket, nennt das Skript es. Der verlässlichste Ausweg ist Python 3.12/3.13 parallel zu installieren, `.venv` zu löschen und mit `-PythonVersion 3.13` zu starten.
+  - Die Suche nach `py -0p` setzt eine Ausgabe der Form `-V:3.15 * C:\...\python.exe` voraus (so beim Menschen gesehen).
+  - `SETUP.md` Abschnitt 4 nennt noch `py -3.11 -m venv .venv` (nicht mein Bereich, nicht geändert); ebenso steht `py -3.11` in `production/BACKLOG.md` (T-0003-Beschreibung, `production/handoffs/T-0003.md`). Vorschlag: `py -3 -m venv .venv` bzw. Verweis auf `install_tools.cmd -WithPython`.
+  - Nicht committet.
+- Vorschlag für Folge-Tickets (Agent + Ziel):
+  - systems-programmer/Teamlead: `SETUP.md` Abschnitt 4 anpassen (kleine Änderung).

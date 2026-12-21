@@ -24,7 +24,7 @@ Du delegierst Fach-Arbeit an die Subagenten in `.claude/agents/`. Du schreibst s
 - Werkzeuge (Rojo, StyLua, Selene) werden mit Rokit installiert (`rokit.toml`), Einrichtung per `install_tools.cmd`; sie liegen in `%USERPROFILE%\.rokit\bin` (in Git Bash ggf. `export PATH="$HOME/.rokit/bin:$PATH"`)
 - 3D: Low-Poly-Modelle per Blender-Python-Skript (`bpy`) headless, Export als `.fbx` oder `.glb` nach `assets/models/`, Import über den 3D-Importer von Studio (Mensch)
 - 2D (UI, Icons, Decals, Thumbnails): Python/Pillow, SVG + Inkscape-CLI
-- Audio: Python (numpy) für SFX, MIDI (pretty_midi) + FluidSynth für Musik, SoX/ffmpeg zur Nachbearbeitung, Ausgabe OGG/MP3
+- Audio: Python (numpy) für SFX, MIDI (pretty_midi) + FluidSynth für Musik, SoX/ffmpeg zur Nachbearbeitung, Ausgabe OGG/MP3. FluidSynth ist lokal von der App-Steuerung blockiert: Musik rendert GitHub Actions (D-0028)
 - Versionierung: Git, Binärdateien über Git LFS
 
 ## Lokale Umgebung (Windows)

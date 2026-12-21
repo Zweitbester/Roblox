@@ -12,6 +12,14 @@
 - Folgen:
 ```
 
+### D-0028 – Musik wird in GitHub Actions gerendert; SFX-Konventionen
+- Datum: 2026-12-21
+- Entscheider: Mensch (Rendern in CI), Teamlead (SFX-Konventionen aus T-0031)
+- Entscheidung:
+  - Die Intelligente App-Steuerung blockiert `libfluidsynth-3.dll` (Code Integrity 3077). Musik wird deshalb wie Selene (D-0014) in GitHub Actions unter Linux mit FluidSynth gerendert; die OGG-Dateien kommen als Artefakt zurück. Lokal wird FluidSynth nicht verwendet und nicht umgangen.
+  - SFX: neue Lautheits-Untergruppe „B-leise“ (Peak −10 dBFS, RMS −26 dBFS) für Fenster, „Ressource fehlt“, Takt; Dateinamen-Schema `sfx_<klasse>_<ereignis>_NN`, `sig_*` für Signaturen, `amb_*` für Ambience (siehe `design/audio-style.md`).
+- Betrifft: `.github/workflows/`, `tools/audio/music/`, `design/audio-style.md`, `CLAUDE.md` (Audio-Zeile)
+
 ### D-0027 – Auch Klassen-Skills steigen im Rang, Rang-Boni, steile Rangkurve
 - Datum: 2026-12-20
 - Entscheider: Mensch (Antwort auf offene Fragen aus T-0040)

@@ -9,13 +9,18 @@
     Lädt selbst nur das Rokit-Release von github.com herunter; die übrigen Werkzeuge installiert Rokit.
     "selene generate-roblox-std" lädt zusätzlich die aktuelle Roblox-API-Beschreibung aus dem Internet.
 .PARAMETER WithPython
-    Zusätzlich .venv mit "py -3.11" anlegen (falls es fehlt) und tools/requirements.txt installieren.
+    Zusätzlich .venv mit dem neuesten installierten Python ab 3.11 anlegen (falls es fehlt)
+    und tools/requirements.txt installieren. Gesucht wird über "py -0p", Rückfall "python" im PATH.
+.PARAMETER PythonVersion
+    Optional, nur mit -WithPython: bevorzugte Python-Version, z. B. 3.13 (statt der neuesten).
 .EXAMPLE
     .\tools\setup\install_tools.ps1
     .\tools\setup\install_tools.ps1 -WithPython
+    .\tools\setup\install_tools.ps1 -WithPython -PythonVersion 3.13
 #>
 param(
-    [switch]$WithPython
+    [switch]$WithPython,
+    [string]$PythonVersion = ''
 )
 
 $ErrorActionPreference = 'Continue'
@@ -36,7 +41,7 @@ function Add-Result {
     $Results.Add([pscustomobject]@{ Schritt = $Schritt; Status = $Status; Detail = $Detail })
     $farbe = 'Red'
     if ($Status -eq 'OK') { $farbe = 'Green' }
-    if ($Status -eq 'übersprungen') { $farbe = 'Yellow' }
+    if ($Status -eq 'übersprungen' -or $Status -eq 'Warnung') { $farbe = 'Yellow' }
     Write-Host ("[{0}] {1}: {2}" -f $Status, $Schritt, $Detail) -ForegroundColor $farbe
 }
 
@@ -101,7 +106,79 @@ function Get-ToolVersion {
     }
 }
 
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+# Fragt Version eines Python-Interpreters ab. Gibt $null zurück, wenn er nicht startet.
+function Get-PythonInfo {
+    param([string]$Exe)
+    try {
+        $out = & $Exe '-c' 'import sys;print(sys.version_info[0],sys.version_info[1],sys.version_info[2],sys.version_info[3])' 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { return $null }
+        $zeile = ($out -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 1)
+        if ($zeile -match '^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\w+)\s*$') {
+            return @{
+                Exe     = $Exe
+                Version = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+                Stufe   = $Matches[4]
+            }
+        }
+    } catch { }
+    return $null
+}
+
+# Sucht installierte Python-Interpreter (py -0p, py -3, python im PATH) und wählt den neuesten ab 3.11.
+# Mit $Bevorzugt (z. B. '3.13') wird nur diese Haupt.Neben-Version genommen.
+# Rückgabe: @{ Best = <Info oder $null>; Gefunden = <Liste aller lauffähigen Interpreter> }
+function Find-Python {
+    param([string]$Bevorzugt = '')
+    $mindest = [version]'3.11'
+    $kandidaten = New-Object System.Collections.Generic.List[string]
+
+    $py = Resolve-Tool 'py'
+    if ($py) {
+        try {
+            $zeilen = (& $py '-0p' 2>&1 | Out-String) -split "`r?`n"
+            foreach ($zeile in $zeilen) {
+                # Beispiel: " -V:3.15 *        C:\Python315\python.exe"
+                if ($zeile -match '^\s*-V:(\S+)\s+(?:\*\s+)?([A-Za-z]:\\.+\.exe)\s*$') {
+                    $tag = $Matches[1]
+                    $pfad = $Matches[2].Trim()
+                    # Free-threaded-Builds (z. B. 3.14t) überspringen
+                    if ($tag -match '^(?:[^/]+/)?\d+\.\d+t') { continue }
+                    $kandidaten.Add($pfad)
+                }
+            }
+        } catch { }
+        if ($kandidaten.Count -eq 0) {
+            try {
+                $exe = ([string](& $py '-3' '-c' 'import sys;print(sys.executable)' 2>&1 | Select-Object -Last 1)).Trim()
+                if ($LASTEXITCODE -eq 0 -and $exe -and (Test-Path -LiteralPath $exe)) { $kandidaten.Add($exe) }
+            } catch { }
+        }
+    }
+    foreach ($name in @('python', 'python3')) {
+        $pfad = Resolve-Tool $name
+        # Store-Platzhalter (WindowsApps) nicht ausführen; echte Installationen findet "py -0p".
+        if ($pfad -and $pfad -notmatch '\\WindowsApps\\') { $kandidaten.Add($pfad) }
+    }
+
+    $gefunden = @()
+    $gesehen = @{}
+    foreach ($k in $kandidaten) {
+        if ($gesehen.ContainsKey($k.ToLowerInvariant())) { continue }
+        $gesehen[$k.ToLowerInvariant()] = $true
+        $info = Get-PythonInfo $k
+        if ($info) { $gefunden += , $info }
+    }
+
+    $passend = @($gefunden | Where-Object { $_.Version -ge $mindest })
+    if ($Bevorzugt) {
+        $passend = @($passend | Where-Object { ('{0}.{1}' -f $_.Version.Major, $_.Version.Minor) -eq $Bevorzugt })
+    }
+    $best = $null
+    if ($passend.Count -gt 0) { $best = $passend | Sort-Object { $_.Version } -Descending | Select-Object -First 1 }
+    return @{ Best = $best; Gefunden = $gefunden }
+}
+
+[Net.ServicePointManager]::SecurityProtocol =[Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 Write-Host "Projektwurzel: $ProjectRoot"
 
@@ -244,26 +321,115 @@ Write-Step 'Schritt 7: Python-Umgebung (nur mit -WithPython)'
 if (-not $WithPython) {
     Add-Result 'Python' 'übersprungen' 'ohne -WithPython'
 } else {
-    $py = Resolve-Tool 'py'
     $venvDir = Join-Path $ProjectRoot '.venv'
     $venvPy = Join-Path $venvDir 'Scripts\python.exe'
     $req = Join-Path $ProjectRoot 'tools\requirements.txt'
-    if (-not $py) {
-        Add-Result 'Python' 'Fehler' 'Python-Launcher "py" nicht gefunden (Python 3.11 installieren)'
-    } else {
-        if (Test-Path -LiteralPath $venvPy) {
-            Add-Result '.venv' 'übersprungen' 'bereits vorhanden'
+    $venvOk = $false
+    $pyText = ''
+
+    if (Test-Path -LiteralPath $venvPy) {
+        $vinfo = Get-PythonInfo $venvPy
+        if ($vinfo) {
+            $pyText = '{0}.{1}.{2}' -f $vinfo.Version.Major, $vinfo.Version.Minor, $vinfo.Version.Build
+            Add-Result '.venv' 'übersprungen' "bereits vorhanden (Python $pyText)"
+            $venvOk = $true
         } else {
-            $code = Invoke-Native $py @('-3.11', '-m', 'venv', $venvDir)
-            if ($null -eq $code) { Add-Result '.venv' 'Fehler' $StartHint }
-            elseif ($code -ne 0) { Add-Result '.venv' 'Fehler' "py -3.11 -m venv: Exitcode $code (Python 3.11 installiert?)" }
-            else { Add-Result '.venv' 'OK' 'angelegt' }
+            Add-Result '.venv' 'Fehler' '.venv ist vorhanden, aber ihr Python startet nicht (Basis-Python entfernt oder verschoben?). Ordner .venv löschen und das Skript erneut starten.'
         }
-        if (Test-Path -LiteralPath $venvPy) {
-            $code = Invoke-Native $venvPy @('-m', 'pip', 'install', '-r', $req)
-            if ($null -eq $code) { Add-Result 'pip install' 'Fehler' $StartHint }
-            elseif ($code -ne 0) { Add-Result 'pip install' 'Fehler' "Exitcode $code" }
-            else { Add-Result 'pip install' 'OK' 'tools/requirements.txt installiert' }
+    } else {
+        $suche = Find-Python $PythonVersion
+        $best = $suche.Best
+        if (-not $best) {
+            $gefundenText = 'keines'
+            if ($suche.Gefunden.Count -gt 0) {
+                $gefundenText = (@($suche.Gefunden | ForEach-Object { '{0} ({1})' -f $_.Version, $_.Exe }) -join '; ')
+            }
+            $wunsch = 'ab 3.11'
+            if ($PythonVersion) { $wunsch = "in Version $PythonVersion" }
+            Write-Host ''
+            Write-Host "Kein passendes Python $wunsch gefunden. Gefundene Interpreter: $gefundenText" -ForegroundColor Red
+            Write-Host 'So geht es weiter (macht der Mensch, das Skript installiert kein Python):' -ForegroundColor Yellow
+            Write-Host '  1. Python 3.12 oder 3.13 von https://www.python.org/downloads/windows/ installieren'
+            Write-Host '     (im Installer "Use admin privileges" nicht nötig; "Add python.exe to PATH" und "py launcher" ankreuzen).'
+            Write-Host '     Alternativ in einer Eingabeaufforderung: winget install Python.Python.3.13'
+            Write-Host '  2. Mit "py -0p" prüfen, ob die Installation gelistet wird.'
+            Write-Host '  3. install_tools.cmd -WithPython erneut starten.'
+            Add-Result 'Python' 'Fehler' "kein Python $wunsch gefunden (gefunden: $gefundenText); Anleitung siehe oben"
+        } else {
+            $pyText = '{0}.{1}.{2}' -f $best.Version.Major, $best.Version.Minor, $best.Version.Build
+            Write-Host "Verwende Python $pyText ($($best.Stufe)): $($best.Exe)"
+            Add-Result 'Python' 'OK' "$pyText ($($best.Exe))"
+            if ($best.Version.Minor -gt 13 -and $best.Version.Major -eq 3) {
+                Write-Host "Hinweis: Python $($best.Version.Major).$($best.Version.Minor) ist sehr neu; für manche Pakete gibt es evtl. noch keine fertigen Wheels. Scheitert pip, hilft eine zusätzliche Installation von Python 3.12/3.13 und dann: install_tools.cmd -WithPython -PythonVersion 3.13 (vorher Ordner .venv löschen)." -ForegroundColor Yellow
+            }
+            $code = Invoke-Native $best.Exe @('-m', 'venv', $venvDir)
+            if ($null -eq $code) { Add-Result '.venv' 'Fehler' $StartHint }
+            elseif ($code -ne 0) { Add-Result '.venv' 'Fehler' "$($best.Exe) -m venv: Exitcode $code" }
+            elseif (-not (Test-Path -LiteralPath $venvPy)) { Add-Result '.venv' 'Fehler' 'venv lief, aber .venv\Scripts\python.exe fehlt' }
+            else { Add-Result '.venv' 'OK' "angelegt mit Python $pyText"; $venvOk = $true }
+        }
+    }
+
+    if ($venvOk) {
+        $hinweisWheel = "Häufige Ursache: für Python $pyText gibt es für dieses Paket noch kein fertiges Wheel, pip versucht zu kompilieren und scheitert ohne C-Compiler. Abhilfe: Python 3.12/3.13 zusätzlich installieren, Ordner .venv löschen, dann install_tools.cmd -WithPython -PythonVersion 3.13."
+        $code = Invoke-Native $venvPy @('-m', 'pip', 'install', '-r', $req)
+        if ($null -eq $code) {
+            Add-Result 'pip install' 'Fehler' $StartHint
+        } elseif ($code -eq 0) {
+            Add-Result 'pip install' 'OK' 'tools/requirements.txt installiert'
+        } else {
+            # Sammelinstallation ist gescheitert: Pakete einzeln versuchen, um das Problem einzugrenzen.
+            Write-Host ''
+            Write-Host 'Sammelinstallation fehlgeschlagen. Pakete werden einzeln installiert, um das fehlerhafte zu finden ...' -ForegroundColor Yellow
+            $fehlgeschlagen = @()
+            foreach ($zeile in (Get-Content -LiteralPath $req)) {
+                $spec = ($zeile -replace '#.*$', '').Trim()
+                if (-not $spec) { continue }
+                $c = Invoke-Native $venvPy @('-m', 'pip', 'install', $spec)
+                if ($c -ne 0) { $fehlgeschlagen += $spec }
+            }
+            if ($fehlgeschlagen.Count -eq 0) {
+                Add-Result 'pip install' 'OK' 'tools/requirements.txt einzeln installiert'
+            } else {
+                $kritisch = 0
+                foreach ($spec in $fehlgeschlagen) {
+                    $paket = ($spec -replace '[<>=!~;\[\s].*$', '')
+                    if ($paket -ieq 'soundfile') {
+                        Add-Result 'pip soundfile' 'Warnung' 'nicht installiert; die Audio-Skripte weichen automatisch auf das Standardmodul wave (16 Bit PCM) aus.'
+                    } else {
+                        $kritisch++
+                        Add-Result "pip $paket" 'Fehler' "Installation fehlgeschlagen (Ausgabe von pip oben). $hinweisWheel"
+                    }
+                }
+                if ($kritisch -eq 0) { Add-Result 'pip install' 'OK' 'alle übrigen Pakete aus tools/requirements.txt installiert' }
+            }
+        }
+
+        # Import-Test: erkennt Pakete, die installiert sind, aber nicht laden.
+        $module = @(
+            @{ Modul = 'PIL';          Paket = 'Pillow';      Optional = $false },
+            @{ Modul = 'numpy';        Paket = 'numpy';       Optional = $false },
+            @{ Modul = 'scipy';        Paket = 'scipy';       Optional = $false },
+            @{ Modul = 'soundfile';    Paket = 'soundfile';   Optional = $true },
+            @{ Modul = 'pretty_midi';  Paket = 'pretty_midi'; Optional = $false },
+            @{ Modul = 'mido';         Paket = 'mido';        Optional = $false },
+            @{ Modul = 'pyloudnorm';   Paket = 'pyloudnorm';  Optional = $false }
+        )
+        $importFehler = @()
+        foreach ($m in $module) {
+            $c = Invoke-Native $venvPy @('-c', "import $($m.Modul)")
+            if ($c -ne 0) { $importFehler += $m }
+        }
+        if ($importFehler.Count -eq 0) {
+            Add-Result 'Python-Import' 'OK' 'alle Pakete aus tools/requirements.txt lassen sich importieren'
+        } else {
+            foreach ($m in $importFehler) {
+                if ($m.Optional) {
+                    Add-Result "import $($m.Modul)" 'Warnung' 'nicht importierbar; die Audio-Skripte weichen automatisch auf das Standardmodul wave aus.'
+                } else {
+                    Add-Result "import $($m.Modul)" 'Fehler' "nicht importierbar (Fehlermeldung oben). Paket $($m.Paket) fehlt oder passt nicht zu Python $pyText."
+                }
+            }
         }
     }
 }
