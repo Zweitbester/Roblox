@@ -10,7 +10,7 @@ Ziel je Stück: -16 LUFS integriert, True Peak höchstens -1 dBTP, OGG 128 kbps,
 |---|---|---|---|---|---|---|---|
 | `mus_01_lindenrast.ogg` | Hauptstadt Lindenrast (Ebene 1) | warm, sicher, kein Schlagzeug | D-Dur-Pentatonik, 96 BPM | 32 Takte, 80 s | Flöte, Harfe, Nylon-Gitarre, Pizzicato, Pad, Celesta | `mus_01_lindenrast.py` (1101) | |
 | `mus_01_wald.ogg` | Wald-Erkundung (Ebenen 2-9) | freundlich, später verwunschen (Phrase 3 Celesta-geführt) | D-Dur-Pentatonik, 96 BPM | 32 Takte, 80 s | Flöte, Gitarre, Harfe, Pizzicato, Celesta, Shaker, Holzblock | `mus_01_wald.py` (1102) | |
-| `mus_01_boss_knorrmahd_p1.ogg` | Boss Knorrmahd, Phase 1 Erwachen | bedrohlich, schwer | d-Moll, Eb gegen A, 108 BPM | 32 Takte, 71,1 s | Cello-Ostinato, Pauke, Fagott, Pad | `mus_01_boss_knorrmahd.py` (1201) | |
+| `mus_01_boss_knorrmahd_p1.ogg` | Boss Knorrmahd, Phase 1 Erwachen | bedrohlich, schwer | d-Moll, Eb gegen A, 100 BPM | 32 Takte, 76,8 s | Cello-Ostinato, Pauke, Fagott, Pad | `mus_01_boss_knorrmahd.py` (1201) | |
 | `mus_01_boss_knorrmahd_p2.ogg` | Phase 2 Brut | drängend | wie p1 | wie p1 | p1 + Tremolo-Streicher, Toms, Horn | gleiches Skript (1202) | |
 | `mus_01_boss_knorrmahd_p3.ogg` | Phase 3 Zorn | wütend, voll | wie p1 | wie p1 | p2 + Horn-Melodie mit Streichern, Becken, Hi-Hat | gleiches Skript (1203) | |
 

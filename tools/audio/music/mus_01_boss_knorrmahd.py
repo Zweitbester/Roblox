@@ -1,5 +1,5 @@
 """Boss Urahn Knorrmahd (Eichenthron): d-Moll mit Tritonus-Faerbung (Eb gegen A),
-108 BPM, 32 Takte (71,1 s), drei Fassungen mit identischer Laenge und Taktgitter:
+100 BPM, 32 Takte (76,8 s), drei Fassungen mit identischer Laenge und Taktgitter:
 p1 Erwachen, p2 Brut, p3 Zorn. Eigene Melodie. Die Fassungen koennen an der
 Taktgrenze ueberblendet werden (Lautstaerke-Crossfade im Skript)."""
 import sys
@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from music_common import Piece, N  # noqa: E402
 
-BPM, BARS = 108, 32
+BPM, BARS = 100, 32
 CH = {  # Grundton, Akkordtoene
     "Dm": (N("D2"), [N("D3"), N("F3"), N("A3")]),
     "Bb": (N("Bb1"), [N("Bb2"), N("D3"), N("F3")]),

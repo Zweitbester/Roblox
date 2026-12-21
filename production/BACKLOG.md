@@ -391,7 +391,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: narrative-designer, composer, sound-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Texte und SFX fertig (Hörtest offen); Musik: Rendern in CI (D-0028) in Arbeit
+- Status: Texte und SFX fertig (Hörtest offen); Musik in CI gerendert (Run 50829214306), Boss-Loops mit Naht-Warnung
 - Abhängig von: –
 - Kontext lesen: `design/world/themes/` (Wälder), `design/audio-style.md`, `data/localization/`
 - Ziel: Tutorial- und Ortstexte, Gegner- und Item-Namen (de/en) in der Lokalisierung, englische Texte aus T-0017/T-0019 prüfen; Musik (Lindenrast, Wald, Boss) und Wald-SFX nach `assets/audio/`
