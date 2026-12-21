@@ -1,5 +1,5 @@
 # Gebaute Places und Studio-Sperrdateien (Quelle ist src/ + default.project.json)
-build/
+/build/
 *.rbxl.lock
 *.rbxlx.lock
 /*.rbxl
