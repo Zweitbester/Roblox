@@ -29,19 +29,27 @@ function ClassTestData.catalog(): ClassCatalog.Config
 end
 
 -- Rohdaten für SkillRules.load: skills, cast, classes, classSkills (frische Kopien).
-function ClassTestData.skillRaw(): { skills: any, cast: any, classes: any, classSkills: any }
+function ClassTestData.skillRaw(): {
+	skills: any,
+	cast: any,
+	classes: any,
+	classSkills: any,
+	bonuses: any,
+}
 	return {
 		skills = balance("skills"),
 		cast = balance("skillCast"),
 		classes = balance("classes"),
 		classSkills = balance("classSkills"),
+		bonuses = balance("skillBonuses"),
 	}
 end
 
 -- Skill-Konfiguration mit Zweig- und Klassen-Skills aus den echten Daten.
 function ClassTestData.skillConfig(): SkillRules.Config
 	local raw = ClassTestData.skillRaw()
-	local config, err = SkillRules.load(raw.skills, raw.cast, raw.classes, raw.classSkills)
+	local config, err =
+		SkillRules.load(raw.skills, raw.cast, raw.classes, raw.classSkills, raw.bonuses)
 	return assert(config, err)
 end
 

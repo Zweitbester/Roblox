@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Expect = require(script.Parent.Expect)
+local SkillBonus = require(ReplicatedStorage.Shared.SkillBonus)
 local SkillCast = require(ReplicatedStorage.Shared.SkillCast)
 local SkillRules = require(ReplicatedStorage.Shared.SkillRules)
 local SkillTestData = require(script.Parent.SkillTestData)
@@ -48,15 +49,16 @@ end
 
 local function rates(): SkillCast.Rates
 	return {
-		staminaPerSecond = 15,
-		staminaDelaySeconds = 1,
+		rageDecayPerSecond = 6,
+		energyPerSecond = 20,
+		energyDelaySeconds = 0.5,
 		manaPerSecondIdle = 10,
 		manaPerSecondCombat = 5,
 		combatSeconds = 5,
 	}
 end
 
-local CAPS: SkillCast.Caps = { stamina = 100, mana = 200 }
+local CAPS: SkillCast.Caps = { rage = 100, energy = 100, mana = 200 }
 
 tests["cooldownSeconds: Grundwert, Änderung je Rang (Phasenschritt −1 s), nie unter der globalen"] = function()
 	local c = config()
@@ -66,6 +68,9 @@ tests["cooldownSeconds: Grundwert, Änderung je Rang (Phasenschritt −1 s), nie
 	Expect.equal(SkillCast.cooldownSeconds(c, "phasenschritt", 3), 10, "Phasenschritt Rang 3")
 	Expect.equal(SkillCast.cooldownSeconds(c, "phasenschritt", 5), 8, "Phasenschritt Rang 5")
 	Expect.equal(SkillCast.cooldownSeconds(c, "funkenlanze", 1), 1.5, "Funkenlanze")
+	-- Rang 10: Zahlenrang 7,5 ergäbe 5,5 s, die Untergrenze 50 % des Grundwerts hält bei 6 s.
+	Expect.equal(SkillCast.cooldownSeconds(c, "phasenschritt", 10), 6, "Untergrenze 50 %")
+	Expect.near(SkillCast.cooldownSeconds(c, "wuchtschlag", 1, -0.1), 3.6, EPSILON, "Bonus -10 %")
 	local raw = SkillTestData.raw()
 	raw.skills.branches.magic.skills.funkenlanze.cooldownSeconds = 0.1
 	local fast = SkillRules.load(raw.skills, raw.cast, raw.classes)
@@ -125,48 +130,84 @@ tests["commit: liefert neue Tabellen, Eingabe bleibt unverändert"] = function()
 	Expect.equal(both.skillReadyAt.fusstritt, 59, "zweiter Skill 8 s")
 end
 
-tests["Ressourcen: Ausdauer wartet nach Verbrauch, Mana im Kampf langsamer, Obergrenzen"] = function()
+tests["Ressourcen: Wut startet leer, Energie wartet nach Verbrauch, Mana im Kampf langsamer, Obergrenzen"] = function()
 	local pools = SkillCast.newPools(CAPS)
-	Expect.equal(pools.stamina, 100, "Ausdauer voll")
+	Expect.equal(pools.rage, 0, "Wut leer")
+	Expect.equal(pools.energy, 100, "Energie voll")
 	Expect.equal(pools.mana, 200, "Mana voll")
 
-	local spent = SkillCast.spend(pools, "stamina", 40, 10, 1)
-	assert(spent, "genug Ausdauer")
-	Expect.equal(spent.stamina, 60, "Ausdauer 60")
-	Expect.equal(pools.stamina, 100, "Eingabe unverändert")
-	Expect.equal(spent.staminaBlockedUntil, 11, "Wartezeit 1 s")
+	local spent = SkillCast.spend(pools, "energy", 40, 10, 0.5)
+	assert(spent, "genug Energie")
+	Expect.equal(spent.energy, 60, "Energie 60")
+	Expect.equal(pools.energy, 100, "Eingabe unverändert")
+	Expect.equal(spent.energyBlockedUntil, 10.5, "Wartezeit 0,5 s")
 
-	-- Während der Wartezeit keine Ausdauer-Regeneration.
-	local waiting = SkillCast.regenerate(spent, CAPS, rates(), 10.5, 0.5)
-	Expect.equal(waiting.stamina, 60, "noch gesperrt")
-	-- Danach 15/s.
-	local regen = SkillCast.regenerate(spent, CAPS, rates(), 11, 1)
-	Expect.near(regen.stamina, 75, EPSILON, "15 je Sekunde")
-	local capped = SkillCast.regenerate(spent, CAPS, rates(), 20, 100)
-	Expect.equal(capped.stamina, 100, "gedeckelt")
+	-- Während der Wartezeit keine Energie-Regeneration, danach 20/s (auch im Kampf).
+	local waiting = SkillCast.regenerate(spent, CAPS, rates(), 10.25, 0.25, true)
+	Expect.equal(waiting.energy, 60, "noch gesperrt")
+	local regen = SkillCast.regenerate(spent, CAPS, rates(), 10.5, 1, true)
+	Expect.near(regen.energy, 80, EPSILON, "20 je Sekunde")
+	local capped = SkillCast.regenerate(spent, CAPS, rates(), 20, 100, true)
+	Expect.equal(capped.energy, 100, "gedeckelt")
 
 	-- Mana: im Kampf (Einsatz vor weniger als 5 s) halber Wert.
-	local manaSpent = SkillCast.spend(pools, "mana", 100, 10, 1)
+	local manaSpent = SkillCast.spend(pools, "mana", 100, 10, 0.5)
 	assert(manaSpent, "genug Mana")
 	Expect.equal(manaSpent.mana, 100, "Mana 100")
-	Expect.equal(manaSpent.staminaBlockedUntil, 0, "Mana-Verbrauch sperrt Ausdauer nicht")
+	Expect.equal(manaSpent.energyBlockedUntil, 0, "Mana-Verbrauch sperrt Energie nicht")
 	local fight = SkillCast.regenerate(manaSpent, CAPS, rates(), 12, 1)
 	Expect.near(fight.mana, 105, EPSILON, "im Kampf 5 je Sekunde")
 	local calm = SkillCast.regenerate(manaSpent, CAPS, rates(), 15.5, 1)
 	Expect.near(calm.mana, 110, EPSILON, "außerhalb des Kampfes 10 je Sekunde")
 
 	-- Maximum sinkt (z. B. Gegenstand abgelegt): Wert wird gekürzt.
-	local shrunk = SkillCast.regenerate(pools, { stamina = 50, mana = 50 }, rates(), 1, 0)
-	Expect.equal(shrunk.stamina, 50, "Ausdauer gekürzt")
+	local shrunk = SkillCast.regenerate(pools, { rage = 50, energy = 50, mana = 50 }, rates(), 1, 0)
+	Expect.equal(shrunk.energy, 50, "Energie gekürzt")
 	Expect.equal(shrunk.mana, 50, "Mana gekürzt")
 end
 
+tests["Wut: Zuwachs bis 100, Abbau nur außerhalb des Kampfes, nie unter 0, Verbrauch ohne Sperre"] = function()
+	local pools = SkillCast.newPools(CAPS)
+	local gained = SkillCast.gain(pools, CAPS, "rage", 4)
+	Expect.equal(gained.rage, 4, "+4")
+	Expect.equal(pools.rage, 0, "Eingabe unverändert")
+	Expect.equal(SkillCast.gain(gained, CAPS, "rage", 500).rage, 100, "Obergrenze 100")
+	Expect.equal(SkillCast.gain(gained, CAPS, "rage", -50).rage, 0, "nie unter 0")
+
+	local full = SkillCast.gain(pools, CAPS, "rage", 100)
+	local inFight = SkillCast.regenerate(full, CAPS, rates(), 5, 2, true)
+	Expect.equal(inFight.rage, 100, "im Kampf kein Abbau")
+	local outside = SkillCast.regenerate(full, CAPS, rates(), 5, 2, false)
+	Expect.near(outside.rage, 88, EPSILON, "6 je Sekunde außerhalb")
+	local empty = SkillCast.regenerate(full, CAPS, rates(), 5, 100, false)
+	Expect.equal(empty.rage, 0, "nie unter 0")
+
+	local spent = SkillCast.spend(full, "rage", 30, 10, 0.5)
+	assert(spent, "genug Wut")
+	Expect.equal(spent.rage, 70, "Wut 70")
+	Expect.equal(spent.energyBlockedUntil, 0, "Wut sperrt nichts")
+	Expect.isNil(SkillCast.spend(gained, "rage", 15, 10, 0.5), "zu wenig Wut")
+	Expect.equal(SkillCast.available(full, "rage"), 100, "available")
+	Expect.equal(SkillCast.available(full, "mana"), 200, "available Mana")
+end
+
+tests["rageFromHitTaken: min(12, 3 + 40 × Schaden / max. LP), Beispiele der Spec"] = function()
+	local c = config()
+	Expect.near(SkillCast.rageFromHitTaken(c, 20, 200), 7, EPSILON, "20 von 200 LP")
+	Expect.near(SkillCast.rageFromHitTaken(c, 100, 200), 12, EPSILON, "100 von 200 LP: Obergrenze")
+	Expect.equal(SkillCast.rageFromHitTaken(c, 0, 200), 0, "kein Schaden")
+	Expect.equal(SkillCast.rageFromHitTaken(c, 10, 0), 0, "ohne LP")
+	Expect.equal(c.rage.max, 100, "Höchstwert")
+	Expect.equal(c.rage.gainBasicHit, 4, "Basisangriff +4")
+	Expect.equal(c.rage.gainSkillHit, 2, "Skill +2")
+end
+
 tests["spend: genau passend geht, ein Hauch zu wenig nicht"] = function()
-	local pools = SkillCast.newPools({ stamina = 15, mana = 36 })
-	Expect.truthy(SkillCast.spend(pools, "stamina", 15, 1, 1), "Ausdauer genau 15")
-	Expect.isNil(SkillCast.spend(pools, "stamina", 15.5, 1, 1), "Ausdauer 15,5 von 15")
-	Expect.truthy(SkillCast.spend(pools, "mana", 36, 1, 1), "Mana genau 36")
-	Expect.isNil(SkillCast.spend(pools, "mana", 37, 1, 1), "Mana 37 von 36")
+	local pools = SkillCast.newPools({ rage = 100, energy = 15, mana = 36 })
+	Expect.truthy(SkillCast.spend(pools, "energy", 15, 1, 0.5), "Energie genau 15")
+	Expect.isNil(SkillCast.spend(pools, "energy", 15.5, 1, 0.5), "Energie 15,5 von 15")
+	Expect.truthy(SkillCast.spend(pools, "mana", 36, 1, 0.5), "Mana genau 36")
+	Expect.isNil(SkillCast.spend(pools, "mana", 37, 1, 0.5), "Mana 37 von 36")
 end
 
 tests["checkUse: gültige Absicht"] = function()
@@ -297,6 +338,8 @@ tests["plan: Skillfaktor wächst je Rang ab Rang 2 (Rang 1 = Grundwert)"] = func
 	end
 	Expect.near(factor("wuchtschlag", 1), 1.8, EPSILON, "Wuchtschlag 1")
 	Expect.near(factor("wuchtschlag", 5), 2.6, EPSILON, "Wuchtschlag 5")
+	Expect.near(factor("wuchtschlag", 6), 2.7, EPSILON, "Wuchtschlag 6: Zahlenrang 5,5")
+	Expect.near(factor("wuchtschlag", 10), 3.1, EPSILON, "Wuchtschlag 10: Zahlenrang 7,5")
 	Expect.near(factor("erdspalter", 5), 3.7, EPSILON, "Erdspalter 5")
 	Expect.near(factor("faecherschuss", 5), 0.92, EPSILON, "Fächerschuss je Geschoss")
 	Expect.near(factor("heilendeHand", 3), 2.6, EPSILON, "Heilung")
@@ -318,6 +361,7 @@ tests["plan: Zuwächse je Rang bei Dauer, Bonus, Ziele und Schild"] = function()
 		plan("kettenblitz", 4).targets,
 		plan("kettenblitz", 5).targets,
 	}, { 3, 3, 4, 4, 5 }, "Kettenblitz: Ziele nach Rang")
+	Expect.equal(plan("kettenblitz", 10).targets, 5, "Kettenblitz: Tabelle endet bei Rang 5")
 	Expect.near(plan("kettenblitz", 1).lossPerJump or -1, 0.2, EPSILON, "−20 % je Sprung")
 	Expect.near(plan("fangnetz", 1).rootSeconds or -1, 2, EPSILON, "Festhalten Rang 1")
 	Expect.near(plan("fangnetz", 5).rootSeconds or -1, 3, EPSILON, "Festhalten Rang 5")
@@ -326,6 +370,12 @@ tests["plan: Zuwächse je Rang bei Dauer, Bonus, Ziele und Schild"] = function()
 	Expect.equal(plan("markieren", 1).markSeconds, 10, "Markierung 10 s")
 	Expect.near(plan("kampfschrei", 1).buffValue or -1, 0.1, EPSILON, "Kampfschrei Rang 1")
 	Expect.near(plan("kampfschrei", 5).buffValue or -1, 0.2, EPSILON, "Kampfschrei Rang 5")
+	Expect.near(
+		plan("kampfschrei", 10).buffValue or -1,
+		0.1 + 6.5 * 0.025,
+		EPSILON,
+		"Kampfschrei Rang 10"
+	)
 	Expect.equal(plan("kampfschrei", 1).buffKind, "damageBonus", "Schadensbonus")
 	Expect.near(plan("klingenfuror", 5).buffValue or -1, 0.6, EPSILON, "Klingenfuror Rang 5")
 	Expect.equal(plan("klingenfuror", 1).buffKind, "attackSpeed", "Angriffstempo")
@@ -403,10 +453,10 @@ tests["attributeOf: Zweig-Attribut, Heilung WEI, Faustkämpfer GES"] = function(
 	Expect.equal(SkillCast.attributeOf(c, "segenskreis", "kleriker"), "wisdom", "Gruppenheilung")
 end
 
-tests["resourceOf: Nahkampf und Fernkampf Ausdauer, Magie Mana"] = function()
+tests["resourceOf: Nahkampf Wut, Fernkampf Energie, Magie Mana"] = function()
 	local c = config()
-	Expect.equal(SkillCast.resourceOf(c, "wuchtschlag"), "stamina")
-	Expect.equal(SkillCast.resourceOf(c, "gezielterSchuss"), "stamina")
+	Expect.equal(SkillCast.resourceOf(c, "wuchtschlag"), "rage")
+	Expect.equal(SkillCast.resourceOf(c, "gezielterSchuss"), "energy")
 	Expect.equal(SkillCast.resourceOf(c, "funkenlanze"), "mana")
 end
 
@@ -449,6 +499,85 @@ tests["control: gleicher Effekt binnen 10 s auf dasselbe Ziel wirkt nur halb so 
 		"Elite und wiederholt"
 	)
 	Expect.equal((SkillCast.control(c, "root", 1, 2, "boss", true)), 0, "Boss bleibt immun")
+end
+
+tests["applyBonuses: Kosten, Abklingzeit, Reichweite, Radius, Dauer, Ziele, Krit, Erstattung, Schild, Tempo"] = function()
+	local c = config()
+	local function bonus(id: string, rank: number): SkillBonus.Bonus
+		local data = assert(c.bonuses, "Boni fehlen")
+		return {
+			index = 1,
+			effectId = id,
+			params = table.clone(data.effects[id].values[tostring(rank)]),
+			implemented = SkillBonus.IMPLEMENTED[id] == true,
+		}
+	end
+	local costFactor, cooldownFactor = SkillCast.bonusFactors({
+		bonus("costFactor", 5),
+		bonus("cooldownFactor", 10),
+	})
+	Expect.near(costFactor, -0.1, EPSILON, "Kosten Rang 5")
+	Expect.near(cooldownFactor, -0.15, EPSILON, "Abklingzeit Rang 10")
+	Expect.equal(select(1, SkillCast.bonusFactors({})), 0, "ohne Boni")
+
+	local base = SkillCast.plan(c, "pfeilhagel", 1)
+	local radius = SkillCast.applyBonuses(base, { bonus("radiusAdd", 8) })
+	Expect.near((radius.radius or 0) - (base.radius or 0), 3, EPSILON, "Radius +3 Studs")
+	Expect.isNil(base.selfShieldFraction, "Eingabe unverändert")
+
+	local pillar = SkillCast.plan(c, "flammensaeule", 1)
+	local longer = SkillCast.applyBonuses(pillar, { bonus("durationFactor", 10) })
+	Expect.near(
+		longer.hitIntervalSeconds,
+		pillar.hitIntervalSeconds * 1.3,
+		EPSILON,
+		"Takt wächst mit"
+	)
+
+	local rangeBase = SkillCast.plan(c, "gezielterSchuss", 1)
+	local ranged =
+		SkillCast.applyBonuses(rangeBase, { bonus("distanceAdd", 10), bonus("critAdd", 5) })
+	Expect.equal(ranged.rangeAdd, 6, "Reichweite +6")
+	Expect.equal(SkillCast.rangeOf(c, "gezielterSchuss", ranged.rangeAdd), 66, "rangeOf mit Bonus")
+	Expect.near(ranged.critAdd, 0.05, EPSILON, "Krit +5 %")
+
+	local chain =
+		SkillCast.applyBonuses(SkillCast.plan(c, "kettenblitz", 1), { bonus("extraTargets", 10) })
+	Expect.equal(chain.targets, 5, "3 + 2 Ziele")
+	local fan =
+		SkillCast.applyBonuses(SkillCast.plan(c, "faecherschuss", 1), { bonus("extraTargets", 8) })
+	Expect.equal(fan.projectiles, 6, "5 + 1 Geschosse")
+
+	local shielded = SkillCast.applyBonuses(SkillCast.plan(c, "wuchtschlag", 1), {
+		bonus("selfShield", 5),
+		bonus("moveSpeedOnUse", 8),
+		bonus("damageReductionOnUse", 10),
+		bonus("resourceRefund", 10),
+	})
+	Expect.near(shielded.selfShieldFraction or -1, 0.03, EPSILON, "Schild 3 %")
+	Expect.equal(shielded.selfShieldSeconds, 4, "Schild 4 s")
+	Expect.near(shielded.selfSpeedValue or -1, 0.15, EPSILON, "Tempo +15 %")
+	Expect.near(shielded.selfReductionValue or -1, 0.15, EPSILON, "weniger Schaden 15 %")
+	Expect.near(shielded.refundFraction, 0.3, EPSILON, "Erstattung 30 %")
+
+	local aimed = SkillCast.applyBonuses(
+		SkillCast.plan(c, "gezielterSchuss", 1),
+		{ bonus("chargeFactor", 10), bonus("slowOnHit", 10) }
+	)
+	Expect.near(aimed.chargeSeconds, 0.8 * 0.7, EPSILON, "Aufladezeit -30 %")
+	Expect.near(aimed.slow or -1, 0.35, EPSILON, "Verlangsamung 35 %")
+	Expect.equal(aimed.slowSeconds, 2.5, "für 2,5 s")
+
+	-- Nicht umgesetzte Wirkungen ändern nichts.
+	local ignored = SkillCast.applyBonuses(
+		SkillCast.plan(c, "wuchtschlag", 1),
+		{ bonus("echo", 10), bonus("stunOnHit", 10), bonus("cooldownResetChance", 10) }
+	)
+	Expect.deepEqual(
+		ignored,
+		SkillCast.plan(c, "wuchtschlag", 1),
+		"echo, stunOnHit, cooldownResetChance ohne Wirkung"
+	)
 end
 
 return tests

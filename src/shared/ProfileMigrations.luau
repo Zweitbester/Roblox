@@ -15,10 +15,45 @@ export type MigrationError = {
 	message: string,
 }
 
-type Migration = (ProfileData) -> ProfileData
+-- Tabellen der Skill-Migration v6 -> v7 (T-0041): kommen aus data/balance/skills.json; Tests übergeben eigene.
+export type SkillTables = {
+	tierOf: { [string]: number }, -- [Zweig-Skill-Id] = Tier
+	unlockCostByTier: { number }, -- Gedächtniskosten je Tier (memory.unlockCostByTier)
+	xpToRank: { number }, -- Rang-XP je Rang (rankUse.xpToRank)
+}
 
-local CURRENT_VERSION = 6
+export type Options = { skills: SkillTables? }
+
+type Migration = (ProfileData, Options) -> ProfileData
+
+local CURRENT_VERSION = 7
+-- Punkte, die ein Rang bis v6 kostete (alte Formel, Rang 1..5): nur für die Umrechnung der alten Stände.
+local OLD_COST_PER_RANK = { 1, 1, 1, 2, 2 }
 local INSTANCE_ID_PREFIX = "i" -- wie ItemCatalog.instanceId
+
+local function isWholeNumber(value: any): boolean
+	-- NaN und ±inf ergeben bei % 1 kein 0 und fallen damit heraus.
+	return type(value) == "number" and value % 1 == 0
+end
+
+-- Tabellen aus den Balancing-Daten (ReplicatedStorage.Data.balance.skills); nur beim ersten Gebrauch geladen.
+local function defaultSkillTables(): SkillTables
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local module =
+		ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("skills")
+	local raw: any = require(module :: ModuleScript)
+	local tierOf: { [string]: number } = {}
+	for _, branch in raw.branches do
+		for skillId, def in branch.skills do
+			tierOf[skillId] = def.tier
+		end
+	end
+	return {
+		tierOf = tierOf,
+		unlockCostByTier = raw.memory.unlockCostByTier,
+		xpToRank = raw.rankUse.xpToRank,
+	}
+end
 
 -- migrations[v] hebt ein Profil von Version v auf v + 1.
 local migrations: { [number]: Migration } = {
@@ -155,6 +190,50 @@ local migrations: { [number]: Migration } = {
 		data.v = 6
 		return data
 	end,
+	-- v6 -> v7: Skill-Ränge durch Nutzung, Gedächtnispunkte (T-0041, D-0026). Jeder bisher gekaufte Zweig-Skill
+	-- wird gelernt (known) mit der Rang-XP seines alten Rangs; memoryBonus gleicht höhere Freischaltkosten aus,
+	-- damit niemand Skills verliert. Klassen-Skills und unbekannte Ids bleiben unberührt (ohne Eintrag = Rang 1).
+	[6] = function(data: ProfileData, options: Options): ProfileData
+		local skills = data.skills
+		if type(skills) == "table" then
+			if skills.known == nil and type(skills.ranks) == "table" then
+				local tables = options.skills or defaultSkillTables()
+				local known: { [string]: boolean } = {}
+				local rankXp: { [string]: number } = {}
+				local oldSpent = 0
+				local newSpent = 0
+				for skillId, rank in skills.ranks do
+					local tier = if type(skillId) == "string" then tables.tierOf[skillId] else nil
+					if tier ~= nil and isWholeNumber(rank) and rank >= 1 then
+						known[skillId] = true
+						rankXp[skillId] = tables.xpToRank[math.min(rank, #tables.xpToRank)]
+						for index = 1, math.min(rank, #OLD_COST_PER_RANK) do
+							oldSpent += OLD_COST_PER_RANK[index]
+						end
+						newSpent += tables.unlockCostByTier[tier] or 0
+					end
+				end
+				skills.known = known
+				if skills.rankXp == nil then
+					skills.rankXp = rankXp
+				end
+				if skills.memoryBonus == nil then
+					skills.memoryBonus = math.max(0, newSpent - oldSpent)
+				end
+			end
+			if skills.rankXp == nil then
+				skills.rankXp = {}
+			end
+			if skills.known == nil then
+				skills.known = {}
+			end
+			if skills.memoryBonus == nil then
+				skills.memoryBonus = 0
+			end
+		end
+		data.v = 7
+		return data
+	end,
 }
 
 local ProfileMigrations = {}
@@ -177,11 +256,6 @@ local function deepCopy(value: any): any
 	return copy
 end
 
-local function isWholeNumber(value: any): boolean
-	-- NaN und ±inf ergeben bei % 1 kein 0 und fallen damit heraus.
-	return type(value) == "number" and value % 1 == 0
-end
-
 local function fail(code: MigrationErrorCode, message: string): (nil, MigrationError)
 	return nil, { code = code, message = message }
 end
@@ -193,7 +267,8 @@ end
 
 -- Hebt data auf CURRENT_VERSION. Erfolg: (neues Profil, nil); Fehler: (nil, MigrationError).
 -- Ein Profil, das schon aktuell ist, kommt als Kopie unverändert zurück.
-function ProfileMigrations.migrate(data: any): (ProfileData?, MigrationError?)
+-- options.skills: Tabellen für v6 -> v7 (ohne Angabe: aus data/balance/skills.json).
+function ProfileMigrations.migrate(data: any, options: Options?): (ProfileData?, MigrationError?)
 	if type(data) ~= "table" then
 		return fail("invalid", "Profil ist keine Tabelle")
 	end
@@ -223,7 +298,7 @@ function ProfileMigrations.migrate(data: any): (ProfileData?, MigrationError?)
 		if step == nil then
 			return fail("brokenChain", string.format("Migration von v = %d fehlt", before))
 		end
-		result = step(result)
+		result = step(result, options or {})
 		if result.v ~= before + 1 then
 			return fail(
 				"brokenChain",

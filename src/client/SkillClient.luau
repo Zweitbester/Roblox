@@ -6,11 +6,13 @@
 --
 -- Für die UI (ui-ux-designer):
 --   SkillClient.getSlots(): { SlotState }       -- immer maxSlots (6) Einträge, Index = Slot
---   SkillClient.getResources(): Resources       -- Ausdauer und Mana (Attribute am Spieler)
+--   SkillClient.getResources(): Resources       -- Wut, Energie und Mana (Attribute am Spieler)
+--   SkillClient.resourceAmount(resources, name) -- (aktuell, Höchstwert) für "rage" | "energy" | "mana"
 --   SkillClient.activate(slot, aimPosition?)    -- Einsatz anfragen (Taste, Tippen); aimPosition: Zielpunkt
 --                                               -- beim Ziehen/Zielen (Flächen-Skills), sonst automatisch
 --   SkillClient.onChanged(fn) / onFeedback(fn)  -- Stand geändert / Rückmeldung (Cast, Rejected …)
---   SkillClient.learn / assign / reset          -- Skillbaum-Aktionen (Antwort: ok, Code)
+--   SkillClient.learn / forget / assign / reset -- Skillbaum-Aktionen (Antwort: ok, Code)
+--   SkillClient.onRankUp(fn)                    -- Rang-Aufstieg (skillId, rank, bonusIndex?)
 --   SkillClient.canLearn(skillId), getView(), getConfig(), getSkillInfo(skillId)
 -- Texte: Schlüssel Skill.<id>.Name / .Desc, Skill.Branch.<zweig>, Skill.Reject.<code> in client.json.
 
@@ -20,6 +22,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local CombatTargeting = require(ReplicatedStorage.Shared.CombatTargeting)
+local SkillBonus = require(ReplicatedStorage.Shared.SkillBonus)
 local SkillCast = require(ReplicatedStorage.Shared.SkillCast)
 local SkillRules = require(ReplicatedStorage.Shared.SkillRules)
 
@@ -38,7 +41,7 @@ export type SlotState = {
 	rank: number, -- wirksamer Rang (0 bei leerem Slot)
 	branch: string?, -- melee | ranged | magic (für Farbe und Form)
 	targeting: string?, -- target | self | direction | ground
-	resource: string?, -- stamina | mana
+	resource: string?, -- rage | energy | mana
 	cost: number, -- Kosten in Ressource bei der aktuellen Stufe
 	cooldownTotal: number, -- Abklingzeit des Skills bei diesem Rang (Sekunden)
 	cooldownRemaining: number, -- verbleibend (Skill oder global), 0 = bereit
@@ -47,9 +50,17 @@ export type SlotState = {
 	state: string, -- "empty" | "ready" | "cooldown" | "noResource" | "charging"
 }
 
-export type Resources = { stamina: number, maxStamina: number, mana: number, maxMana: number }
+export type Resources = {
+	rage: number,
+	maxRage: number,
+	energy: number,
+	maxEnergy: number,
+	mana: number,
+	maxMana: number,
+}
 
 type Listener = () -> ()
+type RankUpListener = (skillId: string, rank: number, bonusIndex: number?) -> ()
 type FeedbackListener = (
 	eventName: string,
 	slot: number,
@@ -67,7 +78,8 @@ local config, loadError = SkillRules.load(
 	balance("skills"),
 	balance("skillCast"),
 	balance("classes"),
-	balance("classSkills")
+	balance("classSkills"),
+	balance("skillBonuses")
 )
 if config == nil then
 	error(string.format("%s Balancing-Daten ungültig: %s", LOG_PREFIX, tostring(loadError)), 0)
@@ -83,7 +95,9 @@ local useSkill = remotes:WaitForChild("UseSkill") :: RemoteEvent
 local getSkills = remotes:WaitForChild("GetSkills") :: RemoteFunction
 local learnSkill = remotes:WaitForChild("LearnSkill") :: RemoteFunction
 local assignSkillSlot = remotes:WaitForChild("AssignSkillSlot") :: RemoteFunction
+local forgetSkill = remotes:WaitForChild("ForgetSkill") :: RemoteFunction
 local resetSkills = remotes:WaitForChild("ResetSkills") :: RemoteFunction
+local skillRankUp = remotes:WaitForChild("SkillRankUp") :: RemoteEvent
 local skillsChanged = remotes:WaitForChild("SkillsChanged") :: RemoteEvent
 local skillFeedback = remotes:WaitForChild("SkillFeedback") :: RemoteEvent
 local characterChanged = remotes:WaitForChild("CharacterChanged") :: RemoteEvent
@@ -96,6 +110,7 @@ local globalReadyAt = 0
 local chargingUntil = 0
 local changedListeners: { Listener } = {}
 local feedbackListeners: { FeedbackListener } = {}
+local rankUpListeners: { RankUpListener } = {}
 local fetching = false
 
 local function notifyChanged()
@@ -134,11 +149,23 @@ function SkillClient.getResources(): Resources
 		return if type(value) == "number" then value else 0
 	end
 	return {
-		stamina = readNumber("Stamina"),
-		maxStamina = readNumber("MaxStamina"),
+		rage = readNumber("Rage"),
+		maxRage = readNumber("MaxRage"),
+		energy = readNumber("Energy"),
+		maxEnergy = readNumber("MaxEnergy"),
 		mana = readNumber("Mana"),
 		maxMana = readNumber("MaxMana"),
 	}
+end
+
+-- (aktuell, Höchstwert) einer Ressource ("rage", "energy", "mana").
+function SkillClient.resourceAmount(resources: Resources, name: string): (number, number)
+	if name == "rage" then
+		return resources.rage, resources.maxRage
+	elseif name == "energy" then
+		return resources.energy, resources.maxEnergy
+	end
+	return resources.mana, resources.maxMana
 end
 
 -- Stand der Slots mit Abklingzeit und Kostenprüfung (zum Zeichnen der Leiste; jedes Bild aufrufbar).
@@ -149,10 +176,9 @@ function SkillClient.getSlots(): { SlotState }
 	local slots: { SlotState } = {}
 	for slot = 1, cfg.maxSlots do
 		local skillId = if view then view.slots[tostring(slot)] else nil
-		-- Klassen-Skills haben keine Ränge: freigeschaltet = 1.
 		local rank = 0
 		if view and skillId then
-			rank = view.effectiveRanks[skillId] or (if view.classSkills[skillId] then 1 else 0)
+			rank = view.effectiveRanks[skillId] or 0
 		end
 		if skillId == nil or rank < 1 then
 			table.insert(slots, {
@@ -172,8 +198,10 @@ function SkillClient.getSlots(): { SlotState }
 		else
 			local info = assert(SkillRules.skillInfo(cfg, skillId), "unbekannter Skill")
 			local resource = SkillCast.resourceOf(cfg, skillId)
-			local cost = SkillRules.resourceCost(cfg, skillId, level)
-			local available = if resource == "mana" then resources.mana else resources.stamina
+			local bonuses = SkillBonus.unlocked(cfg.bonuses, skillId, rank)
+			local costFactor, cooldownFactor = SkillCast.bonusFactors(bonuses)
+			local cost = SkillRules.resourceCost(cfg, skillId, level, costFactor)
+			local available = SkillClient.resourceAmount(resources, resource)
 			local remaining = math.max(0, (skillReadyAt[skillId] or 0) - now, globalReadyAt - now)
 			local charging = chargingUntil > now
 			local affordable = available >= cost
@@ -193,7 +221,7 @@ function SkillClient.getSlots(): { SlotState }
 				targeting = castOf(skillId).targeting,
 				resource = resource,
 				cost = cost,
-				cooldownTotal = SkillCast.cooldownSeconds(cfg, skillId, rank),
+				cooldownTotal = SkillCast.cooldownSeconds(cfg, skillId, rank, cooldownFactor),
 				cooldownRemaining = remaining,
 				affordable = affordable,
 				charging = charging,
@@ -329,16 +357,33 @@ function SkillClient.assign(slot: number, skillId: string?): (boolean, string)
 	return ok == true, if type(code) == "string" then code else "noAnswer"
 end
 
--- Setzt alle Skillpunkte zurück (erstes Mal kostenlos, danach Gold; Kosten: getView().resetCost).
+-- Vergisst einen gelernten Skill (gibt Gedächtnis frei; Rang und Rang-XP bleiben; Gold: getView().forgetCost).
+function SkillClient.forget(skillId: string): (boolean, string)
+	local ok, code = forgetSkill:InvokeServer(skillId)
+	return ok == true, if type(code) == "string" then code else "noAnswer"
+end
+
+-- Meldet Rang-Aufstiege (skillId, rank, bonusIndex 1..3 bei Bonus-Rang). Liefert eine Abmeldefunktion.
+function SkillClient.onRankUp(listener: RankUpListener): () -> ()
+	table.insert(rankUpListeners, listener)
+	return function()
+		local index = table.find(rankUpListeners, listener)
+		if index then
+			table.remove(rankUpListeners, index)
+		end
+	end
+end
+
+-- Vergisst alle Skills (erstes Mal kostenlos, danach Gold; Kosten: getView().resetCost).
 -- Die UI fragt vorher nach Bestätigung.
 function SkillClient.reset(): (boolean, string)
 	local ok, code = resetSkills:InvokeServer()
 	return ok == true, if type(code) == "string" then code else "noAnswer"
 end
 
--- Vorschau für die UI: darf der nächste Rang gekauft werden? Codes wie SkillRules.canLearnWithPoints
--- ("ok", "maxRank", "affinityCap", "tierLevel", "tierPoints", "noPoints"); "noCharacter" ohne Stand.
--- Die freien Punkte kommen vom Server (Aufgaben- und Rassenpunkte stecken schon darin).
+-- Vorschau für die UI: darf der Skill gelernt werden? Codes wie SkillRules.canLearnWithPoints ("ok",
+-- "unknownSkill", "alreadyKnown", "tierLevel", "tierMemory", "noMemory"); "noCharacter" ohne Stand.
+-- Das freie Gedächtnis kommt vom Server (Aufgaben- und Rassenpunkte stecken schon darin).
 function SkillClient.canLearn(skillId: string): (boolean, string)
 	local current = view
 	if current == nil then
@@ -346,16 +391,19 @@ function SkillClient.canLearn(skillId: string): (boolean, string)
 	end
 	local state: SkillRules.State = {
 		ranks = current.ranks,
+		rankXp = current.rankXp,
+		known = current.known,
 		slots = current.slots,
 		questPoints = 0,
 		resetUsed = false,
+		memoryBonus = 0,
 	}
 	local ctx: SkillRules.Context = {
 		level = current.level,
 		affinities = current.affinities,
 		extraPoints = nil,
 	}
-	return SkillRules.canLearnWithPoints(cfg, state, ctx, current.freePoints, skillId)
+	return SkillRules.canLearnWithPoints(cfg, state, ctx, current.memoryFree, skillId)
 end
 
 -- Meldet jede Änderung des Skill-Stands (nach Lernen, Slot, Aufstieg, Zurücksetzen).
@@ -429,6 +477,15 @@ skillFeedback.OnClientEvent:Connect(
 		end
 	end
 )
+
+skillRankUp.OnClientEvent:Connect(function(skillId: string, rank: number, bonusIndex: number?)
+	for _, listener in rankUpListeners do
+		local ok, err = pcall(listener, skillId, rank, bonusIndex)
+		if not ok then
+			warn(string.format("%s Rang-Aufstieg: %s", LOG_PREFIX, tostring(err)))
+		end
+	end
+end)
 
 -- Ein neuer oder geänderter Charakter (Erstellung, Aufstieg) kann den Skill-Stand erst verfügbar machen.
 characterChanged.OnClientEvent:Connect(function()

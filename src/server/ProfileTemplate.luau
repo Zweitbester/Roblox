@@ -27,7 +27,7 @@ export type ProfileData = {
 	inventory: { nextId: number }, -- v5: Zähler für Instanz-Ids der Einzelstücke (T-0030)
 	crafting: { professions: { [string]: any }, recipes: { [string]: boolean }, calm: boolean }, -- v6: Berufe, gelernte Rezepte, Ruhiger Modus (T-0029)
 	xpDebt: number, -- v5: Erfahrungsschuld (D-0021; Logik in T-0027)
-	skills: SkillRules.State, -- v3: Skill-Stand { ranks, slots, questPoints, resetUsed } (T-0019, 3.1)
+	skills: SkillRules.State, -- v3: Skill-Stand { ranks, rankXp, known, slots, questPoints, resetUsed, memoryBonus } (T-0019, T-0041)
 	betreten: { [string]: number }, -- betretene Hauptstädte: [siedlungId] = erstmals (Unix-Sekunden, 5.2)
 	fog: { [string]: buffer }, -- erkundete Felder je Ebene: [ebene] = Bitfeld (2.2)
 	fogFromMaps: { [string]: buffer }, -- aus Karten bekannte Felder je Ebene (2.2)

@@ -99,4 +99,15 @@ tests["worldPosition: gerade Levelbreite liegt zwischen zwei Feldern"] = functio
 	Expect.equal(z, -4, "z")
 end
 
+tests["resolve: fehlende Id-Liste (nil) überspringt die Prüfung dieser Art, ohne Warnung"] = function()
+	local onlyVendors = NpcPlacement.resolve(raw(), 1, "wald01", VENDORS, nil)
+	Expect.equal(#onlyVendors.warnings, 0, "Stationen nicht geprüft: keine Warnung")
+	Expect.truthy(onlyVendors.vendors["v.eins"], "Händler bleibt")
+	Expect.isNil(next(onlyVendors.stations), "Stationen werden nicht übernommen")
+	local onlyStations = NpcPlacement.resolve(raw(), 1, "wald01", nil, STATIONS)
+	Expect.equal(#onlyStations.warnings, 0, "Händler nicht geprüft: keine Warnung")
+	Expect.truthy(onlyStations.stations["s.esse"], "Station bleibt")
+	Expect.isNil(next(onlyStations.vendors), "Händler werden nicht übernommen")
+end
+
 return tests

@@ -21,8 +21,10 @@ local CharacterRules = require(ReplicatedStorage.Shared.CharacterRules)
 local CombatRules = require(ReplicatedStorage.Shared.CombatRules)
 local DerivedStats = require(ReplicatedStorage.Shared.DerivedStats)
 local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
+local SkillBonus = require(ReplicatedStorage.Shared.SkillBonus)
 local SkillCast = require(ReplicatedStorage.Shared.SkillCast)
 local SkillGeometry = require(ReplicatedStorage.Shared.SkillGeometry)
+local SkillProgress = require(ReplicatedStorage.Shared.SkillProgress)
 local SkillRules = require(ReplicatedStorage.Shared.SkillRules)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local CharacterService = require(script.Parent.CharacterService)
@@ -34,8 +36,10 @@ local ProfileTemplate = require(script.Parent.ProfileTemplate)
 local RemoteGateway = require(script.Parent.RemoteGateway)
 
 local LOG_PREFIX = "[SkillService]"
-local ATTRIBUTE_STAMINA = "Stamina"
-local ATTRIBUTE_MAX_STAMINA = "MaxStamina"
+local ATTRIBUTE_RAGE = "Rage"
+local ATTRIBUTE_MAX_RAGE = "MaxRage"
+local ATTRIBUTE_ENERGY = "Energy"
+local ATTRIBUTE_MAX_ENERGY = "MaxEnergy"
 local ATTRIBUTE_MANA = "Mana"
 local ATTRIBUTE_MAX_MANA = "MaxMana"
 local ATTRIBUTE_SHIELD = "ShieldAmount"
@@ -52,7 +56,13 @@ type Listener = (eventName: string, data: { [string]: any }) -> ()
 
 type Buff = { value: number, expiresAt: number }
 
+-- Support-Einsatz (Schild, Buff, ...), der Rang-XP erst gibt, wenn der Spieler binnen des Fensters im Kampf ist.
+type PendingSupport = { expiresAt: number }
+
 type Session = {
+	awardAt: { [string]: number }, -- letzte Rang-XP-Gutschrift je Skill (minSecondsBetweenAwards)
+	budget: { [number]: number }, -- Rang-XP je Gegner-Instanz bisher (enemyBudgetXp)
+	pendingSupport: { [string]: PendingSupport },
 	cooldowns: SkillCast.Cooldowns,
 	pools: SkillCast.Pools?,
 	lastTickAt: number,
@@ -134,6 +144,9 @@ local function sessionOf(player: Player): Session
 	local session = sessions[player]
 	if session == nil then
 		session = {
+			awardAt = {},
+			budget = {},
+			pendingSupport = {},
 			cooldowns = SkillCast.newCooldowns(),
 			pools = nil,
 			lastTickAt = os.clock(),
@@ -229,20 +242,49 @@ end
 
 local function buildView(found: Found): SkillView
 	local cfg = getConfig()
+	local state = found.state
 	local effective: { [string]: number } = {}
-	for skillId in found.state.ranks do
-		effective[skillId] =
-			SkillRules.effectiveRank(cfg, found.state, skillId, found.context.affinities)
+	local nextXp: { [string]: number } = {}
+	local caps: { [string]: number } = {}
+	local active: { [string]: number } = {}
+	local function describe(skillId: string)
+		local rank = SkillRules.usableRank(cfg, state, found.context, skillId)
+		effective[skillId] = rank
+		caps[skillId] = SkillRules.skillRankCap(cfg, found.context, skillId)
+		active[skillId] = SkillBonus.countUnlocked(cfg.bonuses, skillId, rank)
+		if rank > 0 and rank < caps[skillId] then
+			nextXp[skillId] = SkillProgress.nextRankXp(cfg.rankUse, rank) or 0
+		end
 	end
+	for skillId in cfg.skills do
+		describe(skillId)
+	end
+	for skillId in cfg.classSkills do
+		if not cfg.classSkills[skillId].passive then
+			describe(skillId)
+		end
+	end
+	local total = SkillRules.memoryTotal(cfg, state, found.context)
+	local used = SkillRules.memoryUsed(cfg, state)
+	local free = math.max(0, total - used)
 	return {
 		level = found.character.level,
-		totalPoints = SkillRules.totalPoints(cfg, found.context, found.state.questPoints),
-		freePoints = SkillRules.freePoints(cfg, found.state, found.context),
-		ranks = table.clone(found.state.ranks),
+		totalPoints = total,
+		freePoints = free,
+		memoryTotal = total,
+		memoryUsed = used,
+		memoryFree = free,
+		ranks = table.clone(state.ranks),
+		rankXp = table.clone(state.rankXp),
+		known = table.clone(state.known),
 		effectiveRanks = effective,
-		slots = table.clone(found.state.slots),
+		nextRankXp = nextXp,
+		rankCaps = caps,
+		activeBonuses = active,
+		slots = table.clone(state.slots),
 		affinities = table.clone(found.context.affinities),
-		resetCost = SkillRules.resetCost(cfg, found.state, found.character.level),
+		forgetCost = SkillRules.forgetCost(cfg, found.character.level),
+		resetCost = SkillRules.resetCost(cfg, state, found.character.level),
 		classSkills = table.clone(found.context.classSkills or {}),
 	}
 end
@@ -263,8 +305,8 @@ function SkillService.getView(player: Player): SkillView?
 	return buildView(found)
 end
 
--- Lernt einen Skill oder wertet ihn um einen Rang auf. Antwort (ok, code): "ok", "notLoaded",
--- "noCharacter", "corrupt", "unknownSkill", "maxRank", "affinityCap", "tierLevel", "tierPoints", "noPoints".
+-- Lernt einen Skill (belegt Gedächtnispunkte; ein früherer Rang bleibt). Antwort (ok, code): "ok", "notLoaded",
+-- "noCharacter", "corrupt", "unknownSkill", "alreadyKnown", "tierLevel", "tierMemory", "noMemory".
 function SkillService.learn(player: Player, skillId: string): (boolean, string)
 	local found, problem = lookup(player)
 	if found == nil then
@@ -280,6 +322,25 @@ function SkillService.learn(player: Player, skillId: string): (boolean, string)
 		skillId = skillId,
 		rank = updated.ranks[skillId],
 	})
+	pushView(player)
+	return true, "ok"
+end
+
+-- Vergisst einen Skill (gibt Gedächtnis frei, leert den Slot; Rang und Rang-XP bleiben; ab Stufe 11 gegen Gold).
+-- Antwort (ok, code): "ok", "notLoaded", "noCharacter", "corrupt", "unknownSkill", "notKnown", "noGold", "invalid".
+function SkillService.forget(player: Player, skillId: string): (boolean, string)
+	local found, problem = lookup(player)
+	if found == nil then
+		return false, problem or "notLoaded"
+	end
+	local result, err =
+		SkillRules.forget(getConfig(), found.state, found.character.level, found.data.gold, skillId)
+	if result == nil then
+		return false, err or "invalid"
+	end
+	found.data.gold -= result.cost
+	found.data.skills = result.state
+	emit("SkillForgotten", { player = player, skillId = skillId, cost = result.cost })
 	pushView(player)
 	return true, "ok"
 end
@@ -300,7 +361,7 @@ function SkillService.assign(player: Player, slot: number, skillId: string?): (b
 	return true, "ok"
 end
 
--- Setzt alle Ränge und Slots zurück (erstes Mal kostenlos, danach Gold). Antwort (ok, code): "ok",
+-- Vergisst alle Skills und leert die Slots (erstes Mal kostenlos, danach Gold; Ränge bleiben). Antwort (ok, code): "ok",
 -- "notLoaded", "noCharacter", "corrupt", "nothingToReset", "noGold", "invalid".
 function SkillService.reset(player: Player): (boolean, string)
 	local found, problem = lookup(player)
@@ -339,15 +400,16 @@ end
 -- Ressourcen ------------------------------------------------------------------------------------
 
 local function capsOf(summary: CharacterRules.Summary): SkillCast.Caps
-	return { stamina = summary.stamina, mana = summary.mana }
+	return { rage = getConfig().rage.max, energy = summary.energy, mana = summary.mana }
 end
 
 local function ratesOf(summary: CharacterRules.Summary): SkillCast.Rates
 	local derived = getRules().derived
-	local staminaPerSecond, staminaDelay = DerivedStats.staminaRegen(derived)
+	local energy = getConfig().energy
 	return {
-		staminaPerSecond = staminaPerSecond,
-		staminaDelaySeconds = staminaDelay,
+		rageDecayPerSecond = getConfig().rage.decayPerSecond,
+		energyPerSecond = energy.regenPerSecond,
+		energyDelaySeconds = energy.regenDelaySeconds,
 		manaPerSecondIdle = summary.manaRegen,
 		manaPerSecondCombat = DerivedStats.manaRegen(
 			derived,
@@ -367,8 +429,10 @@ end
 
 -- Ressourcen als Attribute am Spieler (für die Leiste der UI); nur ganze Werte, damit wenig repliziert wird.
 local function publishPools(player: Player, pools: SkillCast.Pools, caps: SkillCast.Caps)
-	setAttributeIfChanged(player, ATTRIBUTE_STAMINA, math.floor(pools.stamina))
-	setAttributeIfChanged(player, ATTRIBUTE_MAX_STAMINA, math.floor(caps.stamina))
+	setAttributeIfChanged(player, ATTRIBUTE_RAGE, math.floor(pools.rage))
+	setAttributeIfChanged(player, ATTRIBUTE_MAX_RAGE, math.floor(caps.rage))
+	setAttributeIfChanged(player, ATTRIBUTE_ENERGY, math.floor(pools.energy))
+	setAttributeIfChanged(player, ATTRIBUTE_MAX_ENERGY, math.floor(caps.energy))
 	setAttributeIfChanged(player, ATTRIBUTE_MANA, math.floor(pools.mana))
 	setAttributeIfChanged(player, ATTRIBUTE_MAX_MANA, math.floor(caps.mana))
 end
@@ -393,6 +457,24 @@ local function clearEffects(session: Session)
 	session.shieldExpiresAt = 0
 	session.stanceUntil = 0
 	session.casting = false
+	session.pendingSupport = {} -- Support-Einsätze ohne Gutschrift verfallen (Tod, neue Figur)
+end
+
+-- Schreibt einer Ressource des Spielers Menge gut (Wut-Zuwachs, Erstattung) und veröffentlicht sie.
+local function gainResource(player: Player, resource: string, amount: number)
+	if amount <= 0 then
+		return
+	end
+	local session = sessionOf(player)
+	local summary = CharacterService.summary(player)
+	local pools = session.pools
+	if summary == nil or pools == nil then
+		return -- noch keine Ressourcen angelegt (Figur nicht bereit)
+	end
+	local caps = capsOf(summary)
+	local updated = SkillCast.gain(pools, caps, resource, amount)
+	session.pools = updated
+	publishPools(player, updated, caps)
 end
 
 -- Ressourcen des Spielers auf den Stand der Zeit bringen (legt sie bei Bedarf voll an). Rückgabe: Ressourcen
@@ -416,7 +498,8 @@ local function refreshPools(
 			caps,
 			ratesOf(summary),
 			now,
-			math.max(0, now - session.lastTickAt)
+			math.max(0, now - session.lastTickAt),
+			CombatService.inCombat(player)
 		)
 	end
 	session.lastTickAt = now
@@ -425,6 +508,78 @@ local function refreshPools(
 end
 
 -- Wirkungen -------------------------------------------------------------------------------------
+
+-- Rang-XP ------------------------------------------------------------------------------------------
+
+-- Schreibt Rang-XP für einen Skill gut (Obergrenze nach Zugang), meldet Rang-Aufstiege (SkillRankUp, Hook)
+-- und schickt die neue Ansicht.
+local function creditRankXp(player: Player, skillId: string, xp: number)
+	local found = lookup(player)
+	if found == nil then
+		return
+	end
+	local cfg = getConfig()
+	local result = SkillRules.addRankXp(cfg, found.state, found.context, skillId, xp)
+	if result == nil then
+		return
+	end
+	found.data.skills = result.state
+	if result.rank > result.oldRank then
+		local bonusIndex = SkillBonus.indexAtRank(cfg.bonuses, result.rank)
+		emit("SkillRankUp", {
+			player = player,
+			skillId = skillId,
+			rank = result.rank,
+			bonusIndex = bonusIndex,
+		})
+		RemoteGateway.fireClient("SkillRankUp", player, skillId, result.rank, bonusIndex)
+	end
+	pushView(player)
+end
+
+-- Gutschrift für einen gültigen Einsatz: Gewicht × Gegnerfaktor, Abstand je Skill, Budget je Gegner. enemy = Gegner
+-- (Faktor und Budget); nil = kein Gegner beteiligt (Heilung: Faktor 1, kein Budget).
+local function awardRankXp(
+	player: Player,
+	skillId: string,
+	now: number,
+	enemy: CombatService.Engagement?,
+	factorOverride: number?
+)
+	local cfg = getConfig()
+	local rankUse = cfg.rankUse
+	local session = sessionOf(player)
+	local info = SkillRules.skillInfo(cfg, skillId)
+	local character = CharacterService.get(player)
+	if info == nil or character == nil then
+		return
+	end
+	local last = session.awardAt[skillId]
+	if last ~= nil and now - last < rankUse.minSecondsBetweenAwards then
+		return
+	end
+	local factor = factorOverride or 1
+	local budgetLeft: number? = nil
+	if enemy then
+		factor = SkillProgress.enemyFactor(
+			rankUse,
+			enemy.level - character.level,
+			enemy.elite,
+			enemy.boss
+		)
+		budgetLeft = SkillProgress.enemyBudget(rankUse, enemy.elite, enemy.boss)
+			- (session.budget[enemy.id] or 0)
+	end
+	local xp = SkillProgress.awardXp(rankUse, info.def.cooldownSeconds, factor, budgetLeft)
+	if xp <= 0 then
+		return
+	end
+	session.awardAt[skillId] = now
+	if enemy then
+		session.budget[enemy.id] = (session.budget[enemy.id] or 0) + xp
+	end
+	creditRankXp(player, skillId, xp)
+end
 
 -- Heilung in ganzen Lebenspunkten: W × (1 + WEI / 40) × Faktor.
 local function healAmount(
@@ -454,13 +609,23 @@ local function healAmount(
 	return CombatRules.roundDamage(raw)
 end
 
-local function heal(player: Player, amount: number, slot: number, skillId: string)
+-- caster: der Wirkende, dem die Heilung Rang-XP bringen kann (Ziel fehlte mindestens support.minMissingHpFraction).
+local function heal(player: Player, amount: number, slot: number, skillId: string, caster: Player?)
 	local _, humanoid = avatarOf(player)
 	if humanoid == nil or amount <= 0 then
 		return
 	end
 	amount = math.floor(amount * CombatService.healingFactor(player) + 0.5)
+	local missing = humanoid.MaxHealth - humanoid.Health
+	local missingFraction = if humanoid.MaxHealth > 0 then missing / humanoid.MaxHealth else 0
 	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	if
+		caster
+		and math.min(amount, missing) >= 1
+		and missingFraction >= getConfig().rankUse.supportMinMissingHpFraction
+	then
+		awardRankXp(caster, skillId, os.clock(), nil, 1)
+	end
 	emit("Healed", { player = player, amount = amount, skillId = skillId })
 	feedback(player, "Healed", slot, skillId, amount, "")
 end
@@ -508,6 +673,12 @@ end
 
 -- Alle Wirkdaten eines Einsatzes (nach der Prüfung).
 type Cast = {
+	bonuses: { SkillBonus.Bonus },
+	category: string, -- damage | heal | support (Gültigkeit des Einsatzes für Rang-XP)
+	candidates: { CombatService.Engagement }, -- gültige Gegner dieses Einsatzes
+	settled: boolean, -- Rang-XP dieses Einsatzes schon gutgeschrieben
+	hitAny: boolean, -- mindestens ein Treffer mit Schaden
+	rageGranted: boolean, -- Wut-Zuwachs für Skill-Treffer schon vergeben (einmal je Einsatz)
 	player: Player,
 	session: Session,
 	found: Found,
@@ -519,6 +690,101 @@ type Cast = {
 	attribute: string,
 }
 
+local DAMAGE_KINDS = {
+	strike = true,
+	area = true,
+	zone = true,
+	trap = true,
+	summon = true,
+	debuff = true,
+	taunt = true,
+	duel = true,
+}
+local HEAL_KINDS = { heal = true, cleanse = true }
+
+-- Art des Skills für die Gültigkeit des Einsatzes: Klassen-Skills nach kind, Zweig-Skills nach skillBonuses.json.
+local function categoryOf(skillId: string): string
+	local cfg = getConfig()
+	local info = SkillRules.skillInfo(cfg, skillId)
+	local kind: string = "strike"
+	if info and info.isClass then
+		kind = info.def.kind
+	elseif cfg.bonuses and cfg.bonuses.branchKinds[skillId] then
+		kind = cfg.bonuses.branchKinds[skillId]
+	end
+	if DAMAGE_KINDS[kind] then
+		return "damage"
+	elseif HEAL_KINDS[kind] then
+		return "heal"
+	end
+	return "support"
+end
+
+-- Merkt einen Gegner, wenn er für Rang-XP gültig ist (Gegenwehr, Zustand, Bedrohung). provoked: gerade getroffen.
+local function noteEngagement(cast: Cast, engagement: CombatService.Engagement, provoked: boolean)
+	if cast.category ~= "damage" then
+		return
+	end
+	if
+		SkillProgress.enemyValid(
+			getConfig().rankUse,
+			engagement.canAttack,
+			engagement.state,
+			engagement.threatOnPlayer,
+			provoked
+		)
+	then
+		table.insert(cast.candidates, engagement)
+	end
+end
+
+-- Schreibt die Rang-XP des Einsatzes gut (einmal): der Gegner mit dem höchsten Ertrag zählt.
+local function settle(cast: Cast)
+	if cast.settled or #cast.candidates == 0 then
+		return
+	end
+	local cfg = getConfig()
+	local character = CharacterService.get(cast.player)
+	local info = SkillRules.skillInfo(cfg, cast.plan.id)
+	if character == nil or info == nil then
+		return
+	end
+	local bestXp = 0
+	local best: CombatService.Engagement? = nil
+	for _, candidate in cast.candidates do
+		local factor = SkillProgress.enemyFactor(
+			cfg.rankUse,
+			candidate.level - character.level,
+			candidate.elite,
+			candidate.boss
+		)
+		local left = SkillProgress.enemyBudget(cfg.rankUse, candidate.elite, candidate.boss)
+			- (cast.session.budget[candidate.id] or 0)
+		local xp = SkillProgress.awardXp(cfg.rankUse, info.def.cooldownSeconds, factor, left)
+		if xp > bestXp then
+			bestXp = xp
+			best = candidate
+		end
+	end
+	if best then
+		cast.settled = true
+		awardRankXp(cast.player, cast.plan.id, os.clock(), best)
+	end
+end
+
+-- Ein Treffer des Einsatzes ist angekommen (Schaden nach Abzug). direct: kein Schaden über Zeit, kein Diener.
+local function noteHit(cast: Cast, info: CombatService.HitInfo, direct: boolean)
+	if info.damage <= 0 then
+		return
+	end
+	cast.hitAny = true
+	noteEngagement(cast, info.engagement, true)
+	if direct and not cast.rageGranted then
+		cast.rageGranted = true
+		gainResource(cast.player, "rage", getConfig().rage.gainSkillHit + cast.plan.rageOnHit)
+	end
+end
+
 local function hitOptions(
 	cast: Cast,
 	multiplier: number?,
@@ -529,6 +795,10 @@ local function hitOptions(
 		multiplier = multiplier,
 		guaranteedHit = guaranteed,
 		skillId = cast.plan.id,
+		critAdd = if cast.plan.critAdd > 0 then cast.plan.critAdd else nil,
+		onResolved = function(info: CombatService.HitInfo)
+			noteHit(cast, info, guaranteed ~= true)
+		end,
 	}
 end
 
@@ -564,6 +834,13 @@ end
 -- Wendet Verlangsamung, Festhalten, Markierung und Rückstoß eines Skills auf ein Ziel an.
 local function applyStatuses(cast: Cast, monster: CombatService.MonsterInfo, now: number)
 	local plan = cast.plan
+	if plan.factor == nil then
+		-- Skill ohne Schaden (Fangnetz, Markieren): die Wirkung auf einen gültigen Gegner zählt.
+		local engagement = CombatService.engagement(monster.id, cast.player)
+		if engagement then
+			noteEngagement(cast, engagement, false)
+		end
+	end
 	if plan.slow and plan.slowSeconds then
 		applyControl(monster, "slow", plan.slow, plan.slowSeconds, now)
 	end
@@ -631,6 +908,7 @@ local function runPoison(cast: Cast, monsterId: number)
 				return
 			end
 			CombatService.hitMonster(cast.player, monsterId, factor, hitOptions(cast, nil, true))
+			settle(cast)
 		end
 	end)
 end
@@ -668,6 +946,7 @@ local function runGroundZone(cast: Cast, center: Vector3)
 					applyStatuses(cast, monster, now)
 				end
 			end
+			settle(cast)
 		end
 	end)
 end
@@ -703,7 +982,7 @@ local function runHealZone(cast: Cast)
 				if character then
 					local amount =
 						healAmount(ally, character, plan.id, perTick, cast.found.mainClass)
-					heal(ally, amount, cast.slot, plan.id)
+					heal(ally, amount, cast.slot, plan.id, cast.player)
 					if ally ~= cast.player then
 						CombatService.addHealingThreat(cast.player, amount)
 					end
@@ -790,6 +1069,10 @@ local function runTaunt(cast: Cast)
 			local duration = StatusRules.tauntSeconds(seconds, plan.tauntBossFactor, candidate.boss)
 			if CombatService.tauntFor(cast.player, candidate.id, duration) then
 				count += 1
+				local engagement = CombatService.engagement(candidate.id, cast.player)
+				if engagement then
+					noteEngagement(cast, engagement, false)
+				end
 			end
 		end
 	end
@@ -825,6 +1108,10 @@ local function runDebuff(cast: Cast)
 				debuffAgainst(value, candidate),
 				seconds
 			)
+			local engagement = CombatService.engagement(candidate.id, cast.player)
+			if engagement then
+				noteEngagement(cast, engagement, false)
+			end
 		end
 	end
 end
@@ -846,6 +1133,11 @@ local function runSummon(cast: Cast)
 			attribute = cast.attribute,
 			skillId = plan.id,
 			indirect = true,
+			critAdd = if plan.critAdd > 0 then plan.critAdd else nil,
+			onResolved = function(info: CombatService.HitInfo)
+				noteHit(cast, info, false)
+				settle(cast)
+			end,
 		})
 	end)
 end
@@ -887,6 +1179,11 @@ local function runTrap(cast: Cast)
 						attribute = cast.attribute,
 						skillId = plan.id,
 						indirect = true,
+						critAdd = if plan.critAdd > 0 then plan.critAdd else nil,
+						onResolved = function(info: CombatService.HitInfo)
+							noteHit(cast, info, false)
+							settle(cast)
+						end,
 					})
 				end
 				applyStatuses(cast, monster, now)
@@ -899,14 +1196,18 @@ end
 -- der Wirkende selbst, wie bei den Heilungen).
 local function runCleanse(cast: Cast)
 	local plan = cast.plan
-	CombatService.cleansePlayer(cast.player)
+	local removed = CombatService.cleansePlayer(cast.player)
+	if removed > 0 then
+		awardRankXp(cast.player, plan.id, os.clock(), nil, 1)
+	end
 	local factor = plan.factor
 	if factor then
 		heal(
 			cast.player,
 			healAmount(cast.player, cast.found.character, plan.id, factor, cast.found.mainClass),
 			cast.slot,
-			plan.id
+			plan.id,
+			cast.player
 		)
 	end
 end
@@ -1173,11 +1474,49 @@ local function execute(cast: Cast, now: number)
 				cast.player,
 				healAmount(cast.player, cast.found.character, plan.id, factor, cast.found.mainClass),
 				cast.slot,
-				plan.id
+				plan.id,
+				cast.player
 			)
 		end
 	elseif shape == "healZone" then
 		runHealZone(cast)
+	end
+end
+
+-- Nach der Wirkung: Gutschrift des Einsatzes, Erstattung, Boni für den Anwender, Support-Einsatz vormerken.
+local function finishCast(cast: Cast, now: number, cost: number, resource: string)
+	local plan = cast.plan
+	local player = cast.player
+	settle(cast)
+	if plan.refundFraction > 0 and (cast.hitAny or cast.category ~= "damage") then
+		gainResource(player, resource, cost * plan.refundFraction)
+	end
+	local session = cast.session
+	local _, humanoid = avatarOf(player)
+	if plan.selfShieldFraction and plan.selfShieldSeconds and humanoid then
+		local amount = humanoid.MaxHealth * plan.selfShieldFraction
+		if session.shieldExpiresAt <= now or amount > session.shieldAmount then
+			session.shieldAmount = amount
+		end
+		session.shieldExpiresAt = math.max(session.shieldExpiresAt, now + plan.selfShieldSeconds)
+		publishBuffs(player, session, now)
+	end
+	if plan.selfSpeedValue and plan.selfSpeedSeconds then
+		CombatService.applyPlayerStatus(player, "haste", plan.selfSpeedValue, plan.selfSpeedSeconds)
+	end
+	local reduction = plan.selfReductionValue
+	local reductionSeconds = plan.selfReductionSeconds
+	if reduction and reductionSeconds then
+		local current = session.reductionBuff
+		local value = reduction
+		if current and current.expiresAt > now then
+			value = math.max(current.value, reduction)
+		end
+		session.reductionBuff = { value = value, expiresAt = now + reductionSeconds }
+	end
+	if cast.category == "support" then
+		session.pendingSupport[plan.id] =
+			{ expiresAt = now + getConfig().rankUse.supportWindowSeconds }
 	end
 end
 
@@ -1240,8 +1579,11 @@ local function attempt(
 		finishFailed(skillId, "noCharacter")
 		return
 	end
-	local cost = SkillRules.resourceCost(cfg, skillId, found.character.level)
+	local bonuses = SkillBonus.unlocked(cfg.bonuses, skillId, rank)
+	local costFactor, cooldownFactor = SkillCast.bonusFactors(bonuses)
+	local cost = SkillRules.resourceCost(cfg, skillId, found.character.level, costFactor)
 	local resource = SkillCast.resourceOf(cfg, skillId)
+	local plan = SkillCast.applyBonuses(SkillCast.plan(cfg, skillId, rank), bonuses)
 
 	local monster = if targetId then CombatService.getMonster(targetId) else nil
 	local aimAvailable = false
@@ -1267,12 +1609,12 @@ local function attempt(
 		learnedRank = rank,
 		now = now,
 		cooldowns = session.cooldowns,
-		resource = if resource == "mana" then pools.mana else pools.stamina,
+		resource = SkillCast.available(pools, resource),
 		cost = cost,
 		targeting = castSkill.targeting,
 		aimAvailable = aimAvailable,
 		distance = distance,
-		range = SkillCast.rangeOf(cfg, skillId),
+		range = SkillCast.rangeOf(cfg, skillId, plan.rangeAdd),
 		lineOfSight = function(): boolean
 			return monster ~= nil and CombatService.lineOfSight(root.Position, monster.position)
 		end,
@@ -1282,7 +1624,6 @@ local function attempt(
 		return
 	end
 
-	local plan = SkillCast.plan(cfg, skillId, rank)
 	if plan.requiresHidden and not CombatService.isHidden(player) then
 		finishFailed(skillId, "notHidden") -- nur aus dem Verborgenen einsetzbar (z. B. Großer Coup)
 		return
@@ -1305,25 +1646,19 @@ local function attempt(
 	end
 
 	-- Annehmen: Kosten abziehen, Abklingzeit starten, Wirkung ausführen.
-	local spent = SkillCast.spend(
-		pools,
-		resource,
-		cost,
-		now,
-		select(2, DerivedStats.staminaRegen(getRules().derived))
-	)
+	local spent = SkillCast.spend(pools, resource, cost, now, cfg.energy.regenDelaySeconds)
 	if spent == nil then
 		finishFailed(skillId, "noResource")
 		return
 	end
 	session.pools = spent
 	session.casting = false
-	session.cooldowns = SkillCast.commit(cfg, session.cooldowns, skillId, rank, now)
+	session.cooldowns = SkillCast.commit(cfg, session.cooldowns, skillId, rank, now, cooldownFactor)
 	local summary = CharacterService.summary(player)
 	if summary then
 		publishPools(player, spent, capsOf(summary))
 	end
-	local cooldown = SkillCast.cooldownSeconds(cfg, skillId, rank)
+	local cooldown = SkillCast.cooldownSeconds(cfg, skillId, rank, cooldownFactor)
 	CombatService.markCombat(player, "skillUsed")
 	emit("SkillUsed", {
 		player = player,
@@ -1334,7 +1669,13 @@ local function attempt(
 		targetId = if monster then monster.id else nil,
 	})
 	feedback(player, "Cast", slot, skillId, cooldown, "")
-	execute({
+	local cast: Cast = {
+		bonuses = bonuses,
+		category = categoryOf(skillId),
+		candidates = {},
+		settled = false,
+		hitAny = false,
+		rageGranted = false,
 		player = player,
 		session = session,
 		found = found,
@@ -1344,7 +1685,9 @@ local function attempt(
 		monster = monster,
 		position = position,
 		attribute = SkillCast.attributeOf(cfg, skillId, found.mainClass),
-	}, now)
+	}
+	execute(cast, now)
+	finishCast(cast, now, cost, resource)
 end
 
 local function onUseSkill(player: Player, ...: any)
@@ -1404,12 +1747,60 @@ local modifiers: CombatService.Modifiers = {
 
 -- Takt: Ressourcen regenerieren, Anzeige-Attribute pflegen, abgelaufene Wirkungen löschen ----------
 
+-- Support-Einsätze (Schild, Buff, ...) bringen Rang-XP, sobald der Spieler binnen des Fensters im Kampf ist und
+-- ein gültiger Gegner ihn bedroht (höchster Gegnerfaktor); sonst verfällt der Einsatz.
+local function checkSupport(player: Player, session: Session, now: number)
+	if next(session.pendingSupport) == nil then
+		return
+	end
+	local cfg = getConfig()
+	local character = CharacterService.get(player)
+	local root = avatarOf(player)
+	local inCombat = CombatService.inCombat(player)
+	for skillId, pending in session.pendingSupport do
+		if now > pending.expiresAt or character == nil or root == nil then
+			session.pendingSupport[skillId] = nil
+		elseif inCombat then
+			local bestFactor = 0
+			local radius = cfg.rankUse.supportThreatRadiusStuds
+			for _, candidate in CombatService.monstersWithin(root.Position, radius) do
+				local engagement = CombatService.engagement(candidate.id, player)
+				if
+					engagement
+					and SkillProgress.enemyValid(
+						cfg.rankUse,
+						engagement.canAttack,
+						engagement.state,
+						engagement.threatOnPlayer,
+						false
+					)
+				then
+					bestFactor = math.max(
+						bestFactor,
+						SkillProgress.enemyFactor(
+							cfg.rankUse,
+							engagement.level - character.level,
+							engagement.elite,
+							engagement.boss
+						)
+					)
+				end
+			end
+			if bestFactor > 0 then
+				session.pendingSupport[skillId] = nil
+				awardRankXp(player, skillId, now, nil, bestFactor)
+			end
+		end
+	end
+end
+
 local function tickPlayer(player: Player)
 	local session = sessions[player]
 	if session == nil then
 		return
 	end
 	local now = os.clock()
+	checkSupport(player, session, now)
 	local pools, caps = refreshPools(player, session, now)
 	if pools and caps then
 		publishPools(player, pools, caps)
@@ -1430,6 +1821,13 @@ local function tickLoop()
 		for monsterId in controlAt do
 			if CombatService.getMonster(monsterId) == nil then
 				controlAt[monsterId] = nil
+			end
+		end
+		for _, session in sessions do
+			for monsterId in session.budget do
+				if CombatService.getMonster(monsterId) == nil then
+					session.budget[monsterId] = nil
+				end
 			end
 		end
 	end
@@ -1469,6 +1867,7 @@ function SkillService.start(): ()
 		races = balanceModule("races"),
 		raceAccessories = balanceModule("raceAccessories"),
 		classes = balanceModule("classes"),
+		skillCast = balanceModule("skillCast"),
 	})
 	if loadedRules == nil then
 		error(string.format("%s %s", LOG_PREFIX, tostring(rulesError)), 0)
@@ -1486,7 +1885,8 @@ function SkillService.start(): ()
 		balanceModule("skills"),
 		balanceModule("skillCast"),
 		balanceModule("classes"),
-		balanceModule("classSkills")
+		balanceModule("classSkills"),
+		balanceModule("skillBonuses")
 	)
 	if loadedConfig == nil then
 		error(string.format("%s %s", LOG_PREFIX, tostring(configError)), 0)
@@ -1504,6 +1904,10 @@ function SkillService.start(): ()
 		local slot: number, skillId: string? = ...
 		return SkillService.assign(player, slot, skillId)
 	end)
+	RemoteGateway.on("ForgetSkill", function(player: Player, ...: any): ...any
+		local skillId: string = ...
+		return SkillService.forget(player, skillId)
+	end)
 	RemoteGateway.on("ResetSkills", function(player: Player): ...any
 		return SkillService.reset(player)
 	end)
@@ -1516,6 +1920,22 @@ function SkillService.start(): ()
 	CombatService.onEvent(function(eventName: string, data: { [string]: any })
 		if eventName == "LevelUp" and typeof(data.player) == "Instance" then
 			pushView(data.player :: Player)
+		elseif typeof(data.player) == "Instance" then
+			local player = data.player :: Player
+			local cfg = getConfig()
+			if eventName == "HitLanded" and data.skillId == nil and (data.amount :: number) > 0 then
+				-- Direkter Treffer des Basisangriffs: Wut.
+				gainResource(player, "rage", cfg.rage.gainBasicHit)
+			elseif eventName == "PlayerStruck" then
+				local _, humanoid = avatarOf(player)
+				if humanoid then
+					gainResource(
+						player,
+						"rage",
+						SkillCast.rageFromHitTaken(cfg, data.amount :: number, humanoid.MaxHealth)
+					)
+				end
+			end
 		end
 	end)
 	PlayerData.onLoaded(function(player: Player)

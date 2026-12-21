@@ -9,8 +9,7 @@ export type Config = {
 	hp: { base: number, perConstitution: number },
 	mana: { base: number, perIntelligence: number, perWisdom: number, perLevel: number },
 	manaRegen: { fractionOfMana: number, perWisdom: number, combatMultiplier: number },
-	stamina: { base: number, perConstitution: number, perDexterity: number },
-	staminaRegen: { perSecond: number, delaySeconds: number },
+	energy: { base: number, perConstitution: number, perDexterity: number }, -- aus skillCast.json resources.energy.max
 	weaponDamage: { base: number, perItemLevel: number },
 	damage: { attributeDivisor: number },
 	healing: { attributeDivisor: number },
@@ -65,11 +64,6 @@ local REQUIRED: { { string } } = {
 	{ "manaRegen", "fractionOfMana" },
 	{ "manaRegen", "perWisdom" },
 	{ "manaRegen", "combatMultiplier" },
-	{ "stamina", "base" },
-	{ "stamina", "perConstitution" },
-	{ "stamina", "perDexterity" },
-	{ "staminaRegen", "perSecond" },
-	{ "staminaRegen", "delaySeconds" },
 	{ "weaponDamage", "base" },
 	{ "weaponDamage", "perItemLevel" },
 	{ "damage", "attributeDivisor" },
@@ -131,8 +125,9 @@ local function checkPaths(root: any, paths: { { string } }, label: string): stri
 	return nil
 end
 
--- Prüft stats.json (derived und monster) und liefert die Formelwerte. Fehler: (nil, Meldung).
-function DerivedStats.load(statsRaw: any): (Config?, string?)
+-- Prüft stats.json (derived und monster) und skillCast.json (resources.energy.max) und liefert die Formelwerte.
+-- Fehler: (nil, Meldung).
+function DerivedStats.load(statsRaw: any, castRaw: any): (Config?, string?)
 	if type(statsRaw) ~= "table" or type(statsRaw.derived) ~= "table" then
 		return nil, "stats.json: derived fehlt"
 	end
@@ -147,6 +142,18 @@ function DerivedStats.load(statsRaw: any): (Config?, string?)
 	if monsterError then
 		return nil, monsterError
 	end
+	local resources = if type(castRaw) == "table" then castRaw.resources else nil
+	local energy = if type(resources) == "table" and type(resources.energy) == "table"
+		then resources.energy.max
+		else nil
+	local energyError = checkPaths({ energy = energy }, {
+		{ "energy", "base" },
+		{ "energy", "perConstitution" },
+		{ "energy", "perDexterity" },
+	}, "skillCast.json resources")
+	if energyError then
+		return nil, energyError
+	end
 	local derived = statsRaw.derived
 	if
 		derived.damage.attributeDivisor <= 0
@@ -157,6 +164,7 @@ function DerivedStats.load(statsRaw: any): (Config?, string?)
 	end
 
 	local config = table.clone(derived)
+	config.energy = table.clone(energy)
 	config.monster = statsRaw.monster
 	return config :: any, nil
 end
@@ -201,15 +209,10 @@ function DerivedStats.manaRegen(
 	return regen
 end
 
--- Ausdauer: 100 + KON + 0,5 × GES.
-function DerivedStats.stamina(config: Config, constitution: number, dexterity: number): number
-	local s = config.stamina
+-- Energie (Höchstwert, Fernkampf): 100 + KON + 0,5 × GES. Regeneration: skillCast.json resources.energy.
+function DerivedStats.energy(config: Config, constitution: number, dexterity: number): number
+	local s = config.energy
 	return s.base + s.perConstitution * constitution + s.perDexterity * dexterity
-end
-
--- Ausdauer-Regeneration: (Wert je Sekunde, Wartezeit in Sekunden ohne Verbrauch).
-function DerivedStats.staminaRegen(config: Config): (number, number)
-	return config.staminaRegen.perSecond, config.staminaRegen.delaySeconds
 end
 
 -- Waffengrundschaden W: 6 + 1,6 × Gegenstandsstufe.

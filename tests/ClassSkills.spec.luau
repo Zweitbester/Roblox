@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ClassSkillCast = require(ReplicatedStorage.Shared.ClassSkillCast)
 local ClassTestData = require(script.Parent.ClassTestData)
 local Expect = require(script.Parent.Expect)
+local SkillBonus = require(ReplicatedStorage.Shared.SkillBonus)
 local SkillCast = require(ReplicatedStorage.Shared.SkillCast)
 local SkillRules = require(ReplicatedStorage.Shared.SkillRules)
 
@@ -319,6 +320,8 @@ tests["usableRank: Klassen-Skill 1 nur bei Freischaltung, Passive nie, Zweig-Ski
 		"Zweig-Skill ungelernt"
 	)
 	state.ranks.wuchtschlag = 2
+	state.rankXp.wuchtschlag = 12
+	state.known.wuchtschlag = true
 	Expect.equal(
 		SkillRules.usableRank(c, state, ClassTestData.skillContext(10, nil), "wuchtschlag"),
 		2,
@@ -380,6 +383,7 @@ tests["pruneClassSlots: nicht mehr freigeschaltete Klassen-Skills verlassen die 
 	local c = config()
 	local state = SkillRules.newState()
 	state.ranks.wuchtschlag = 1
+	state.known.wuchtschlag = true
 	state.slots = { ["1"] = "schildschlag", ["2"] = "lanzenangriff", ["3"] = "wuchtschlag" }
 	local ctx = ClassTestData.skillContext(10, { schildschlag = "main" })
 	local pruned, changed = SkillRules.pruneClassSlots(c, state, ctx)
@@ -438,7 +442,7 @@ end
 
 tests["Kosten, Abklingzeit, Ressource und Attribut folgen den Daten des Klassen-Skills"] = function()
 	local c = config()
-	Expect.equal(SkillRules.resourceCost(c, "schildschlag", 10), 28, "Ausdauer fest")
+	Expect.equal(SkillRules.resourceCost(c, "schildschlag", 10), 28, "Wut fest")
 	local divisor = c.manaCostLevelDivisor
 	Expect.equal(
 		SkillRules.resourceCost(c, "lichtsegen", 30),
@@ -446,8 +450,12 @@ tests["Kosten, Abklingzeit, Ressource und Attribut folgen den Daten des Klassen-
 		"Mana wächst mit der Stufe"
 	)
 	Expect.equal(SkillCast.cooldownSeconds(c, "schildschlag", 1), 14, "Abklingzeit")
-	Expect.equal(SkillCast.cooldownSeconds(c, "schildschlag", 5), 14, "Rang ändert nichts")
-	Expect.equal(SkillCast.resourceOf(c, "schildschlag"), "stamina", "Zweig melee")
+	Expect.equal(
+		SkillCast.cooldownSeconds(c, "schildschlag", 5),
+		14,
+		"Rang ändert die Abklingzeit nicht"
+	)
+	Expect.equal(SkillCast.resourceOf(c, "schildschlag"), "rage", "Zweig melee")
 	Expect.equal(SkillCast.resourceOf(c, "lichtsegen"), "mana", "Zweig magic")
 	Expect.equal(
 		SkillCast.attributeOf(c, "schildschlag", "krieger"),
@@ -959,6 +967,105 @@ tests["T-0033 Zuweisung: neu einsetzbare Skills lassen sich in die Leiste legen,
 	Expect.equal(SkillRules.slotSkill(state2, 2), "tierruf", "belegt")
 	local _, code3 = SkillRules.assign(c, state2, ctx, 3, "wutstau")
 	Expect.equal(code3, "passive", "Passiv braucht keinen Slot")
+end
+
+tests["T-0041 Klassen-Skills: Rang-Obergrenze Hauptklasse 10, Nebenklasse 5, passiv 0"] = function()
+	local c = config()
+	local ctx = ClassTestData.skillContext(
+		10,
+		{ schildschlag = "main", lanzenangriff = "sub", wutstau = "main" }
+	)
+	Expect.equal(SkillRules.skillRankCap(c, ctx, "schildschlag"), 10, "Hauptklasse")
+	Expect.equal(SkillRules.skillRankCap(c, ctx, "lanzenangriff"), 5, "Nebenklasse")
+	Expect.equal(SkillRules.skillRankCap(c, ctx, "wutstau"), 0, "passiv")
+	Expect.equal(
+		SkillRules.skillRankCap(c, ClassTestData.skillContext(10, nil), "schildschlag"),
+		0,
+		"nicht freigeschaltet"
+	)
+	local state = SkillRules.newState()
+	state.ranks.lanzenangriff = 8
+	state.rankXp.lanzenangriff = 4200
+	Expect.equal(
+		SkillRules.usableRank(c, state, ctx, "lanzenangriff"),
+		5,
+		"gespeicherter Rang 8, als Nebenklasse 5"
+	)
+	Expect.equal(
+		SkillRules.usableRank(
+			c,
+			state,
+			ClassTestData.skillContext(10, { lanzenangriff = "main" }),
+			"lanzenangriff"
+		),
+		8,
+		"als Hauptklasse 8"
+	)
+end
+
+tests["T-0041 Klassen-Skills: Rang-XP ohne known, Obergrenze nach Zugang"] = function()
+	local c = config()
+	local main = ClassTestData.skillContext(10, { schildschlag = "main" })
+	local sub = ClassTestData.skillContext(10, { schildschlag = "sub" })
+	local state = SkillRules.newState()
+	local first = SkillRules.addRankXp(c, state, main, "schildschlag", 12)
+	assert(first, "Gutschrift")
+	Expect.equal(first.rank, 2, "Rang 2")
+	Expect.isNil(first.state.known.schildschlag, "Klassen-Skills tragen kein known")
+	Expect.isNil(SkillRules.validate(c, first.state, main), "gültiger Stand")
+	local big = SkillRules.addRankXp(c, first.state, sub, "schildschlag", 5000)
+	assert(big, "bis zur Grenze")
+	Expect.equal(big.xp, 300, "als Nebenklasse bei 300 (Rang 5) gedeckelt")
+	Expect.isNil(
+		SkillRules.addRankXp(c, state, ClassTestData.skillContext(10, nil), "schildschlag", 5),
+		"nicht freigeschaltet"
+	)
+	Expect.isNil(
+		SkillRules.addRankXp(
+			c,
+			state,
+			ClassTestData.skillContext(10, { wutstau = "main" }),
+			"wutstau",
+			5
+		),
+		"passiv hat keine Ränge"
+	)
+end
+
+tests["T-0041 Klassen-Skills: Primärwert wächst mit dem Zahlenrang (+4 % je Rang)"] = function()
+	local c = config()
+	local base = SkillCast.plan(c, "schildschlag", 1).factor or -1
+	Expect.near(base, 1.9, 1e-9, "Rang 1")
+	Expect.near(
+		SkillCast.plan(c, "schildschlag", 5).factor or -1,
+		1.9 * 1.16,
+		1e-9,
+		"Rang 5: +16 %"
+	)
+	Expect.near(
+		SkillCast.plan(c, "schildschlag", 10).factor or -1,
+		1.9 * 1.26,
+		1e-9,
+		"Rang 10: +26 %"
+	)
+	local shield = SkillCast.plan(c, "bollwerkRuf", 10).shieldFraction or -1
+	Expect.near(shield, 0.25 * 1.26, 1e-9, "Schildanteil")
+	local buff = SkillCast.plan(c, "schildwall", 10).buffValue or -1
+	Expect.near(buff, 0.3 * 1.26, 1e-9, "Schadensminderung")
+end
+
+tests["T-0041 Klassen-Skills: Boni und Kosten nach Rang"] = function()
+	local c = config()
+	local ids = assert(c.bonuses, "Boni").skills.schildschlag
+	Expect.equal(#ids, 3, "drei Boni")
+	Expect.equal(#SkillBonus.unlocked(c.bonuses, "schildschlag", 4), 0, "unter Rang 5 keiner")
+	Expect.equal(#SkillBonus.unlocked(c.bonuses, "schildschlag", 5), 1, "Rang 5")
+	Expect.equal(#SkillBonus.unlocked(c.bonuses, "schildschlag", 10), 3, "Rang 10")
+	Expect.equal(
+		SkillCast.cooldownSeconds(c, "schildschlag", 10, -0.15),
+		14 * 0.85,
+		"Abklingzeit mit Bonus"
+	)
 end
 
 return tests

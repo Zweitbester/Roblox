@@ -106,3 +106,12 @@ Dialog "Skills zurücksetzen?" mit Text "Alle Ränge und Slots werden geleert ..
 - Liest nur `SkillClient` (`getSlots`, `getResources`, `getView`, `getConfig`, `canLearn`, `learn`, `assign`, `reset`, `activate`, `onChanged`, `onFeedback`). Keine neuen Remotes, keine Logik im UI.
 - UI-Sounds (Vorschlag an sound-designer): Slot ausgelöst (kein eigener Ton nötig, Skill-Ton kommt vom Skill), "keine Ressource" (kurzer dumpfer Ton, Hook: `onFeedback` Rejected/noResource und `activate` -> noResource), Skillbaum öffnen/schließen, Lernen/Aufwerten (Erfolg), Ablehnung, Slot belegen, Zurücksetzen bestätigen.
 - Icons (Vorschlag an pixel-artist): 24 Skill-Symbole (je Zweig 8, 64 x 64 und 32 x 32, Rahmenform je Zweig), Symbol für den Angriffsknopf, Zweig-Symbole (Nahkampf, Fernkampf, Magie).
+
+## Nachtrag T-0041 (Ränge durch Nutzung, Wut/Energie, Gedächtnis)
+
+- Ressourcenbalken über der Leiste: Wut (rot-orange), Energie (gelbgrün), Mana (hellblau), je mit Namen und Zahl ("Wut 40/200"). Sichtbar nur, was ein belegter Skill nutzt (ohne belegte Slots alle mit Höchstwert). Reicht eine Ressource für einen belegten Skill nicht, bekommt ihr Balken roten dicken Rahmen und ein "!" vor dem Text; der Slot hat den roten Rahmen und "!". Tippen auf den Slot: Hinweiszeile "Nicht genug Wut." (bzw. Energie/Mana).
+- Slot unten rechts: "R3" (Rang). Rang-Aufstieg: goldene Meldung 4 s über der Hinweiszeile ("Skill: Rang 5", Zeile 2 "Neuer Bonus: ..." bei Rang 5/8/10).
+- Skillbaum: Kopf "Gedächtnis: 12 von 30 · Frei: 18 · Stufe 14", Reiter "n Gedächtnis". Details: Rangpunkte, Rang-XP-Balken ("Rang 2: 26 / 40 Rang-XP", am Maximum "Höchster Rang erreicht"), Abschnitt "Rang-Boni" mit drei Zeilen (Status "✓ Rang 5 erreicht" / "Ab Rang 8" / "Rang 10: nur mit Affinität erreichbar", Wirkung darunter; nicht umgesetzte Wirkungen zusätzlich "Bald verfügbar"), dann "Lernen – n Gedächtnispunkte" oder "Vergessen" (Rückfrage mit Gedächtnis-Rückgabe, Goldkosten, "Rang und Rang-XP bleiben erhalten", Hinweis auf Slot). Abbrechen ist vorgewählt (Gamepad), Esc/B bricht ab.
+- Klassenfenster, Reiter Sammlung: Abschnitt "Klassen-Skills" mit Rang (n von max) und Rang-XP; gesperrte Skills "noch gesperrt"; passive ohne Rang.
+- Gerätetest: PC (K, C), Handy hochkant/quer, Gamepad (A wählen, B zu, LB/RB Zweig).
+

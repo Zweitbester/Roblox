@@ -16,7 +16,7 @@ export type AttributeRow = {
 }
 
 export type DerivedRow = {
-	id: string, -- hp, mana, manaRegen, stamina, accuracy, evasion, critChance, merchantDiscount, carryCapacity
+	id: string, -- hp, mana, manaRegen, energy, accuracy, evasion, critChance, merchantDiscount, carryCapacity
 	display: string, -- fertig formatierter Wert
 }
 
@@ -31,7 +31,7 @@ local CharacterPreview = {}
 local DERIVED_ORDER = {
 	"hp",
 	"mana",
-	"stamina",
+	"energy",
 	"accuracy",
 	"evasion",
 	"critChance",
@@ -93,7 +93,7 @@ function CharacterPreview.build(
 		hp = summary.hp,
 		mana = summary.mana,
 		manaRegen = summary.manaRegen,
-		stamina = summary.stamina,
+		energy = summary.energy,
 		accuracy = summary.accuracy,
 		evasion = summary.evasion,
 		critChance = summary.critChance,

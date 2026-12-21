@@ -36,8 +36,8 @@
     "en": "Skill not learned."
   },
   "Skill.Reject.noResource": {
-    "de": "Nicht genug Ausdauer oder Mana.",
-    "en": "Not enough stamina or mana."
+    "de": "Nicht genug Wut, Energie oder Mana.",
+    "en": "Not enough rage, energy or mana."
   },
   "Skill.Reject.noTarget": {
     "de": "Kein Ziel.",

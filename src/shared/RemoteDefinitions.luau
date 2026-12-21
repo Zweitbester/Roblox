@@ -119,7 +119,7 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 	},
 	-- T-0019 Skills. Antworten der Funktionen: (ok: boolean, code: string); Codes in architecture.md.
 	{
-		name = "LearnSkill", -- lernt einen Skill oder wertet ihn um einen Rang auf
+		name = "LearnSkill", -- lernt einen Skill (belegt Gedächtnispunkte; Ränge steigen durch Einsatz, T-0041)
 		kind = "function",
 		params = {
 			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- skillId
@@ -136,7 +136,15 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 		rate = { burst = 6, perSecond = 3 },
 	},
 	{
-		name = "ResetSkills", -- Punkte zurücksetzen (erstes Mal kostenlos, danach Gold)
+		name = "ForgetSkill", -- vergisst einen gelernten Skill (gibt Gedächtnis frei; Rang und Rang-XP bleiben)
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ID_MAX_LENGTH }, -- skillId
+		},
+		rate = { burst = 3, perSecond = 1 },
+	},
+	{
+		name = "ResetSkills", -- alle Skills vergessen (erstes Mal kostenlos, danach Gold; Ränge bleiben)
 		kind = "function",
 		params = {},
 		rate = { burst = 1, perSecond = 0.1 },
@@ -150,6 +158,14 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 	-- Server -> Client: Skill-Stand hat sich geändert (Argument: SkillView). Der Client sendet nie.
 	{
 		name = "SkillsChanged",
+		kind = "event",
+		params = {},
+		rate = { burst = 1, perSecond = 1 },
+	},
+	-- Server -> Client: Skill hat einen neuen Rang erreicht (skillId: string, rank: number, bonusIndex: number?;
+	-- bonusIndex 1..3, wenn der Rang einen Bonus freischaltet). Der Client sendet nie. (T-0041)
+	{
+		name = "SkillRankUp",
 		kind = "event",
 		params = {},
 		rate = { burst = 1, perSecond = 1 },

@@ -40,6 +40,7 @@ export type RawBalance = {
 	races: any,
 	raceAccessories: any,
 	classes: any,
+	skillCast: any, -- skillCast.json (resources.energy für den Energie-Höchstwert)
 }
 
 export type AddXpResult = {
@@ -59,7 +60,7 @@ export type Summary = {
 	hp: number,
 	mana: number,
 	manaRegen: number, -- je Sekunde außerhalb des Kampfes
-	stamina: number,
+	energy: number,
 	accuracy: number,
 	evasion: number, -- ohne Ausrüstung
 	critChance: number,
@@ -95,7 +96,7 @@ function CharacterRules.load(raw: RawBalance): (Rules?, string?)
 	if classes == nil then
 		return nil, classesError
 	end
-	local derived, derivedError = DerivedStats.load(raw.stats)
+	local derived, derivedError = DerivedStats.load(raw.stats, raw.skillCast)
 	if derived == nil then
 		return nil, derivedError
 	end
@@ -353,7 +354,7 @@ function CharacterRules.summary(
 		),
 		mana = mana,
 		manaRegen = DerivedStats.manaRegen(derived, mana, attributes.wisdom, false),
-		stamina = DerivedStats.stamina(derived, attributes.constitution, attributes.dexterity),
+		energy = DerivedStats.energy(derived, attributes.constitution, attributes.dexterity),
 		accuracy = DerivedStats.accuracy(
 			derived,
 			character.level,

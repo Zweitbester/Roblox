@@ -1,6 +1,7 @@
 --!strict
 -- SkillTreeView: Fenster "Skills" (T-0019, UI-Teil): drei Zweige als Reiter, je vier Reihen (Tiers) mit Skills,
--- Rang und Freischaltung, Details mit Lernen/Aufwerten, Slot belegen/leeren, Zurücksetzen mit Bestätigung.
+-- Rang und Freischaltung, Details mit Rang-XP, Rang-Boni (5/8/10), Lernen (Gedächtnis), Vergessen und
+-- Zurücksetzen mit Rückfrage, Slot belegen/leeren.
 -- Nur Darstellung und Navigation: gelernt, belegt und zurückgesetzt wird über SkillClient (Server entscheidet;
 -- Ablehnungscodes erscheinen als Text). Vorschau (canLearn) rechnet mit denselben Regeln wie der Server.
 -- Bedienung: Touch und Maus (Schaltflächen), Gamepad (GuiService-Auswahl, B = schließen/Dialog zu,
@@ -14,6 +15,8 @@ local UserInputService = game:GetService("UserInputService")
 local SkillCast = require(game:GetService("ReplicatedStorage").Shared.SkillCast)
 local SkillClient = require(script.Parent.Parent.SkillClient)
 local SkillFormat = require(script.Parent.SkillFormat)
+local SkillText = require(script.Parent.SkillText)
+local SkillView = require(script.Parent.SkillView)
 local SkillRules = require(game:GetService("ReplicatedStorage").Shared.SkillRules)
 local UiKit = require(script.Parent.UiKit)
 local UiText = require(script.Parent.UiText)
@@ -31,6 +34,7 @@ export type View = {
 
 local GUI_NAME = "SkillTree"
 local DISPLAY_ORDER = 20
+local BAR_HEIGHT = 20
 local BACK_ACTION = "SkillTreeBack"
 local TAB_ACTION = "SkillTreeBranch"
 local SINK_ACTION = "SkillTreeSink"
@@ -87,6 +91,8 @@ function SkillTreeView.new(): View
 	local shown = false
 	local busy = false
 	local confirmOpen = false
+	local dialogMode = "reset" -- "reset" | "forget"
+	local forgetTarget: string? = nil
 	local selectedBranch: string = branchIds[1]
 	local selectedSkill: string? = nil
 	local firstShow = true
@@ -290,13 +296,13 @@ function SkillTreeView.new(): View
 		props.ZIndex = 12
 		return UiKit.label(props, box)
 	end
-	dialogLabel(1, {
+	local dialogTitle = dialogLabel(1, {
 		Text = UiText.get("ui.skill.resetTitle"),
 		Font = UiTheme.fontBold,
 		TextSize = UiTheme.textSize.title,
 		TextColor3 = colors.gold,
 	})
-	dialogLabel(2, { Text = UiText.get("ui.skill.resetBody") })
+	local dialogBody = dialogLabel(2, { Text = UiText.get("ui.skill.resetBody") })
 	local dialogCost = dialogLabel(3, { Text = "", Font = UiTheme.fontBold })
 	local dialogButtons: Frame = UiKit.new("Frame", {
 		Name = "Buttons",
@@ -355,8 +361,25 @@ function SkillTreeView.new(): View
 		})
 	end
 
-	local function skillName(skillId: string): string
-		return UiText.get("skill." .. skillId .. ".name")
+	local skillName = SkillText.skillName
+
+	local function progressBar(pane: ScrollingFrame, fraction: number, label: string)
+		local back: Frame = UiKit.new("Frame", {
+			Name = "Progress",
+			LayoutOrder = nextOrder(),
+			Size = UDim2.new(1, 0, 0, BAR_HEIGHT),
+			BackgroundColor3 = colors.barBack,
+		}, pane)
+		UiKit.addCorner(back)
+		UiKit.addStroke(back, colors.textMuted, 1)
+		local fill: Frame = UiKit.new("Frame", {
+			Name = "Fill",
+			Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1),
+			BackgroundColor3 = colors.gold,
+			BorderSizePixel = 0,
+		}, back)
+		UiKit.addCorner(fill)
+		text(pane, label, { TextSize = UiTheme.textSize.small, TextColor3 = colors.textMuted })
 	end
 
 	local function setMessage(content: string, isError: boolean)
@@ -372,9 +395,12 @@ function SkillTreeView.new(): View
 		end
 		local state: SkillRules.State = {
 			ranks = current.ranks,
+			rankXp = current.rankXp,
+			known = current.known,
 			slots = current.slots,
 			questPoints = 0,
 			resetUsed = false,
+			memoryBonus = 0,
 		}
 		local ctx: SkillRules.Context = {
 			level = current.level,
@@ -384,9 +410,15 @@ function SkillTreeView.new(): View
 		return state, ctx
 	end
 
+	-- Rang für die Anzeige (bleibt nach dem Vergessen); 0 = nie gelernt.
 	local function rankOf(skillId: string): number
 		local current = SkillClient.getView()
-		return if current then (current.ranks[skillId] or 0) else 0
+		return if current then SkillView.displayRank(current.ranks, current.known, skillId) else 0
+	end
+
+	local function isLearned(skillId: string): boolean
+		local current = SkillClient.getView()
+		return current ~= nil and current.known[skillId] == true
 	end
 
 	local function slotOf(skillId: string): number?
@@ -416,6 +448,7 @@ function SkillTreeView.new(): View
 	local tierHeaders: { [number]: TextLabel } = {}
 	local builtBranch: string? = nil
 	local render: () -> ()
+	local setConfirm: (boolean, string?) -> ()
 
 	local function styleSelectable(
 		b: TextButton,
@@ -482,14 +515,14 @@ function SkillTreeView.new(): View
 		for tier, tierLabel in tierHeaders do
 			local rule = cfg.tiers[tier]
 			local open = tierOpen(selectedBranch, tier)
-			local requirement = if rule.pointsInBranch == 0 and rule.minLevel <= 1
+			local requirement = if rule.memoryInBranch == 0 and rule.minLevel <= 1
 				then UiText.get("ui.skill.tierFree", { tier = tier })
 				else UiText.get("ui.skill.tier", {
 					tier = tier,
-					points = rule.pointsInBranch,
+					points = rule.memoryInBranch,
 					level = rule.minLevel,
 				})
-			if rule.pointsInBranch > 0 or rule.minLevel > 1 then
+			if rule.memoryInBranch > 0 or rule.minLevel > 1 then
 				requirement ..= " – " .. UiText.get(
 					if open then "ui.skill.tierOpen" else "ui.skill.tierLocked"
 				)
@@ -504,7 +537,8 @@ function SkillTreeView.new(): View
 			local rank = rankOf(skillId)
 			local slot = slotOf(skillId)
 			local info = cfg.skills[skillId]
-			local locked = rank == 0
+			local locked = not isLearned(skillId)
+				and rank == 0
 				and state ~= nil
 				and ctx ~= nil
 				and not tierOpen(info.branch, info.tier)
@@ -525,15 +559,13 @@ function SkillTreeView.new(): View
 
 	local function learnInfo(skillId: string): (string, boolean, string?)
 		-- Rückgabe: Text der Schaltfläche, darf gekauft werden, Grund (Antwortcode) wenn nicht
-		local rank = rankOf(skillId)
 		local ok, code = SkillClient.canLearn(skillId)
-		if code == "maxRank" then
-			return answerText("maxRank"), false, nil
+		if code == "alreadyKnown" then
+			return answerText("alreadyKnown"), false, nil
 		end
-		local nextCost = SkillRules.rankCost(cfg, rank + 1) or 0
-		local label = if rank == 0
-			then UiText.get("ui.skill.learn", { cost = nextCost })
-			else UiText.get("ui.skill.upgrade", { rank = rank + 1, cost = nextCost })
+		local info = cfg.skills[skillId]
+		local cost = SkillRules.unlockCost(cfg, info.tier) or 0
+		local label = UiText.get("skill.learn.cost", { cost = cost })
 		return label, ok, if ok then nil else code
 	end
 
@@ -589,14 +621,38 @@ function SkillTreeView.new(): View
 		)
 		text(detailPane, UiText.get("skill." .. skillId .. ".desc"))
 
-		local rankText = if rank == 0
-			then UiText.get("ui.skill.notLearned")
-			else UiText.get("ui.skill.rankOf", { rank = rank, max = cfg.maxRank })
+		local learned = isLearned(skillId)
+		local rankText: string
+		if rank == 0 then
+			rankText = UiText.get("ui.skill.notLearned")
+		elseif learned then
+			rankText = UiText.get("ui.skill.rankOf", { rank = rank, max = cfg.maxRank })
+		else
+			rankText = UiText.get("ui.skill.notLearnedRank", { rank = rank })
+		end
 		text(
 			detailPane,
 			rankText .. "   " .. SkillFormat.rankDots(rank, cap, cfg.maxRank),
 			{ Font = UiTheme.fontBold }
 		)
+		if rank > 0 then
+			local progress = SkillView.progress(
+				cfg.rankUse.xpToRank,
+				rank,
+				current.rankXp[skillId] or 0,
+				current.nextRankXp[skillId]
+			)
+			progressBar(
+				detailPane,
+				progress.fraction,
+				if progress.nextXp
+					then UiText.get(
+						"skill.rank.progress",
+						{ rank = rank, xp = progress.xp, next = progress.nextXp }
+					)
+					else UiText.get("skill.rank.max")
+			)
+		end
 		if rank > 0 and effective < rank then
 			mutedText(detailPane, UiText.get("ui.skill.effectiveRank", { rank = effective }))
 		end
@@ -615,31 +671,76 @@ function SkillTreeView.new(): View
 				.. UiText.get("skill.cooldown", { seconds = SkillFormat.cooldownText(cooldown) })
 		)
 
-		-- Lernen / Aufwerten
-		local label, canBuy, reason = learnInfo(skillId)
-		local learn = UiKit.button("Learn", detailPane)
-		learn.Size = UDim2.new(1, 0, 0, sizes.touchTarget)
-		learn.LayoutOrder = nextOrder()
-		learn.Text = label
-		learn.BackgroundColor3 = if canBuy then colors.gold else colors.surfaceRaised
-		learn.TextColor3 = if canBuy then colors.onGold else colors.textMuted
-		learn.Activated:Connect(function()
-			if busy then
-				return
+		-- Rang-Boni (Rang 5, 8, 10)
+		text(detailPane, UiText.get("skill.bonus.heading"), {
+			Font = UiTheme.fontBold,
+			TextColor3 = colors.gold,
+			TextSize = UiTheme.textSize.button,
+		})
+		for _, row in SkillView.bonusRows(cfg.bonuses, skillId, rank, cap) do
+			local active = row.state == "reached" and row.implemented
+			local status = UiText.get(SkillView.bonusStatusKey(row), { rank = row.requiredRank })
+			if not row.implemented then
+				status ..= " · " .. UiText.get("skill.bonus.soon")
 			end
-			if not canBuy then
-				setMessage(answerText(reason or "unknown"), true)
-				return
-			end
-			runAction(function()
-				return SkillClient.learn(skillId)
-			end)
-		end)
-		if reason then
-			text(detailPane, answerText(reason), {
+			text(detailPane, status, {
+				Name = "BonusStatus" .. row.index,
+				Font = UiTheme.fontBold,
 				TextSize = UiTheme.textSize.small,
-				TextColor3 = colors.error,
+				TextColor3 = if active then colors.gold else colors.textMuted,
 			})
+			text(detailPane, SkillText.effect(row), {
+				Name = "BonusText" .. row.index,
+				TextSize = UiTheme.textSize.small,
+				TextColor3 = if active then colors.text else colors.textMuted,
+			})
+		end
+
+		-- Lernen (Gedächtnis) / Vergessen (Rückfrage)
+		if learned then
+			local forget = UiKit.button("Forget", detailPane)
+			forget.Size = UDim2.new(1, 0, 0, sizes.touchTarget)
+			forget.LayoutOrder = nextOrder()
+			forget.Text = UiText.get("skill.forget.button")
+			forget.Activated:Connect(function()
+				if busy then
+					return
+				end
+				forgetTarget = skillId
+				setConfirm(true, "forget")
+			end)
+			mutedText(
+				detailPane,
+				if current.forgetCost <= 0
+					then UiText.get("skill.forget.free")
+					else UiText.get("skill.forget.cost", { gold = current.forgetCost })
+			)
+		else
+			local label, canBuy, reason = learnInfo(skillId)
+			local learn = UiKit.button("Learn", detailPane)
+			learn.Size = UDim2.new(1, 0, 0, sizes.touchTarget)
+			learn.LayoutOrder = nextOrder()
+			learn.Text = label
+			learn.BackgroundColor3 = if canBuy then colors.gold else colors.surfaceRaised
+			learn.TextColor3 = if canBuy then colors.onGold else colors.textMuted
+			learn.Activated:Connect(function()
+				if busy then
+					return
+				end
+				if not canBuy then
+					setMessage(answerText(reason or "unknown"), true)
+					return
+				end
+				runAction(function()
+					return SkillClient.learn(skillId)
+				end)
+			end)
+			if reason then
+				text(detailPane, answerText(reason), {
+					TextSize = UiTheme.textSize.small,
+					TextColor3 = colors.error,
+				})
+			end
 		end
 
 		-- Slot belegen
@@ -671,12 +772,12 @@ function SkillTreeView.new(): View
 				then "\n" .. SkillFormat.abbreviation(skillName(occupant))
 				else ""
 			b.Text = mark .. slot .. second
-			styleSelectable(b, slot == currentSlot, nil, rank == 0)
+			styleSelectable(b, slot == currentSlot, nil, not learned)
 			b.Activated:Connect(function()
 				if busy then
 					return
 				end
-				if rank == 0 then
+				if not learned then
 					setMessage(UiText.get("skill.reject.notLearned"), true)
 					return
 				end
@@ -704,7 +805,7 @@ function SkillTreeView.new(): View
 		local state, ctx = currentState()
 		for branchId, tab in tabButtons do
 			local isSelected = branchId == selectedBranch
-			local points = if state then SkillRules.branchPoints(cfg, state, branchId) else 0
+			local points = if state then SkillRules.branchMemory(cfg, state, branchId) else 0
 			local affinity = ctx ~= nil and table.find(ctx.affinities, branchId) ~= nil
 			tab.Text = (if isSelected then "✓ " else "")
 				.. (if affinity then "★ " else "")
@@ -783,9 +884,13 @@ function SkillTreeView.new(): View
 		end
 
 		if current then
-			pointsLabel.Text = UiText.get("skill.points.free", { count = current.freePoints })
-				.. "   ·   "
-				.. UiText.get("ui.skill.level", { level = current.level })
+			pointsLabel.Text = UiText.get(
+				"skill.memory.points",
+				{ used = current.memoryUsed, total = current.memoryTotal }
+			) .. "   ·   " .. UiText.get("skill.memory.free", { free = current.memoryFree }) .. "   ·   " .. UiText.get(
+				"ui.skill.level",
+				{ level = current.level }
+			)
 		else
 			pointsLabel.Text = UiText.get("ui.skill.noData")
 		end
@@ -795,18 +900,41 @@ function SkillTreeView.new(): View
 	end
 
 	-- Dialog -------------------------------------------------------------------------------------------
-	local function setConfirm(open: boolean)
+	setConfirm = function(open: boolean, mode: string?)
 		confirmOpen = open
 		dialog.Visible = open
 		main.Interactable = not open
 		if open then
 			local current = SkillClient.getView()
-			local cost = if current then current.resetCost else 0
-			dialogCost.Text = if cost <= 0
-				then UiText.get("ui.skill.resetCostFree")
-				else UiText.get("ui.skill.resetCostGold", { gold = cost })
+			dialogMode = mode or "reset"
+			local cost: number
+			if dialogMode == "forget" and forgetTarget then
+				local info = cfg.skills[forgetTarget]
+				cost = if current then current.forgetCost else 0
+				dialogTitle.Text = UiText.get("skill.forget.title")
+				local forgetBody = UiText.get("skill.forget.body", {
+					skill = skillName(forgetTarget),
+					cost = if info then SkillRules.unlockCost(cfg, info.tier) or 0 else 0,
+				}) .. "\n" .. UiText.get("skill.forget.keepsRank")
+				if slotOf(forgetTarget) then
+					forgetBody ..= "\n" .. UiText.get("skill.forget.slotCleared")
+				end
+				dialogBody.Text = forgetBody
+				confirmButton.Text = UiText.get("skill.forget.confirm")
+				dialogCost.Text = if cost <= 0
+					then UiText.get("skill.forget.free")
+					else UiText.get("skill.forget.cost", { gold = cost })
+			else
+				cost = if current then current.resetCost else 0
+				dialogTitle.Text = UiText.get("ui.skill.resetTitle")
+				dialogBody.Text = UiText.get("ui.skill.resetBody")
+				confirmButton.Text = UiText.get("ui.skill.resetConfirm")
+				dialogCost.Text = if cost <= 0
+					then UiText.get("ui.skill.resetCostFree")
+					else UiText.get("ui.skill.resetCostGold", { gold = cost })
+			end
 			if isGamepadActive() then
-				GuiService.SelectedObject = cancelButton -- Voreinstellung: nicht zurücksetzen
+				GuiService.SelectedObject = cancelButton -- Voreinstellung: nicht ausführen
 			end
 		elseif shown and isGamepadActive() then
 			GuiService.SelectedObject = resetButton
@@ -841,11 +969,11 @@ function SkillTreeView.new(): View
 		if current == nil then
 			return
 		end
-		if next(current.ranks) == nil and next(current.slots) == nil then
+		if next(current.known) == nil and next(current.slots) == nil then
 			setMessage(answerText("nothingToReset"), true)
 			return
 		end
-		setConfirm(true)
+		setConfirm(true, "reset")
 	end)
 	cancelButton.Activated:Connect(function()
 		setConfirm(false)
@@ -855,6 +983,13 @@ function SkillTreeView.new(): View
 			return
 		end
 		setConfirm(false)
+		local target = forgetTarget
+		if dialogMode == "forget" and target then
+			runAction(function()
+				return SkillClient.forget(target)
+			end)
+			return
+		end
 		runAction(function()
 			return SkillClient.reset()
 		end)

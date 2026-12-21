@@ -462,7 +462,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 
 ### T-0038 – UI aus dem Wald-Playtest: ESC, Chat-Überlappung, EXP-Leiste
 - Agent: ui-ux-designer
-- Status: Studio: 697 bestanden, I und ESC geprüft; CI offen
+- Status: erledigt (CI grün, Studio: 697 bestanden)
 - Quelle: `production/qa/playtest-waelder-ergebnis.md` (1, 4, 7)
 - Aufgabe:
   - ESC (Tastatur) bzw. B (Gamepad) schließt das oberste offene Fenster (Inventar, Händler, Klassen, Skillbaum, Werkbank). Roblox-Menü auf ESC nicht blockieren, wenn kein eigenes Fenster offen ist.
@@ -472,7 +472,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 
 ### T-0039 – Sammeln prüft das Werkzeug vor dem Abbauen
 - Agent: gameplay-programmer
-- Status: Studio: 697 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 697 bestanden)
 - Quelle: `production/qa/playtest-waelder-ergebnis.md` (2)
 - Aufgabe: Fehlt das passende Werkzeug (Stufe), zeigt die Sammelstelle das sofort (Hinweis am Prompt, Halten startet nicht). Der Server prüft weiterhin beim Abschluss.
 - Akzeptanzkriterien: Studio-Test für die Prüfung, CI grün.
@@ -491,7 +491,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Nebenbei: `NpcWorld.positions` warnt fälschlich „unbekannt“, weil CraftService und InventoryService jeweils nur ihre Hälfte übergeben (harmlos, Warnung bereinigen).
 - Hinweis: Vertrag nach D-0027 aktualisiert (T-0040 Nachtrag erledigt, siehe production/handoffs/T-0040.md); kann starten.
 - Agent: gameplay-programmer (Logik), ui-ux-designer (Ressourcenbalken, Skillbaum)
-- Status: offen (T-0040 fertig, Vertrag in production/handoffs/T-0040.md)
+- Status: Studio: 745 bestanden, CI offen
 - Aufgabe: Skill-Code, Ressourcen Wut/Energie, Profil-Migration (neue Version), Skillbaum auf Gedächtnispunkte, Balken in der Skill-Leiste.
 - Akzeptanzkriterien: Studio-Tests, CI grün, Migration aus Profil v6 getestet.
 
@@ -504,3 +504,19 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 ### T-0043 – Besondere Skill-Effekte nach Statpunkten und Stufe (später)
 - Agent: game-designer, danach gameplay-programmer
 - Status: später (D-0026)
+
+### T-0044 – Namen und Beschreibungen der Klassen-Skills
+- Agent: narrative-designer
+- Status: offen
+- Aufgabe: `skill.<id>.name` und `.desc` für alle Klassen-Skills (`data/balance/classSkills.json`) in `data/localization/` (de/en). Die UI zeigt bisher Ersatznamen aus der Id (T-0041-ui).
+
+### T-0045 – Klassen-Skill-Ränge und Freischaltung im Client
+- Agent: gameplay-programmer, danach ui-ux-designer
+- Status: offen
+- Aufgabe: Freischalt-Ränge (`unlockRanks`) und Rang je Klassen-Skill im `ClassView` liefern; Klassenfenster zeigt „ab Rang n“ statt „noch gesperrt“. Klären und umsetzen, wie Klassen-Skills auf Slots kommen (Skillbaum oder Klassenfenster).
+- Daneben (klein, game-designer): `rankUse.support.threatRadiusStuds` = 40 bestätigen; `stats.json derived.stamina/staminaRegen` entfernen, nachdem `forest_balance.py` und `skill_progress_sim.py` umgestellt sind.
+
+### T-0046 – Sound und Symbole für Ränge und Ressourcen (später)
+- Agent: sound-designer, pixel-artist
+- Status: später
+- Aufgabe: kurzer Klang bei Rangaufstieg, leiser Ton „Ressource fehlt“, Klänge Fenster auf/zu und Stufenaufstieg; Symbole für Wut, Energie, Mana, EP, Schuld.

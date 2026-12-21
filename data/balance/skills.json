@@ -1,20 +1,13 @@
 {
   "version": 2,
   "source": "design/systems/skills.md",
-  "d0026": "T-0040/D-0026, Nachtrag D-0027 (Klassen-Skills mit Raengen, Rang-Boni in skillBonuses.json, 10 Raenge): Skillpunkte heissen Gedaechtnispunkte (nur Freischalten), Raenge steigen durch Nutzung (rankUse), Nahkampf nutzt Wut, Fernkampf Energie. Die neuen Felder (memory, rankUse, tiers[].memoryInBranch, branches.*.resourceV2) stehen neben den alten; der heutige Code liest nur die alten. T-0041 stellt um und entfernt die Felder aus legacyFields (siehe design/systems/skills.md, Abschnitt Vertrag fuer T-0041).",
-  "legacyFields": ["ranks.max", "ranks.maxWithoutAffinity", "ranks.costPerRank", "tiers[].pointsInBranch", "branches.*.resource", "rankConvention"],
-  "rankConvention": "Werte mit perRank-Zuwachs gelten ab Rang 2: Wert(r) = base + (r - 1) * perRank",
+  "d0026": "T-0040/D-0026, Nachtrag D-0027 (Klassen-Skills mit Raengen, Rang-Boni in skillBonuses.json, 10 Raenge): Skillpunkte heissen Gedaechtnispunkte (nur Freischalten), Raenge steigen durch Nutzung (rankUse), Nahkampf nutzt Wut, Fernkampf Energie. T-0041 hat auf diese Felder umgestellt und die alten (ranks, pointsInBranch, resource, rankConvention) entfernt. Werte mit perRank-Zuwachs gelten ab Rang 2: Wert(r) = base + (n(r) - 1) * perRank mit dem Zahlenrang n(r) aus rankUse.numericRank.",
   "points": {
     "perLevel": 1,
     "bonusEveryLevels": 10,
     "bonusAmount": 1,
     "fromSpecialQuests": 10,
     "totalAtLevelCap": 119
-  },
-  "ranks": {
-    "max": 5,
-    "maxWithoutAffinity": 3,
-    "costPerRank": [1, 1, 1, 2, 2]
   },
   "memory": {
     "note": "Gedaechtnispunkte (GP) = bisherige Skillpunkte (points). Einen Skill freischalten kostet unlockCostByTier[tier]; Vergessen gibt die Punkte zurueck. Der Rang bleibt beim Vergessen erhalten.",
@@ -44,13 +37,13 @@
     "minSecondsBetweenAwards": 1.0,
     "engagedStates": ["chase", "attack"],
     "needsThreatOnPlayer": true,
-    "support": { "windowSeconds": 6, "minMissingHpFraction": 0.1 }
+    "support": { "windowSeconds": 6, "minMissingHpFraction": 0.1, "threatRadiusStuds": 40 }
   },
   "tiers": [
-    { "tier": 1, "pointsInBranch": 0, "memoryInBranch": 0, "minLevel": 1 },
-    { "tier": 2, "pointsInBranch": 5, "memoryInBranch": 1, "minLevel": 10 },
-    { "tier": 3, "pointsInBranch": 12, "memoryInBranch": 5, "minLevel": 25 },
-    { "tier": 4, "pointsInBranch": 20, "memoryInBranch": 14, "minLevel": 40 }
+    { "tier": 1, "memoryInBranch": 0, "minLevel": 1 },
+    { "tier": 2, "memoryInBranch": 1, "minLevel": 10 },
+    { "tier": 3, "memoryInBranch": 5, "minLevel": 25 },
+    { "tier": 4, "memoryInBranch": 14, "minLevel": 40 }
   ],
   "maxActiveSlots": 6,
   "globalCooldownSeconds": 0.5,
@@ -76,7 +69,6 @@
   },
   "branches": {
     "melee": {
-      "resource": "stamina",
       "resourceV2": "rage",
       "attribute": "strength",
       "attributeException": { "faustkaempfer": "dexterity" },
@@ -152,7 +144,6 @@
       }
     },
     "ranged": {
-      "resource": "stamina",
       "resourceV2": "energy",
       "attribute": "dexterity",
       "skills": {
@@ -233,7 +224,6 @@
       }
     },
     "magic": {
-      "resource": "mana",
       "resourceV2": "mana",
       "attribute": "intelligence",
       "attributeHealing": "wisdom",

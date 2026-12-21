@@ -16,8 +16,9 @@ UiTheme.colors = {
 	melee = Color3.fromHex("FF9C7A"),
 	ranged = Color3.fromHex("8FD694"),
 	magic = Color3.fromHex("9DB4FF"),
-	stamina = Color3.fromHex("F0A04B"),
-	mana = Color3.fromHex("5CC8F5"),
+	rage = Color3.fromHex("E8603C"), -- Wut (Nahkampf): warmes Rot-Orange; Balken tragen immer den Namen (Farbsehschwäche)
+	energy = Color3.fromHex("C4D84B"), -- Energie (Fernkampf): gelbgrün
+	mana = Color3.fromHex("5CC8F5"), -- Mana (Magie): hellblau
 	barBack = Color3.fromHex("101018"),
 }
 

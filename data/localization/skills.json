@@ -1,0 +1,270 @@
+{
+  "ui.skill.resource.rage": {
+    "de": "Wut",
+    "en": "Rage"
+  },
+  "ui.skill.resource.energy": {
+    "de": "Energie",
+    "en": "Energy"
+  },
+  "skill.cost.rage": {
+    "de": "{cost} Wut",
+    "en": "{cost} rage"
+  },
+  "skill.cost.energy": {
+    "de": "{cost} Energie",
+    "en": "{cost} energy"
+  },
+  "skill.rankUp": {
+    "de": "{skill}: Rang {rank}",
+    "en": "{skill}: rank {rank}"
+  },
+  "skill.rankUp.bonus": {
+    "de": "Neuer Bonus: {bonus}",
+    "en": "New bonus: {bonus}"
+  },
+  "skill.rank.progress": {
+    "de": "Rang {rank}: {xp} / {next} Rang-XP",
+    "en": "Rank {rank}: {xp} / {next} rank XP"
+  },
+  "skill.rank.max": {
+    "de": "Höchster Rang erreicht",
+    "en": "Highest rank reached"
+  },
+  "skill.memory.title": {
+    "de": "Gedächtnis",
+    "en": "Memory"
+  },
+  "skill.memory.points": {
+    "de": "Gedächtnis: {used} von {total}",
+    "en": "Memory: {used} of {total}"
+  },
+  "skill.memory.cost": {
+    "de": "{cost} Gedächtnispunkte",
+    "en": "{cost} memory points"
+  },
+  "skill.learn.button": {
+    "de": "Lernen",
+    "en": "Learn"
+  },
+  "skill.forget.button": {
+    "de": "Vergessen",
+    "en": "Forget"
+  },
+  "skill.forget.cost": {
+    "de": "Vergessen kostet {gold} Gold",
+    "en": "Forgetting costs {gold} gold"
+  },
+  "skill.forget.free": {
+    "de": "Vergessen ist kostenlos",
+    "en": "Forgetting is free"
+  },
+  "skill.forget.keepsRank": {
+    "de": "Rang und Rang-XP bleiben erhalten.",
+    "en": "Rank and rank XP are kept."
+  },
+  "skill.bonus.locked": {
+    "de": "Ab Rang {rank}",
+    "en": "From rank {rank}"
+  },
+  "skill.bonus.inactive": {
+    "de": "Noch ohne Wirkung",
+    "en": "Not active yet"
+  },
+  "skill.answer.noMemory": {
+    "de": "Nicht genug Gedächtnis.",
+    "en": "Not enough memory."
+  },
+  "skill.answer.alreadyKnown": {
+    "de": "Schon gelernt.",
+    "en": "Already learned."
+  },
+  "skill.answer.tierMemory": {
+    "de": "In diesem Zweig fehlen gelernte Skills der unteren Reihen.",
+    "en": "Learn more skills of the lower tiers in this branch first."
+  },
+  "skill.answer.notKnown": {
+    "de": "Skill ist nicht gelernt.",
+    "en": "Skill is not learned."
+  },
+  "skill.answer.noGold": {
+    "de": "Nicht genug Gold.",
+    "en": "Not enough gold."
+  },
+  "skill.bonus.costFactor": {
+    "de": "Kosten {percent} %",
+    "en": "Cost {percent}%"
+  },
+  "skill.bonus.cooldownFactor": {
+    "de": "Abklingzeit {percent} %",
+    "en": "Cooldown {percent}%"
+  },
+  "skill.bonus.distanceAdd": {
+    "de": "Reichweite +{studs} Studs",
+    "en": "Range +{studs} studs"
+  },
+  "skill.bonus.radiusAdd": {
+    "de": "Wirkradius +{studs} Studs",
+    "en": "Radius +{studs} studs"
+  },
+  "skill.bonus.durationFactor": {
+    "de": "Dauer +{percent} %",
+    "en": "Duration +{percent}%"
+  },
+  "skill.bonus.extraTargets": {
+    "de": "+{count} zusätzliche Ziele, Geschosse oder Begleiter",
+    "en": "+{count} extra targets, projectiles or companions"
+  },
+  "skill.bonus.slowOnHit": {
+    "de": "Treffer verlangsamt um {percent} % für {seconds} s",
+    "en": "Hits slow by {percent}% for {seconds}s"
+  },
+  "skill.bonus.stunOnHit": {
+    "de": "Treffer betäubt {seconds} s (alle {internalCooldownSeconds} s je Ziel)",
+    "en": "Hits stun for {seconds}s (every {internalCooldownSeconds}s per target)"
+  },
+  "skill.bonus.armorBreak": {
+    "de": "Treffer reißt Rüstung auf: +{percent} % Schaden für {seconds} s",
+    "en": "Hits break armor: +{percent}% damage for {seconds}s"
+  },
+  "skill.bonus.critAdd": {
+    "de": "Krit-Chance +{percent} %",
+    "en": "Crit chance +{percent}%"
+  },
+  "skill.bonus.bonusVsLowHp": {
+    "de": "+{percent} % Schaden gegen Ziele unter {hpPercent} % LP",
+    "en": "+{percent}% damage to targets below {hpPercent}% HP"
+  },
+  "skill.bonus.dotAdd": {
+    "de": "Ziel blutet nach: {ticks} Ticks über {seconds} s",
+    "en": "Target keeps bleeding: {ticks} ticks over {seconds}s"
+  },
+  "skill.bonus.resourceRefund": {
+    "de": "{percent} % der Kosten kommen zurück",
+    "en": "{percent}% of the cost is refunded"
+  },
+  "skill.bonus.lifeSteal": {
+    "de": "Heilt {percent} % des Schadens",
+    "en": "Heals {percent}% of damage dealt"
+  },
+  "skill.bonus.selfShield": {
+    "de": "Schild für dich: {percent} % der max. LP für {seconds} s",
+    "en": "Shield for you: {percent}% of max HP for {seconds}s"
+  },
+  "skill.bonus.moveSpeedOnUse": {
+    "de": "+{percent} % Lauftempo für {seconds} s",
+    "en": "+{percent}% move speed for {seconds}s"
+  },
+  "skill.bonus.damageReductionOnUse": {
+    "de": "{percent} % weniger Schaden für {seconds} s",
+    "en": "{percent}% less damage taken for {seconds}s"
+  },
+  "skill.bonus.alliesShare": {
+    "de": "Wirkt zu {percent} % auch auf Verbündete im Umkreis",
+    "en": "{percent}% effect also applies to nearby allies"
+  },
+  "skill.bonus.knockbackAdd": {
+    "de": "Stößt {studs} Studs zurück",
+    "en": "Knocks back {studs} studs"
+  },
+  "skill.bonus.chargeFactor": {
+    "de": "Aufladezeit {percent} %",
+    "en": "Charge time {percent}%"
+  },
+  "skill.bonus.selfCleanse": {
+    "de": "Befreit dich von Verlangsamung (Rang 10: auch Festhalten)",
+    "en": "Frees you from slows (rank 10: also roots)"
+  },
+  "skill.bonus.echo": {
+    "de": "Nachhall: zweiter Treffer mit {percent} % Stärke nach {delaySeconds} s",
+    "en": "Echo: second hit at {percent}% strength after {delaySeconds}s"
+  },
+  "skill.bonus.cooldownResetChance": {
+    "de": "{percent} % Chance, dass die Abklingzeit sofort endet",
+    "en": "{percent}% chance that the cooldown ends at once"
+  },
+  "skill.bonus.rageOnHit": {
+    "de": "+{amount} Wut bei Treffer",
+    "en": "+{amount} rage on hit"
+  },
+  "skill.bonus.heading": {
+    "de": "Rang-Boni",
+    "en": "Rank bonuses"
+  },
+  "skill.bonus.reached": {
+    "de": "✓ Rang {rank} erreicht",
+    "en": "✓ Rank {rank} reached"
+  },
+  "skill.bonus.soon": {
+    "de": "Bald verfügbar",
+    "en": "Coming soon"
+  },
+  "skill.bonus.needsAffinity": {
+    "de": "Rang {rank}: nur mit Affinität erreichbar",
+    "en": "Rank {rank}: needs affinity"
+  },
+  "skill.rank.heading": {
+    "de": "Rang",
+    "en": "Rank"
+  },
+  "skill.memory.free": {
+    "de": "Frei: {free}",
+    "en": "Free: {free}"
+  },
+  "skill.learn.cost": {
+    "de": "Lernen – {cost} Gedächtnispunkte",
+    "en": "Learn – {cost} memory points"
+  },
+  "skill.forget.title": {
+    "de": "Skill vergessen?",
+    "en": "Forget skill?"
+  },
+  "skill.forget.body": {
+    "de": "{skill} wird vergessen. Du bekommst {cost} Gedächtnispunkte zurück.",
+    "en": "{skill} will be forgotten. You get {cost} memory points back."
+  },
+  "skill.forget.confirm": {
+    "de": "Ja, vergessen",
+    "en": "Yes, forget"
+  },
+  "skill.forget.slotCleared": {
+    "de": "Der Slot wird geleert.",
+    "en": "The slot will be cleared."
+  },
+  "skill.reject.noResource.rage": {
+    "de": "Nicht genug Wut.",
+    "en": "Not enough rage."
+  },
+  "skill.reject.noResource.energy": {
+    "de": "Nicht genug Energie.",
+    "en": "Not enough energy."
+  },
+  "skill.reject.noResource.mana": {
+    "de": "Nicht genug Mana.",
+    "en": "Not enough mana."
+  },
+  "skill.rank.short": {
+    "de": "R{rank}",
+    "en": "R{rank}"
+  },
+  "skill.rankUp.title": {
+    "de": "Rang-Aufstieg",
+    "en": "Rank up"
+  },
+  "ui.class.skillsHeading": {
+    "de": "Klassen-Skills",
+    "en": "Class skills"
+  },
+  "ui.class.skillRank": {
+    "de": "Rang {rank} von {max}",
+    "en": "Rank {rank} of {max}"
+  },
+  "ui.class.skillLocked": {
+    "de": "noch gesperrt",
+    "en": "still locked"
+  },
+  "ui.skill.notLearnedRank": {
+    "de": "Nicht gelernt (Rang {rank} bleibt erhalten)",
+    "en": "Not learned (rank {rank} is kept)"
+  }
+}

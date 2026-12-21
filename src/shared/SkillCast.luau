@@ -5,6 +5,8 @@
 -- und Welt-Abfragen (Sichtlinie) kommen von außen. Tests: tests/SkillCast.spec.luau.
 -- Der Server (SkillService) verbindet diese Regeln mit der Welt; der Client sendet nur die Absicht.
 
+local SkillBonus = require(script.Parent.SkillBonus)
+local SkillProgress = require(script.Parent.SkillProgress)
 local SkillRules = require(script.Parent.SkillRules)
 
 -- Abklingzeiten eines Spielers (Serverzeit in Sekunden).
@@ -13,19 +15,21 @@ export type Cooldowns = {
 	globalReadyAt: number,
 }
 
--- Ressourcen eines Spielers.
+-- Ressourcen eines Spielers (Wut, Energie, Mana; nur im Speicher des Servers).
 export type Pools = {
-	stamina: number,
+	rage: number,
+	energy: number,
 	mana: number,
-	staminaBlockedUntil: number, -- Ausdauer regeneriert erst nach der Wartezeit seit dem letzten Verbrauch
+	energyBlockedUntil: number, -- Energie regeneriert erst nach der Wartezeit seit dem letzten Verbrauch
 	lastCombatAt: number, -- letzter Kampfeinsatz (Mana-Regeneration im Kampf halbiert)
 }
 
-export type Caps = { stamina: number, mana: number }
+export type Caps = { rage: number, energy: number, mana: number }
 
 export type Rates = {
-	staminaPerSecond: number,
-	staminaDelaySeconds: number,
+	rageDecayPerSecond: number,
+	energyPerSecond: number,
+	energyDelaySeconds: number,
 	manaPerSecondIdle: number,
 	manaPerSecondCombat: number,
 	combatSeconds: number,
@@ -66,6 +70,17 @@ export type Plan = {
 	stanceSeconds: number?,
 	shieldFraction: number?,
 	shieldSeconds: number?,
+	-- T-0041 (Rang-Boni): Zusatzwirkungen des Einsatzes
+	rangeAdd: number, -- Reichweite plus Studs
+	critAdd: number, -- Krit-Chance dieses Skills (Anteil)
+	refundFraction: number, -- Anteil der Kosten, der bei Wirkung zurückkommt
+	selfShieldFraction: number?, -- Schild für den Anwender (Anteil der max. LP)
+	selfShieldSeconds: number?,
+	selfSpeedValue: number?, -- Lauftempo-Bonus des Anwenders
+	selfSpeedSeconds: number?,
+	selfReductionValue: number?, -- weniger erlittener Schaden des Anwenders
+	selfReductionSeconds: number?,
+	rageOnHit: number, -- zusätzliche Wut bei Treffer (nur Nahkampf)
 	healTotal: boolean, -- Heilfaktor gilt für die ganze Dauer (Segenskreis)
 	healSeconds: number?,
 	healRadius: number?,
@@ -125,12 +140,13 @@ local SkillCast = {}
 
 local EPSILON = 1e-9
 
-local function atRank(base: any, perRank: any, rank: number): number?
+-- Wert bei einem Rang über den Zahlenrang (skills.json rankUse.numericRank): Grundwert + (n(r) - 1) × Zuwachs.
+local function atRank(config: SkillRules.Config, base: any, perRank: any, rank: number): number?
 	if type(base) ~= "number" then
 		return nil
 	end
 	local step = if type(perRank) == "number" then perRank else 0
-	return base + (rank - 1) * step
+	return SkillProgress.valueAtRank(config.rankUse, base, step, rank)
 end
 
 local function info(config: SkillRules.Config, skillId: string): SkillRules.SkillInfo
@@ -139,15 +155,23 @@ local function info(config: SkillRules.Config, skillId: string): SkillRules.Skil
 	return result
 end
 
--- Abklingzeit eines Skills bei einem Rang (Grundwert + Änderung je Rang ab Rang 2), nie unter der
--- globalen Abklingzeit.
-function SkillCast.cooldownSeconds(config: SkillRules.Config, skillId: string, rank: number): number
+-- Abklingzeit eines Skills bei einem Rang (Zahlenrang, nie unter minCooldownFraction × Grundwert), mit
+-- Bonusfaktor (cooldownFactor; z. B. -0,1 = 10 % kürzer), nie unter der globalen Abklingzeit.
+function SkillCast.cooldownSeconds(
+	config: SkillRules.Config,
+	skillId: string,
+	rank: number,
+	bonusFactor: number?
+): number
 	local def = info(config, skillId).def
-	local seconds = atRank(def.cooldownSeconds, def.cooldownSecondsPerRank, rank) :: number
+	local base: number = def.cooldownSeconds
+	local seconds = atRank(config, base, def.cooldownSecondsPerRank, rank) :: number
+	seconds = math.max(seconds, SkillProgress.cooldownFloor(config.rankUse, base))
+	seconds *= 1 + (bonusFactor or 0)
 	return math.max(config.globalCooldownSeconds, seconds)
 end
 
--- Ressource des Skills: "stamina" oder "mana".
+-- Ressource des Skills: "rage", "energy" oder "mana".
 function SkillCast.resourceOf(config: SkillRules.Config, skillId: string): string
 	return config.branches[info(config, skillId).branch].resource
 end
@@ -165,7 +189,7 @@ function SkillCast.attributeOf(config: SkillRules.Config, skillId: string, class
 end
 
 -- Reichweite des Skills in Studs (ohne Toleranz); 0 für Skills ohne Ziel.
-function SkillCast.rangeOf(config: SkillRules.Config, skillId: string): number
+function SkillCast.rangeOf(config: SkillRules.Config, skillId: string, bonusAdd: number?): number
 	local skill = info(config, skillId)
 	local cast = SkillRules.castOf(config, skillId)
 	assert(cast, "SkillCast: keine Einsatzdaten für " .. skillId)
@@ -173,7 +197,7 @@ function SkillCast.rangeOf(config: SkillRules.Config, skillId: string): number
 		or skill.def.rangeStuds
 		or skill.def.maxRangeStuds
 		or skill.def.dashRangeStuds
-	return if type(range) == "number" then range else 0
+	return if type(range) == "number" then range + (bonusAdd or 0) else 0
 end
 
 -- Frischer Satz Abklingzeiten.
@@ -209,72 +233,127 @@ function SkillCast.commit(
 	cooldowns: Cooldowns,
 	skillId: string,
 	rank: number,
-	now: number
+	now: number,
+	bonusFactor: number?
 ): Cooldowns
 	local ready = table.clone(cooldowns.skillReadyAt)
-	ready[skillId] = now + SkillCast.cooldownSeconds(config, skillId, rank)
+	ready[skillId] = now + SkillCast.cooldownSeconds(config, skillId, rank, bonusFactor)
 	return {
 		skillReadyAt = ready,
 		globalReadyAt = now + config.globalCooldownSeconds,
 	}
 end
 
--- Neue Ressourcen: voll.
+-- Neue Ressourcen: Wut leer, Energie und Mana voll.
 function SkillCast.newPools(caps: Caps): Pools
 	return {
-		stamina = caps.stamina,
+		rage = 0,
+		energy = caps.energy,
 		mana = caps.mana,
-		staminaBlockedUntil = 0,
+		energyBlockedUntil = 0,
 		lastCombatAt = -math.huge,
 	}
 end
 
--- Regeneration über dt Sekunden. Ausdauer erst nach der Wartezeit seit dem letzten Verbrauch; Mana
--- im Kampf (Einsatz in den letzten combatSeconds) mit dem Kampfwert. Werte werden auf die Obergrenzen
+-- Regeneration über dt Sekunden. Energie erst nach der Wartezeit seit dem letzten Verbrauch (auch im Kampf);
+-- Mana im Kampf (Einsatz in den letzten combatSeconds) mit dem Kampfwert; Wut verfällt nur außerhalb des Kampfes
+-- (rageInCombat: Kampf laut CombatService, sonst gilt der Einsatz-Zeitpunkt). Werte werden auf die Obergrenzen
 -- gekürzt (auch bei gesunkenem Maximum). Liefert eine neue Tabelle.
 function SkillCast.regenerate(
 	pools: Pools,
 	caps: Caps,
 	rates: Rates,
 	now: number,
-	dt: number
+	dt: number,
+	rageInCombat: boolean?
 ): Pools
-	local stamina = pools.stamina
-	if now >= pools.staminaBlockedUntil then
-		stamina += rates.staminaPerSecond * dt
+	local energy = pools.energy
+	if now >= pools.energyBlockedUntil then
+		energy += rates.energyPerSecond * dt
 	end
 	local inCombat = now - pools.lastCombatAt < rates.combatSeconds
 	local manaRate = if inCombat then rates.manaPerSecondCombat else rates.manaPerSecondIdle
+	local rage = pools.rage
+	local fighting = if rageInCombat ~= nil then rageInCombat else inCombat
+	if not fighting then
+		rage -= rates.rageDecayPerSecond * dt
+	end
 	return {
-		stamina = math.clamp(stamina, 0, caps.stamina),
+		rage = math.clamp(rage, 0, caps.rage),
+		energy = math.clamp(energy, 0, caps.energy),
 		mana = math.clamp(pools.mana + manaRate * dt, 0, caps.mana),
-		staminaBlockedUntil = pools.staminaBlockedUntil,
+		energyBlockedUntil = pools.energyBlockedUntil,
 		lastCombatAt = pools.lastCombatAt,
 	}
 end
 
--- Zieht die Kosten ab (Ressource "stamina" oder "mana"). Nicht genug: nil. Verbrauch von Ausdauer
--- startet die Regenerations-Wartezeit, jeder Einsatz zählt als Kampf.
+local function poolOf(pools: Pools, resource: string): number
+	if resource == "rage" then
+		return pools.rage
+	elseif resource == "energy" then
+		return pools.energy
+	end
+	return pools.mana
+end
+
+-- Vorhandene Menge einer Ressource ("rage", "energy", "mana").
+function SkillCast.available(pools: Pools, resource: string): number
+	return poolOf(pools, resource)
+end
+
+-- Zieht die Kosten ab (Ressource "rage", "energy" oder "mana"). Nicht genug: nil. Verbrauch von Energie
+-- startet die Regenerations-Wartezeit (Wut: keine Sperre), jeder Einsatz zählt als Kampf.
 function SkillCast.spend(
 	pools: Pools,
 	resource: string,
 	cost: number,
 	now: number,
-	staminaDelaySeconds: number
+	energyDelaySeconds: number
 ): Pools?
-	local available = if resource == "mana" then pools.mana else pools.stamina
-	if available + EPSILON < cost then
+	if poolOf(pools, resource) + EPSILON < cost then
 		return nil
 	end
 	local updated = table.clone(pools)
 	if resource == "mana" then
 		updated.mana = math.max(0, pools.mana - cost)
+	elseif resource == "energy" then
+		updated.energy = math.max(0, pools.energy - cost)
+		updated.energyBlockedUntil = now + energyDelaySeconds
 	else
-		updated.stamina = math.max(0, pools.stamina - cost)
-		updated.staminaBlockedUntil = now + staminaDelaySeconds
+		updated.rage = math.max(0, pools.rage - cost)
 	end
 	updated.lastCombatAt = now
 	return updated
+end
+
+-- Schreibt einer Ressource Menge gut (Wut-Zuwachs, Erstattung), gedeckelt auf die Obergrenze. Neue Tabelle.
+function SkillCast.gain(pools: Pools, caps: Caps, resource: string, amount: number): Pools
+	local updated = table.clone(pools)
+	if resource == "rage" then
+		updated.rage = math.clamp(pools.rage + amount, 0, caps.rage)
+	elseif resource == "energy" then
+		updated.energy = math.clamp(pools.energy + amount, 0, caps.energy)
+	else
+		updated.mana = math.clamp(pools.mana + amount, 0, caps.mana)
+	end
+	return updated
+end
+
+-- Wut, wenn der Spieler direkt getroffen wird: min(maxPerHit, flat + perMaxHpFraction × Schaden / max. LP).
+-- Schaden vor Schildabzug.
+function SkillCast.rageFromHitTaken(
+	config: SkillRules.Config,
+	damage: number,
+	maxHp: number
+): number
+	if damage <= 0 or maxHp <= 0 then
+		return 0
+	end
+	local r = config.rage
+	return math.min(
+		r.gainHitTakenMax,
+		r.gainHitTakenFlat + r.gainHitTakenPerMaxHpFraction * damage / maxHp
+	)
 end
 
 -- Prüft die Absicht „Skill im Slot einsetzen“. Rückgabe (ok, Code). Codes in dieser Reihenfolge
@@ -336,19 +415,23 @@ local DEFAULT_MAX_ACTIVE = 1
 -- Wirkungsplan eines Klassen-Skills (classSkills.json, keine Ränge): übersetzt die Daten in dieselben
 -- Plan-Felder wie bei Zweig-Skills, damit SkillService sie ohne Sonderweg ausführt. Nur für Skills mit
 -- shape ~= "unsupported" / "passive" sinnvoll; sonst ein Plan ohne Wirkung.
-local function planClass(skill: SkillRules.SkillInfo): Plan
+local function planClass(config: SkillRules.Config, skill: SkillRules.SkillInfo, rank: number): Plan
 	local def = skill.def
 	local cast = skill.cast :: SkillRules.CastSkill
 	local plan: Plan = {
 		id = skill.id,
 		branch = skill.branch,
-		rank = 1,
+		rank = rank,
 		targeting = cast.targeting,
 		shape = cast.shape,
 		factor = if type(def.factor) == "number" then def.factor else nil,
 		hits = 1,
 		hitIntervalSeconds = 0,
 		chargeSeconds = if type(def.castSeconds) == "number" then def.castSeconds else 0,
+		rangeAdd = 0,
+		critAdd = 0,
+		refundFraction = 0,
+		rageOnHit = 0,
 		healTotal = false,
 		multiHit = 1,
 		healSelfOnly = false,
@@ -477,6 +560,20 @@ local function planClass(skill: SkillRules.SkillInfo): Plan
 			plan.wardRadius = def.radiusStuds
 		end
 	end
+	-- Rang: Primärwert × (1 + scale × (n(r) - 1)) (skills.json rankUse.classSkills).
+	local scale = SkillProgress.classScale(config.rankUse, rank)
+	if plan.factor then
+		plan.factor *= scale
+	end
+	if plan.shieldFraction then
+		plan.shieldFraction *= scale
+	end
+	if plan.buffValue then
+		plan.buffValue *= scale
+	end
+	if plan.debuffValue then
+		plan.debuffValue *= scale
+	end
 	return plan
 end
 
@@ -484,7 +581,7 @@ end
 function SkillCast.plan(config: SkillRules.Config, skillId: string, rank: number): Plan
 	local skill = info(config, skillId)
 	if skill.isClass then
-		return planClass(skill)
+		return planClass(config, skill, rank)
 	end
 	local def = skill.def
 	local cast = config.cast.skills[skillId]
@@ -495,10 +592,14 @@ function SkillCast.plan(config: SkillRules.Config, skillId: string, rank: number
 		rank = rank,
 		targeting = cast.targeting,
 		shape = cast.shape,
-		factor = atRank(def.baseFactor, def.perRank, rank),
+		factor = atRank(config, def.baseFactor, def.perRank, rank),
 		hits = 1,
 		hitIntervalSeconds = 0,
 		chargeSeconds = if type(def.chargeSeconds) == "number" then def.chargeSeconds else 0,
+		rangeAdd = 0,
+		critAdd = 0,
+		refundFraction = 0,
+		rageOnHit = 0,
 		healTotal = def.factorPer == "total",
 		multiHit = 1,
 		healSelfOnly = false,
@@ -534,32 +635,34 @@ function SkillCast.plan(config: SkillRules.Config, skillId: string, rank: number
 		plan.projectiles = def.projectiles
 	end
 	if type(def.targetsByRank) == "table" then
-		plan.targets = def.targetsByRank[rank] or def.targetsByRank[#def.targetsByRank]
+		local tableRank = math.min(rank, #def.targetsByRank)
+		plan.targets = def.targetsByRank[tableRank]
 		plan.lossPerJump = def.damageLossPerJump
 	end
 	plan.distance = def.hopDistanceStuds or def.distanceStuds or def.dashRangeStuds
 
 	plan.slow = def.slow
 	plan.slowSeconds = def.slowSeconds
-	plan.rootSeconds = atRank(def.holdSeconds, def.holdSecondsPerRank, rank)
+	plan.rootSeconds = atRank(config, def.holdSeconds, def.holdSecondsPerRank, rank)
 	plan.knockbackStuds = def.knockbackStuds
 	plan.interrupts = def.interruptsCasting == true
-	plan.markBonus = atRank(def.damageTakenBonus, def.damageTakenBonusPerRank, rank)
+	plan.markBonus = atRank(config, def.damageTakenBonus, def.damageTakenBonusPerRank, rank)
 	if plan.markBonus then
 		plan.markSeconds = def.durationSeconds
 	end
 	if type(def.poisonTicks) == "number" then
 		plan.poisonTicks = def.poisonTicks
-		plan.poisonTickFactor = atRank(def.poisonTickFactor, def.poisonTickFactorPerRank, rank)
+		plan.poisonTickFactor =
+			atRank(config, def.poisonTickFactor, def.poisonTickFactorPerRank, rank)
 		plan.poisonSeconds = def.poisonSeconds
 	end
 
 	if type(def.damageBonus) == "number" then
 		plan.buffKind = "damageBonus"
-		plan.buffValue = atRank(def.damageBonus, def.damageBonusPerRank, rank)
+		plan.buffValue = atRank(config, def.damageBonus, def.damageBonusPerRank, rank)
 	elseif type(def.attackSpeedBonus) == "number" then
 		plan.buffKind = "attackSpeed"
-		plan.buffValue = atRank(def.attackSpeedBonus, def.attackSpeedBonusPerRank, rank)
+		plan.buffValue = atRank(config, def.attackSpeedBonus, def.attackSpeedBonusPerRank, rank)
 	end
 	if plan.buffKind then
 		plan.buffSeconds = def.durationSeconds
@@ -570,7 +673,8 @@ function SkillCast.plan(config: SkillRules.Config, skillId: string, rank: number
 		plan.stanceSeconds = def.stanceSeconds
 	end
 	if type(def.absorbFractionOfMaxHp) == "number" then
-		plan.shieldFraction = atRank(def.absorbFractionOfMaxHp, def.absorbFractionPerRank, rank)
+		plan.shieldFraction =
+			atRank(config, def.absorbFractionOfMaxHp, def.absorbFractionPerRank, rank)
 		plan.shieldSeconds = def.durationSeconds
 	end
 	if def.kind == "heal" then
@@ -578,6 +682,135 @@ function SkillCast.plan(config: SkillRules.Config, skillId: string, rank: number
 		plan.healRadius = def.radiusStuds
 	end
 	return plan
+end
+
+local DURATION_FIELDS = {
+	"buffSeconds",
+	"shieldSeconds",
+	"healSeconds",
+	"stanceSeconds",
+	"rootSeconds",
+	"slowSeconds",
+	"poisonSeconds",
+	"markSeconds",
+	"hideSeconds",
+	"tauntSeconds",
+	"wardSeconds",
+	"revealSeconds",
+	"debuffSeconds",
+	"summonSeconds",
+	"trapSeconds",
+}
+local RADIUS_FIELDS = {
+	"radius",
+	"healRadius",
+	"buffRadius",
+	"shieldRadius",
+	"tauntRadius",
+	"debuffRadius",
+	"trapRadius",
+	"wardRadius",
+	"revealRadius",
+}
+
+-- Kosten- und Abklingzeit-Faktor aus den freigeschalteten Boni (costFactor, cooldownFactor; 0 = keiner).
+function SkillCast.bonusFactors(bonuses: { SkillBonus.Bonus }): (number, number)
+	local cost = SkillBonus.find(bonuses, "costFactor")
+	local cooldown = SkillBonus.find(bonuses, "cooldownFactor")
+	return if cost then SkillBonus.number(cost, "value") else 0,
+		if cooldown then SkillBonus.number(cooldown, "value") else 0
+end
+
+-- Wendet die umgesetzten Rang-Boni auf einen Plan an (neue Tabelle, Eingabe bleibt unverändert). Nicht umgesetzte
+-- Wirkungen (SkillBonus.IMPLEMENTED) werden übergangen. Kosten und Abklingzeit: bonusFactors.
+function SkillCast.applyBonuses(plan: Plan, bonuses: { SkillBonus.Bonus }): Plan
+	local result: Plan = table.clone(plan)
+	for _, bonus in bonuses do
+		if not bonus.implemented then
+			continue
+		end
+		local id = bonus.effectId
+		local value = SkillBonus.number(bonus, "value")
+		if id == "distanceAdd" then
+			local studs = SkillBonus.number(bonus, "studs")
+			result.rangeAdd += studs
+			if result.distance then
+				result.distance += studs
+			end
+			if result.length then
+				result.length += studs
+			end
+		elseif id == "radiusAdd" then
+			local studs = SkillBonus.number(bonus, "studs")
+			for _, field in RADIUS_FIELDS do
+				local current = (result :: any)[field]
+				if type(current) == "number" then
+					(result :: any)[field] = current + studs
+				end
+			end
+		elseif id == "durationFactor" then
+			for _, field in DURATION_FIELDS do
+				local current = (result :: any)[field]
+				if type(current) == "number" then
+					(result :: any)[field] = current * (1 + value)
+				end
+			end
+			if result.hits > 1 then
+				result.hitIntervalSeconds *= 1 + value
+			end
+		elseif id == "extraTargets" then
+			local count = SkillBonus.number(bonus, "count")
+			if result.targets then
+				result.targets += count
+			elseif result.projectiles then
+				result.projectiles += count
+			elseif result.hits > 1 then
+				result.hits += math.floor(count)
+			elseif result.summonSeconds then
+				result.summonMax += math.floor(count)
+			elseif result.trapSeconds then
+				result.trapMax += math.floor(count)
+			end
+		elseif id == "slowOnHit" then
+			if result.slow == nil then
+				result.slow = SkillBonus.number(bonus, "slow")
+				result.slowSeconds = SkillBonus.number(bonus, "seconds")
+			end
+		elseif id == "armorBreak" then
+			if result.markBonus == nil then
+				result.markBonus = SkillBonus.number(bonus, "fraction")
+				result.markSeconds = SkillBonus.number(bonus, "seconds")
+			end
+		elseif id == "critAdd" then
+			result.critAdd += value
+		elseif id == "dotAdd" then
+			if result.poisonTicks == nil then
+				result.poisonTicks = SkillBonus.number(bonus, "ticks")
+				result.poisonTickFactor = SkillBonus.number(bonus, "tickFactor")
+				result.poisonSeconds = SkillBonus.number(bonus, "seconds")
+			end
+		elseif id == "resourceRefund" then
+			result.refundFraction += value
+		elseif id == "selfShield" then
+			result.selfShieldFraction = SkillBonus.number(bonus, "fraction")
+			result.selfShieldSeconds = SkillBonus.number(bonus, "seconds")
+		elseif id == "moveSpeedOnUse" then
+			result.selfSpeedValue = value
+			result.selfSpeedSeconds = SkillBonus.number(bonus, "seconds")
+		elseif id == "damageReductionOnUse" then
+			result.selfReductionValue = value
+			result.selfReductionSeconds = SkillBonus.number(bonus, "seconds")
+		elseif id == "knockbackAdd" then
+			if result.knockbackStuds == nil then
+				result.knockbackStuds = SkillBonus.number(bonus, "studs")
+			end
+		elseif id == "chargeFactor" then
+			result.chargeSeconds *= 1 + value
+		elseif id == "rageOnHit" then
+			result.rageOnHit += SkillBonus.number(bonus, "amount")
+		end
+	end
+	return result
 end
 
 -- Wirkdauer und Stärke eines Kontrolleffekts gegen ein Ziel (skills.md „Kontrolleffekte“):

@@ -33,6 +33,7 @@ function CharacterTestData.raw(): CharacterRules.RawBalance
 		races = balance("races"),
 		raceAccessories = balance("raceAccessories"),
 		classes = balance("classes"),
+		skillCast = balance("skillCast"),
 	}
 end
 

@@ -33,10 +33,11 @@ local function moduleData(parent: Instance?, name: string): any
 	return if ok then value else nil
 end
 
--- knownVendors/knownStations: Ids aus vendors.json bzw. craftingMvp.json.
+-- knownVendors/knownStations: Ids aus vendors.json bzw. craftingMvp.json; nil = diese Art nicht lesen (Händler-
+-- und Stationsdienst fragen je nur ihre Hälfte, es gibt dann keine Warnung „unbekannt“ für die andere).
 function NpcWorld.positions(
-	knownVendors: { [string]: boolean },
-	knownStations: { [string]: boolean }
+	knownVendors: { [string]: boolean }?,
+	knownStations: { [string]: boolean }?
 ): Positions
 	local result: Positions = { vendors = {}, stations = {} }
 	local data = folderOf(ReplicatedStorage, "Data")

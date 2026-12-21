@@ -123,9 +123,9 @@
     "de": "Mana-Regeneration",
     "en": "Mana regeneration"
   },
-  "derived.stamina": {
-    "de": "Ausdauer",
-    "en": "Stamina"
+  "derived.energy": {
+    "de": "Energie",
+    "en": "Energy"
   },
   "derived.accuracy": {
     "de": "Präzision",
@@ -708,8 +708,8 @@
     "en": "Skill not learned."
   },
   "skill.reject.noResource": {
-    "de": "Nicht genug Ausdauer oder Mana.",
-    "en": "Not enough stamina or mana."
+    "de": "Nicht genug Wut, Energie oder Mana.",
+    "en": "Not enough rage, energy or mana."
   },
   "skill.reject.noTarget": {
     "de": "Kein Ziel.",
@@ -748,20 +748,20 @@
     "en": "Maximum rank reached."
   },
   "skill.answer.affinityCap": {
-    "de": "Ohne Affinität zu diesem Zweig ist hier Rang 3 das Maximum.",
-    "en": "Without affinity for this branch, rank 3 is the highest you can reach."
+    "de": "Ohne Affinität zu diesem Zweig ist hier Rang 5 das Maximum.",
+    "en": "Without affinity for this branch, rank 5 is the highest you can reach."
   },
   "skill.answer.tierLevel": {
     "de": "Deine Stufe ist noch zu niedrig für diese Reihe.",
     "en": "Your level is too low for this tier."
   },
   "skill.answer.tierPoints": {
-    "de": "Gib zuerst mehr Punkte in diesem Zweig aus.",
-    "en": "Spend more points in this branch first."
+    "de": "In diesem Zweig fehlen gelernte Skills der unteren Reihen.",
+    "en": "Learn more skills of the lower tiers in this branch first."
   },
   "skill.answer.noPoints": {
-    "de": "Nicht genug Skillpunkte.",
-    "en": "Not enough skill points."
+    "de": "Nicht genug Gedächtnis.",
+    "en": "Not enough memory."
   },
   "skill.answer.invalidSlot": {
     "de": "Ungültiger Slot.",
@@ -790,10 +790,6 @@
   "skill.rank": {
     "de": "Rang {rank}",
     "en": "Rank {rank}"
-  },
-  "skill.cost.stamina": {
-    "de": "{cost} Ausdauer",
-    "en": "{cost} stamina"
   },
   "skill.cost.mana": {
     "de": "{cost} Mana",
@@ -827,10 +823,6 @@
     "de": "Schließen",
     "en": "Close"
   },
-  "ui.skill.resource.stamina": {
-    "de": "Ausdauer",
-    "en": "Stamina"
-  },
   "ui.skill.resource.mana": {
     "de": "Mana",
     "en": "Mana"
@@ -860,8 +852,8 @@
     "en": "Level {level}"
   },
   "ui.skill.branchPoints": {
-    "de": "{points} Punkte",
-    "en": "{points} points"
+    "de": "{points} Gedächtnis",
+    "en": "{points} memory"
   },
   "ui.skill.affinityYes": {
     "de": "Affinität: Ränge bis {max}",
@@ -876,8 +868,8 @@
     "en": "Tier {tier}: open from the start"
   },
   "ui.skill.tier": {
-    "de": "Reihe {tier}: {points} Punkte im Zweig, ab Stufe {level}",
-    "en": "Tier {tier}: {points} points in the branch, from level {level}"
+    "de": "Reihe {tier}: {points} Gedächtnis im Zweig, ab Stufe {level}",
+    "en": "Tier {tier}: {points} memory in the branch, from level {level}"
   },
   "ui.skill.tierLocked": {
     "de": "gesperrt",
@@ -932,8 +924,8 @@
     "en": "Reset skills?"
   },
   "ui.skill.resetBody": {
-    "de": "Alle Ränge und Slots werden geleert. Du bekommst alle Skillpunkte zurück.",
-    "en": "All ranks and slots are cleared. You get all skill points back."
+    "de": "Alle Skills werden vergessen und alle Slots geleert. Ränge und Rang-XP bleiben erhalten.",
+    "en": "All skills are forgotten and all slots cleared. Ranks and rank XP are kept."
   },
   "ui.skill.resetCostFree": {
     "de": "Kosten: kostenlos (das erste Mal)",

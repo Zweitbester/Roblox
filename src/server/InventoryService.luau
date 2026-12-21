@@ -683,7 +683,7 @@ function InventoryService.start(): ()
 	for vendorId in merchants.vendors do
 		knownVendors[vendorId] = true
 	end
-	vendorPositions = NpcWorld.positions(knownVendors, {}).vendors
+	vendorPositions = NpcWorld.positions(knownVendors, nil).vendors
 	buildVendors()
 	bindClasses()
 end

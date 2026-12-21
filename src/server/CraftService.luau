@@ -600,7 +600,7 @@ function CraftService.start(): ()
 	for stationId in loaded.stations do
 		knownStations[stationId] = true
 	end
-	stationPositions = NpcWorld.positions({}, knownStations).stations
+	stationPositions = NpcWorld.positions(nil, knownStations).stations
 	buildStations(mvp)
 end
 

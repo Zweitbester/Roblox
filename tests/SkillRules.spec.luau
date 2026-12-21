@@ -1,6 +1,7 @@
 --!strict
--- Tests für ReplicatedStorage.Shared.SkillRules (T-0019): Punkte, Ränge, Tiers, Affinität, Slots,
--- Zurücksetzen, Prüfung gespeicherter Stände. Regeln: design/systems/skills.md.
+-- Tests für ReplicatedStorage.Shared.SkillRules (T-0019, umgestellt in T-0041): Gedächtnispunkte, Lernen und
+-- Vergessen, Rang-XP, Tiers, Affinität, Slots, Zurücksetzen, Prüfung gespeicherter Stände.
+-- Regeln: design/systems/skills.md.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,11 +17,14 @@ end
 
 local ALL = { "melee", "ranged", "magic" }
 
--- Stand mit den angegebenen Rängen.
+-- Stand mit gelernten Skills auf den angegebenen Rängen (Rang-XP = Schwelle des Rangs).
 local function stateWith(ranks: { [string]: number }): SkillRules.State
+	local c = config()
 	local state = SkillRules.newState()
 	for id, rank in ranks do
 		state.ranks[id] = rank
+		state.rankXp[id] = c.rankUse.xpToRank[rank]
+		state.known[id] = true
 	end
 	return state
 end
@@ -28,6 +32,10 @@ end
 tests["load: echte Daten sind gültig, drei Zweige mit je 8 Skills in 4 Tiers"] = function()
 	local c = config()
 	Expect.equal(c.maxSlots, 6, "höchstens 6 Slots")
+	Expect.equal(c.rankUse.maxRank, 10, "10 Ränge")
+	Expect.equal(c.branches.melee.resource, "rage", "Nahkampf nutzt Wut")
+	Expect.equal(c.branches.ranged.resource, "energy", "Fernkampf nutzt Energie")
+	Expect.equal(c.branches.magic.resource, "mana", "Magie nutzt Mana")
 	for _, branchId in c.branchIds do
 		Expect.equal(#c.branches[branchId].skillIds, 8, "Skills in " .. branchId)
 		for tier = 1, 4 do
@@ -44,15 +52,35 @@ end
 
 tests["load: fehlerhafte Daten werden abgelehnt"] = function()
 	local raw = SkillTestData.raw()
-	raw.skills.ranks.costPerRank = { 1, 1, 1 }
+	raw.skills.rankUse.xpToRank = { 0, 12 }
 	local c, err = SkillRules.load(raw.skills, raw.cast, raw.classes)
-	Expect.isNil(c, "Kosten je Rang unvollständig")
-	Expect.contains(err, "costPerRank", "Meldung")
+	Expect.isNil(c, "Rang-XP unvollständig")
+	Expect.contains(err, "xpToRank", "Meldung")
 
 	raw = SkillTestData.raw()
-	raw.skills.ranks.maxWithoutAffinity = raw.skills.ranks.max + 1
+	raw.skills.rankUse.maxRankWithoutAffinity = raw.skills.rankUse.maxRank + 1
 	c = SkillRules.load(raw.skills, raw.cast, raw.classes)
 	Expect.isNil(c, "Grenze ohne Affinität größer als Maximum")
+
+	raw = SkillTestData.raw()
+	raw.skills.memory.unlockCostByTier = { 1, 4 }
+	c = SkillRules.load(raw.skills, raw.cast, raw.classes)
+	Expect.isNil(c, "Gedächtniskosten je Tier fehlen")
+
+	raw = SkillTestData.raw()
+	raw.cast.resources.rage = nil
+	c = SkillRules.load(raw.skills, raw.cast, raw.classes)
+	Expect.isNil(c, "Wut-Regeln fehlen")
+
+	raw = SkillTestData.raw()
+	raw.skills.branches.melee.resourceV2 = "energy"
+	c = SkillRules.load(raw.skills, raw.cast, raw.classes)
+	Expect.isNil(c, "Ressource des Zweigs weicht von resources.byBranch ab")
+
+	raw = SkillTestData.raw()
+	raw.bonuses.bonusRanks = { 5, 8 }
+	c = SkillRules.load(raw.skills, raw.cast, raw.classes, nil, raw.bonuses)
+	Expect.isNil(c, "Bonus-Ränge weichen ab")
 
 	raw = SkillTestData.raw()
 	raw.skills.branches.melee.skills.wuchtschlag = nil
@@ -107,34 +135,44 @@ tests["Skillpunkte: Rassenbonus (Mensch) +1 je 20 Stufen, höchstens 5"] = funct
 	Expect.equal(SkillRules.totalPoints(c, ctx, 0), 38 + 3 + 1, "Stufe 39: ein Zusatzpunkt")
 end
 
-tests["Rangkosten: Rang 1-3 je 1, Rang 4-5 je 2, voller Skill 7, voller Zweig 56"] = function()
+tests["Gedächtnis: Kosten 1/4/9/14 je Tier, voller Zweig 56, Zusatz aus der Migration zählt"] = function()
 	local c = config()
-	Expect.deepEqual(c.costPerRank, { 1, 1, 1, 2, 2 }, "Kosten je Rang")
-	Expect.equal(SkillRules.pointsForRanks(c, 0), 0, "Rang 0")
-	Expect.equal(SkillRules.pointsForRanks(c, 3), 3, "Rang 3")
-	Expect.equal(SkillRules.pointsForRanks(c, 5), 7, "Rang 5")
+	Expect.deepEqual(c.memory.unlockCostByTier, { 1, 4, 9, 14 }, "Kosten je Tier")
 	for _, branchId in ALL do
 		Expect.equal(SkillRules.fullBranchCost(c, branchId), 56, branchId)
 	end
+	local state = SkillRules.newState()
+	local ctx = SkillTestData.context(10, ALL) -- 10 Punkte
+	Expect.equal(SkillRules.memoryTotal(c, state, ctx), 10, "ohne Zusatz")
+	state.memoryBonus = 3
+	Expect.equal(SkillRules.memoryTotal(c, state, ctx), 13, "mit Zusatz")
+	state.known.wirbelhieb = true
+	state.ranks.wirbelhieb = 1
+	Expect.equal(SkillRules.memoryUsed(c, state), 4, "Tier 2 kostet 4")
+	Expect.equal(SkillRules.memoryFree(c, state, ctx), 9, "frei")
 end
 
-tests["Mit 119 Punkten sind höchstens zwei Zweige voll ausbaubar"] = function()
+tests["Mit 119 Punkten sind höchstens zwei Zweige voll lernbar"] = function()
 	local c = config()
 	local ctx = SkillTestData.context(100, ALL)
 	local state = SkillRules.newState()
 	state.questPoints = 10
 	state = SkillTestData.fillBranch(c, state, ctx, "melee")
 	state = SkillTestData.fillBranch(c, state, ctx, "ranged")
-	Expect.equal(SkillRules.branchPoints(c, state, "melee"), 56, "Nahkampf voll")
-	Expect.equal(SkillRules.branchPoints(c, state, "ranged"), 56, "Fernkampf voll")
+	Expect.equal(SkillRules.branchMemory(c, state, "melee"), 56, "Nahkampf voll")
+	Expect.equal(SkillRules.branchMemory(c, state, "ranged"), 56, "Fernkampf voll")
 	state = SkillTestData.fillBranch(c, state, ctx, "magic")
-	Expect.truthy(SkillRules.branchPoints(c, state, "magic") < 56, "Magie bleibt unvollständig")
-	Expect.equal(SkillRules.freePoints(c, state, ctx), 0, "alle 119 Punkte ausgegeben")
-	Expect.equal(SkillRules.spentPoints(c, state), 119, "ausgegeben")
+	Expect.truthy(SkillRules.branchMemory(c, state, "magic") < 56, "Magie bleibt unvollständig")
+	Expect.truthy(SkillRules.memoryUsed(c, state) <= 119, "nie mehr als 119 belegt")
+	Expect.equal(
+		SkillRules.memoryFree(c, state, ctx),
+		119 - SkillRules.memoryUsed(c, state),
+		"Rest frei"
+	)
 	Expect.truthy(2 * 56 <= 119 and 3 * 56 > 119, "Rechnung")
 end
 
-tests["canLearn: unbekannter Skill, Tier-Voraussetzung (Punkte), Tier-Voraussetzung (Stufe)"] = function()
+tests["canLearn: unbekannt, Tier-Voraussetzung (Gedächtnis, Stufe), schon gelernt, zu wenig Gedächtnis"] = function()
 	local c = config()
 	local state = SkillRules.newState()
 	local ctx = SkillTestData.context(20, { "melee" })
@@ -147,105 +185,186 @@ tests["canLearn: unbekannter Skill, Tier-Voraussetzung (Punkte), Tier-Voraussetz
 	ok, code = SkillRules.canLearn(c, state, ctx, "wuchtschlag")
 	Expect.equal(ok, true, "Tier 1 ohne Voraussetzung")
 	ok, code = SkillRules.canLearn(c, state, ctx, "wirbelhieb")
-	Expect.equal(code, "tierPoints", "Tier 2 braucht 5 Punkte im Zweig")
+	Expect.equal(code, "tierMemory", "Tier 2 braucht 1 Gedächtnispunkt im Zweig")
 
-	-- 5 Punkte in Nahkampf: Wuchtschlag Rang 1-4 (1 + 1 + 1 + 2).
-	local five = stateWith({ wuchtschlag = 4 })
+	local one = stateWith({ wuchtschlag = 1 })
 	local low = SkillTestData.context(9, { "melee" })
-	ok, code = SkillRules.canLearn(c, five, low, "wirbelhieb")
+	ok, code = SkillRules.canLearn(c, one, low, "wirbelhieb")
 	Expect.equal(code, "tierLevel", "Tier 2 braucht Stufe 10")
 	local enough = SkillTestData.context(10, { "melee" })
-	ok, code = SkillRules.canLearn(c, five, enough, "wirbelhieb")
-	Expect.equal(ok, true, "Tier 2 mit 5 Punkten und Stufe 10")
-	-- Punkte anderer Zweige zählen nicht.
-	local other = stateWith({ funkenlanze = 4 })
+	ok = SkillRules.canLearn(c, one, enough, "wirbelhieb")
+	Expect.equal(ok, true, "Tier 2 mit Wuchtschlag und Stufe 10")
+	-- Skills anderer Zweige zählen nicht.
+	local other = stateWith({ funkenlanze = 1 })
 	ok, code = SkillRules.canLearn(c, other, enough, "wirbelhieb")
-	Expect.equal(code, "tierPoints", "andere Zweige zählen nicht")
+	Expect.equal(code, "tierMemory", "andere Zweige zählen nicht")
+
+	ok, code = SkillRules.canLearn(c, one, enough, "wuchtschlag")
+	Expect.equal(code, "alreadyKnown", "schon gelernt")
+
+	-- Stufe 2 = 1 Gedächtnispunkt, Wuchtschlag belegt ihn.
+	local poor = SkillTestData.context(2, { "melee" })
+	ok, code = SkillRules.canLearn(c, one, poor, "fusstritt")
+	Expect.equal(ok, false)
+	Expect.equal(code, "noMemory", "kein freies Gedächtnis")
 end
 
-tests["Tier-Schwellen aus den Daten: 0/5/12/20 Punkte, Stufe 1/10/25/40"] = function()
+tests["Tier-Schwellen aus den Daten: 0/1/5/14 Gedächtnispunkte, Stufe 1/10/25/40"] = function()
 	local c = config()
-	local points = { 0, 5, 12, 20 }
+	local memory = { 0, 1, 5, 14 }
 	local levels = { 1, 10, 25, 40 }
 	for tier = 1, 4 do
-		Expect.equal(c.tiers[tier].pointsInBranch, points[tier], "Punkte Tier " .. tier)
+		Expect.equal(c.tiers[tier].memoryInBranch, memory[tier], "Gedächtnis Tier " .. tier)
 		Expect.equal(c.tiers[tier].minLevel, levels[tier], "Stufe Tier " .. tier)
 	end
-	-- Genau an der Grenze: 11 Punkte reichen nicht für Tier 3, 12 schon.
 	local ctx = SkillTestData.context(100, ALL)
-	local eleven = stateWith({ wuchtschlag = 5, fusstritt = 3, wirbelhieb = 1 }) -- 7 + 3 + 1
-	Expect.equal(SkillRules.branchPoints(c, eleven, "melee"), 11, "Ausgangslage")
-	local ok, code = SkillRules.tierStatus(c, eleven, ctx, "melee", 3)
-	Expect.equal(ok, false, "11 Punkte")
-	Expect.equal(code, "tierPoints")
-	local twelve = stateWith({ wuchtschlag = 5, fusstritt = 3, wirbelhieb = 2 })
-	ok = SkillRules.tierStatus(c, twelve, ctx, "melee", 3)
-	Expect.equal(ok, true, "12 Punkte")
+	-- Beide Tier-1-Skills belegen 2: Tier 3 (5) noch zu, mit Wirbelhieb (+4 = 6) auf.
+	local two = stateWith({ wuchtschlag = 1, fusstritt = 1 })
+	local ok, code = SkillRules.tierStatus(c, two, ctx, "melee", 3)
+	Expect.equal(ok, false, "2 Punkte")
+	Expect.equal(code, "tierMemory")
+	local five = stateWith({ wuchtschlag = 1, wirbelhieb = 1 }) -- 1 + 4 = genau 5
+	ok = SkillRules.tierStatus(c, five, ctx, "melee", 3)
+	Expect.equal(ok, true, "genau 5")
+	ok, code = SkillRules.tierStatus(c, five, ctx, "melee", 4)
+	Expect.equal(ok, false, "5 von 14")
+	local full = stateWith({ wuchtschlag = 1, wirbelhieb = 1, kampfschrei = 1 }) -- 1 + 4 + 9 = 14
+	ok = SkillRules.tierStatus(c, full, ctx, "melee", 4)
+	Expect.equal(ok, true, "genau 14")
 end
 
-tests["Rang-Obergrenze: 5 mit Affinität, 3 ohne; Rang 4 und 5 kosten 2 Punkte"] = function()
+tests["Rang-Obergrenze: 10 mit Affinität, 5 ohne; wirksamer Rang folgt der Obergrenze"] = function()
 	local c = config()
-	local noAffinity = SkillTestData.context(100, { "ranged" })
-	local state = stateWith({ wuchtschlag = 3 })
-	local ok, code = SkillRules.canLearn(c, state, noAffinity, "wuchtschlag")
-	Expect.equal(ok, false, "Rang 4 ohne Affinität")
-	Expect.equal(code, "affinityCap")
-
-	local withAffinity = SkillTestData.context(100, { "melee" })
-	ok = SkillRules.canLearn(c, state, withAffinity, "wuchtschlag")
-	Expect.equal(ok, true, "Rang 4 mit Affinität")
-	local five = stateWith({ wuchtschlag = 5 })
-	ok, code = SkillRules.canLearn(c, five, withAffinity, "wuchtschlag")
-	Expect.equal(ok, false, "Rang 6")
-	Expect.equal(code, "maxRank")
-
-	-- Genau 1 freier Punkt reicht nicht für Rang 4 (kostet 2): Stufe 2 hat 1 Punkt.
-	local poor = SkillTestData.context(2, { "melee" })
-	local rank3 = stateWith({ wuchtschlag = 3 })
-	ok, code = SkillRules.canLearn(c, rank3, poor, "wuchtschlag")
-	Expect.equal(code, "noPoints", "zu wenig Punkte (ausgegeben 3 von 1)")
-	local richer = SkillTestData.context(5, { "melee" }) -- 4 Punkte, 3 ausgegeben = 1 frei
-	ok, code = SkillRules.canLearn(c, rank3, richer, "wuchtschlag")
-	Expect.equal(code, "noPoints", "1 freier Punkt reicht nicht für Rang 4")
-	local rich = SkillTestData.context(6, { "melee" }) -- 5 Punkte, 3 ausgegeben = 2 frei
-	ok = SkillRules.canLearn(c, rank3, rich, "wuchtschlag")
-	Expect.equal(ok, true, "2 freie Punkte reichen")
+	local melee = SkillTestData.context(100, { "melee" })
+	local ranged = SkillTestData.context(100, { "ranged" })
+	Expect.equal(SkillRules.skillRankCap(c, melee, "wuchtschlag"), 10, "mit Affinität")
+	Expect.equal(SkillRules.skillRankCap(c, ranged, "wuchtschlag"), 5, "ohne Affinität")
+	Expect.equal(SkillRules.skillRankCap(c, melee, "gibtEsNicht"), 0, "unbekannt")
+	local state = stateWith({ wuchtschlag = 8 })
+	Expect.equal(
+		SkillRules.effectiveRank(c, state, "wuchtschlag", { "melee" }),
+		8,
+		"mit Affinität"
+	)
+	Expect.equal(
+		SkillRules.effectiveRank(c, state, "wuchtschlag", { "magic" }),
+		5,
+		"ohne Affinität"
+	)
+	Expect.equal(SkillRules.effectiveRank(c, state, "funkenlanze", { "magic" }), 0, "nicht gelernt")
+	Expect.equal(SkillRules.effectiveRank(c, state, "gibtEsNicht", {}), 0, "unbekannt")
+	Expect.equal(SkillRules.xpCap(c, ranged, "wuchtschlag"), 300, "Rang-XP-Grenze ohne Affinität")
+	Expect.equal(SkillRules.xpCap(c, melee, "wuchtschlag"), 21000, "Rang-XP-Grenze mit Affinität")
 end
 
-tests["learn: Rang +1, Eingabe unverändert, Punkte werden verbraucht"] = function()
+tests["rankFromXp: Schwellen 0/12/40/110/300/750/1800/4200/9500/21000"] = function()
+	local c = config()
+	Expect.equal(SkillRules.rankFromXp(c, 0), 1, "0")
+	Expect.equal(SkillRules.rankFromXp(c, 11.99), 1, "11,99")
+	Expect.equal(SkillRules.rankFromXp(c, 12), 2, "12")
+	Expect.equal(SkillRules.rankFromXp(c, 299), 4, "299")
+	Expect.equal(SkillRules.rankFromXp(c, 300), 5, "300")
+	Expect.equal(SkillRules.rankFromXp(c, 21000), 10, "21000")
+	Expect.equal(SkillRules.rankFromXp(c, 99999), 10, "darüber")
+end
+
+tests["learn: Skill gelernt, Rang 1, Gedächtnis belegt, Eingabe unverändert, früherer Rang bleibt"] = function()
 	local c = config()
 	local ctx = SkillTestData.context(5, { "melee" }) -- 4 Punkte
 	local state = SkillRules.newState()
 	local updated, err = SkillRules.learn(c, state, ctx, "wuchtschlag")
 	Expect.isNil(err, "Fehler")
 	assert(updated, "Stand fehlt")
+	Expect.equal(updated.known.wuchtschlag, true, "gelernt")
 	Expect.equal(updated.ranks.wuchtschlag, 1, "Rang 1")
-	Expect.isNil(state.ranks.wuchtschlag, "Eingabe unverändert")
-	Expect.equal(SkillRules.freePoints(c, updated, ctx), 3, "3 Punkte übrig")
-	local again = SkillRules.learn(c, updated, ctx, "wuchtschlag")
-	assert(again, "Rang 2")
-	Expect.equal(again.ranks.wuchtschlag, 2, "Rang 2")
-	local denied, code = SkillRules.learn(c, state, SkillTestData.context(1, ALL), "wuchtschlag")
-	Expect.isNil(denied, "ohne Punkte")
-	Expect.equal(code, "noPoints")
+	Expect.equal(updated.rankXp.wuchtschlag, 0, "Rang-XP 0")
+	Expect.isNil(state.known.wuchtschlag, "Eingabe unverändert")
+	Expect.equal(SkillRules.memoryFree(c, updated, ctx), 3, "3 Punkte übrig")
+	local denied, code = SkillRules.learn(c, updated, ctx, "wuchtschlag")
+	Expect.isNil(denied, "schon gelernt")
+	Expect.equal(code, "alreadyKnown")
+	local broke, brokeCode =
+		SkillRules.learn(c, state, SkillTestData.context(1, ALL), "wuchtschlag")
+	Expect.isNil(broke, "ohne Gedächtnis")
+	Expect.equal(brokeCode, "noMemory")
+
+	-- Rang bleibt nach dem Vergessen: erneutes Lernen setzt ihn nicht zurück.
+	local forgotten = stateWith({ wuchtschlag = 3 })
+	forgotten.known.wuchtschlag = nil
+	local again = SkillRules.learn(c, forgotten, ctx, "wuchtschlag")
+	assert(again, "erneut gelernt")
+	Expect.equal(again.ranks.wuchtschlag, 3, "Rang bleibt")
+	Expect.equal(again.rankXp.wuchtschlag, 40, "Rang-XP bleiben")
 end
 
-tests["effectiveRank: Klassenwechsel senkt die Obergrenze, Punkte bleiben"] = function()
+tests["forget: bis Stufe 10 kostenlos, danach 2 × Stufe Gold; Slot leer, Rang und Rang-XP bleiben"] = function()
 	local c = config()
-	local state = stateWith({ wuchtschlag = 5 })
-	Expect.equal(
-		SkillRules.effectiveRank(c, state, "wuchtschlag", { "melee" }),
-		5,
-		"mit Affinität"
-	)
-	Expect.equal(
-		SkillRules.effectiveRank(c, state, "wuchtschlag", { "magic" }),
-		3,
-		"ohne Affinität"
-	)
-	Expect.equal(SkillRules.spentPoints(c, state), 7, "Punkte bleiben")
-	Expect.equal(SkillRules.effectiveRank(c, state, "funkenlanze", { "magic" }), 0, "nicht gelernt")
-	Expect.equal(SkillRules.effectiveRank(c, state, "gibtEsNicht", {}), 0, "unbekannt")
+	local state = stateWith({ wuchtschlag = 4, fusstritt = 1 })
+	state.slots["2"] = "wuchtschlag"
+	Expect.equal(SkillRules.forgetCost(c, 10), 0, "Stufe 10 frei")
+	Expect.equal(SkillRules.forgetCost(c, 11), 22, "Stufe 11")
+	Expect.equal(SkillRules.forgetCost(c, 50), 100, "Stufe 50")
+	local result = SkillRules.forget(c, state, 10, 0, "wuchtschlag")
+	assert(result, "vergessen")
+	Expect.equal(result.cost, 0, "kostenlos")
+	Expect.isNil(result.state.known.wuchtschlag, "nicht mehr gelernt")
+	Expect.equal(result.state.ranks.wuchtschlag, 4, "Rang bleibt")
+	Expect.equal(result.state.rankXp.wuchtschlag, 110, "Rang-XP bleiben")
+	Expect.isNil(result.state.slots["2"], "Slot leer")
+	Expect.equal(result.state.known.fusstritt, true, "anderer Skill bleibt")
+	Expect.equal(state.known.wuchtschlag, true, "Eingabe unverändert")
+	Expect.equal(state.slots["2"], "wuchtschlag", "Eingabe: Slot unverändert")
+
+	local poor, code = SkillRules.forget(c, state, 30, 59, "wuchtschlag")
+	Expect.isNil(poor, "zu wenig Gold")
+	Expect.equal(code, "noGold")
+	local paid = SkillRules.forget(c, state, 30, 60, "wuchtschlag")
+	assert(paid, "bezahlt")
+	Expect.equal(paid.cost, 60, "2 × 30")
+	local _, notKnown = SkillRules.forget(c, state, 30, 999, "funkenlanze")
+	Expect.equal(notKnown, "notKnown")
+	local _, unknown = SkillRules.forget(c, state, 30, 999, "gibtEsNicht")
+	Expect.equal(unknown, "unknownSkill")
+	local _, invalid = SkillRules.forget(c, state, 30, -1, "wuchtschlag")
+	Expect.equal(invalid, "invalid")
+end
+
+tests["addRankXp: Gutschrift, Rang-Aufstieg, Obergrenze, Rundung, Eingabe unverändert"] = function()
+	local c = config()
+	local melee = SkillTestData.context(100, { "melee" })
+	local ranged = SkillTestData.context(100, { "ranged" })
+	local state = stateWith({ wuchtschlag = 1 })
+	state.rankXp.wuchtschlag = 0
+	local first = SkillRules.addRankXp(c, state, melee, "wuchtschlag", 5.004)
+	assert(first, "Gutschrift")
+	Expect.equal(first.xp, 5, "auf 0,01 gerundet")
+	Expect.equal(first.rank, 1, "noch Rang 1")
+	Expect.equal(first.state.rankXp.wuchtschlag, 5, "gespeichert")
+	Expect.equal(state.rankXp.wuchtschlag, 0, "Eingabe unverändert")
+	local up = SkillRules.addRankXp(c, first.state, melee, "wuchtschlag", 7)
+	assert(up, "Aufstieg")
+	Expect.equal(up.oldRank, 1, "vorher")
+	Expect.equal(up.rank, 2, "Rang 2 bei 12 Rang-XP")
+	Expect.equal(up.state.ranks.wuchtschlag, 2, "Rang und Rang-XP gemeinsam")
+	Expect.equal(up.gained, 7, "gutgeschrieben")
+
+	-- Ohne Affinität endet es bei 300 (Rang 5).
+	local near = stateWith({ wuchtschlag = 4 })
+	near.rankXp.wuchtschlag = 299
+	local capped = SkillRules.addRankXp(c, near, ranged, "wuchtschlag", 50)
+	assert(capped, "bis zur Grenze")
+	Expect.equal(capped.xp, 300, "gedeckelt")
+	Expect.equal(capped.gained, 1, "nur der Rest")
+	Expect.equal(capped.rank, 5, "Rang 5")
+	Expect.isNil(SkillRules.addRankXp(c, capped.state, ranged, "wuchtschlag", 1), "Grenze erreicht")
+	local above = SkillRules.addRankXp(c, capped.state, melee, "wuchtschlag", 1)
+	assert(above, "mit Affinität geht es weiter")
+	Expect.equal(above.xp, 301, "weiter")
+
+	Expect.isNil(SkillRules.addRankXp(c, state, melee, "funkenlanze", 5), "nicht gelernt")
+	Expect.isNil(SkillRules.addRankXp(c, state, melee, "gibtEsNicht", 5), "unbekannt")
+	Expect.isNil(SkillRules.addRankXp(c, state, melee, "wuchtschlag", 0), "nichts")
+	Expect.isNil(SkillRules.addRankXp(c, state, melee, "wuchtschlag", -3), "negativ")
 end
 
 tests["assign: nie mehr als 6 Slots, nur gelernte Skills, ein Skill nur in einem Slot"] = function()
@@ -295,20 +414,24 @@ tests["assign: Skill mit durch Affinität gedeckeltem Rang bleibt belegbar"] = f
 	Expect.equal(SkillRules.slotSkill(result, 1), "wuchtschlag", "Slot belegt")
 end
 
-tests["reset: erstes Mal kostenlos, danach 50 × Stufe Gold; Slots leer, Aufgabenpunkte bleiben"] = function()
+tests["reset: erstes Mal kostenlos, danach 50 × Stufe Gold; alles vergessen, Ränge und Aufgabenpunkte bleiben"] = function()
 	local c = config()
 	local state = stateWith({ wuchtschlag = 2, funkenlanze = 1 })
 	state.slots["1"] = "wuchtschlag"
 	state.questPoints = 4
+	state.memoryBonus = 2
 	Expect.equal(SkillRules.resetCost(c, state, 30), 0, "erstes Mal frei")
 	local first = SkillRules.reset(c, state, 30, 0)
 	assert(first, "erstes Zurücksetzen")
 	Expect.equal(first.cost, 0, "kostenlos")
-	Expect.deepEqual(first.state.ranks, {}, "Ränge weg")
+	Expect.deepEqual(first.state.known, {}, "nichts mehr gelernt")
+	Expect.equal(first.state.ranks.wuchtschlag, 2, "Rang bleibt")
+	Expect.equal(first.state.rankXp.wuchtschlag, 12, "Rang-XP bleiben")
 	Expect.deepEqual(first.state.slots, {}, "Slots leer")
 	Expect.equal(first.state.questPoints, 4, "Aufgabenpunkte bleiben")
+	Expect.equal(first.state.memoryBonus, 2, "Zusatzgedächtnis bleibt")
 	Expect.equal(first.state.resetUsed, true, "kostenlose Möglichkeit verbraucht")
-	Expect.equal(state.ranks.wuchtschlag, 2, "Eingabe unverändert")
+	Expect.equal(state.known.wuchtschlag, true, "Eingabe unverändert")
 
 	local again = stateWith({ wuchtschlag = 1 })
 	again.resetUsed = true
@@ -353,6 +476,9 @@ tests["validate: gültige Stände, beschädigte Stände werden gemeldet"] = func
 	local good = stateWith({ wuchtschlag = 3, funkenlanze = 2 })
 	good.slots["2"] = "wuchtschlag"
 	Expect.isNil(SkillRules.validate(c, good, ctx), "gültig")
+	local forgotten = stateWith({ wuchtschlag = 3 })
+	forgotten.known.wuchtschlag = nil
+	Expect.isNil(SkillRules.validate(c, forgotten, ctx), "vergessener Skill mit Rang")
 
 	local function problem(mutate: (SkillRules.State) -> ()): string?
 		local state = stateWith({ wuchtschlag = 3 })
@@ -361,7 +487,7 @@ tests["validate: gültige Stände, beschädigte Stände werden gemeldet"] = func
 		return SkillRules.validate(c, state, ctx)
 	end
 	Expect.truthy(SkillRules.validate(c, "kaputt", ctx), "keine Tabelle")
-	Expect.truthy(SkillRules.validate(c, {}, ctx), "ranks und slots fehlen")
+	Expect.truthy(SkillRules.validate(c, {}, ctx), "Felder fehlen")
 	Expect.truthy(
 		problem(function(s)
 			s.ranks.gibtEsNicht = 1
@@ -370,9 +496,9 @@ tests["validate: gültige Stände, beschädigte Stände werden gemeldet"] = func
 	)
 	Expect.truthy(
 		problem(function(s)
-			s.ranks.wuchtschlag = 6
+			s.ranks.wuchtschlag = 11
 		end),
-		"Rang über 5"
+		"Rang über 10"
 	)
 	Expect.truthy(
 		problem(function(s)
@@ -388,10 +514,42 @@ tests["validate: gültige Stände, beschädigte Stände werden gemeldet"] = func
 	)
 	Expect.truthy(
 		problem(function(s)
-			s.ranks.wirbelhieb = 5
-			s.ranks.sturmlauf = 5
+			s.ranks.wuchtschlag = 4
 		end),
-		"mehr Punkte ausgegeben als vorhanden"
+		"Rang passt nicht zur Rang-XP"
+	)
+	Expect.truthy(
+		problem(function(s)
+			s.rankXp.wuchtschlag = -1
+		end),
+		"negative Rang-XP"
+	)
+	Expect.truthy(
+		problem(function(s)
+			s.rankXp.funkenlanze = 5
+		end),
+		"Rang-XP ohne Rang"
+	)
+	Expect.truthy(
+		problem(function(s)
+			s.known.funkenlanze = true
+		end),
+		"gelernt ohne Rang"
+	)
+	Expect.truthy(
+		problem(function(s)
+			s.memoryBonus = -1
+		end),
+		"negatives Zusatzgedächtnis"
+	)
+	Expect.truthy(
+		problem(function(s)
+			for _, id in { "wirbelhieb", "sturmlauf", "kampfschrei" } do
+				s.known[id] = true
+				s.ranks[id] = 1
+			end
+		end),
+		"mehr Gedächtnis belegt als vorhanden"
 	)
 	Expect.truthy(
 		problem(function(s)
@@ -425,13 +583,20 @@ tests["validate: gültige Stände, beschädigte Stände werden gemeldet"] = func
 	)
 end
 
-tests["resourceCost: Ausdauer fest, Mana = Grundkosten × (1 + Stufe / 10), aufgerundet"] = function()
+tests["resourceCost: Wut und Energie fest, Mana = Grundkosten × (1 + Stufe / 10), aufgerundet"] = function()
 	local c = config()
-	Expect.equal(SkillRules.resourceCost(c, "wuchtschlag", 1), 15, "Ausdauer Stufe 1")
-	Expect.equal(SkillRules.resourceCost(c, "wuchtschlag", 99), 15, "Ausdauer Stufe 99")
+	Expect.equal(SkillRules.resourceCost(c, "wuchtschlag", 1), 15, "Wut Stufe 1")
+	Expect.equal(SkillRules.resourceCost(c, "wuchtschlag", 99), 15, "Wut Stufe 99")
+	Expect.equal(SkillRules.resourceCost(c, "gezielterSchuss", 50), 15, "Energie fest")
 	Expect.equal(SkillRules.resourceCost(c, "funkenlanze", 50), 36, "Mana Stufe 50: 6 × 6")
 	Expect.equal(SkillRules.resourceCost(c, "funkenlanze", 1), 7, "Mana Stufe 1: 6,6 aufgerundet")
 	Expect.equal(SkillRules.resourceCost(c, "funkenlanze", 10), 12, "Mana Stufe 10: 6 × 2")
+	Expect.equal(
+		SkillRules.resourceCost(c, "wuchtschlag", 1, -0.1),
+		14,
+		"Rang-Bonus: 13,5 aufgerundet"
+	)
+	Expect.equal(SkillRules.resourceCost(c, "wuchtschlag", 1, 0), 15, "Faktor 0")
 end
 
 tests["affinities: Klassen, Kombinationsklassen, Pfadklassen erben, unbekannt = leer"] = function()

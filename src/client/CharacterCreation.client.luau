@@ -24,6 +24,7 @@ local rules, loadError = CharacterRules.load({
 	races = balance("races"),
 	raceAccessories = balance("raceAccessories"),
 	classes = balance("classes"),
+	skillCast = balance("skillCast"),
 })
 if rules == nil then
 	warn(string.format("%s Balancing-Daten ungültig: %s", LOG_PREFIX, tostring(loadError)))

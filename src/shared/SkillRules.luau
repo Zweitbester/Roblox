@@ -1,21 +1,26 @@
 --!strict
--- SkillRules: Skillpunkte, Ränge, Freischaltung (Tiers), Zweige und Slots (T-0019, design/systems/skills.md).
+-- SkillRules: Gedächtnispunkte, Ränge durch Nutzung, Freischaltung (Tiers), Zweige und Slots (T-0019, T-0041, design/systems/skills.md).
 -- Rein: keine Roblox-Dienste, keine Zeit, keine Zufallszahlen. Alle Zahlen aus data/balance/skills.json
 -- und skillCast.json; die Funktionen ändern ihre Eingaben nie und liefern neue Tabellen.
 -- Einsatz, Abklingzeit, Kosten und Wirkung: SkillCast. Server: ServerScriptService.Server.SkillService.
 -- Klassen-Skills (T-0028, data/balance/classSkills.json) laufen als zweite Quelle von Skills durch dieselben
--- Regeln: sie haben keine Ränge und keine Tiers, werden über den Klassenrang freigeschaltet (Context.classSkills)
--- und belegen Slots wie Zweig-Skills. Passive Skills brauchen keinen Slot.
+-- Regeln: sie haben keine Tiers und kein Lernen, tragen aber Ränge (Rang-XP, Obergrenze nach Zugang), werden über den
+-- Klassenrang freigeschaltet (Context.classSkills) und belegen Slots wie Zweig-Skills. Passive Skills brauchen keinen Slot.
 -- Tests: tests/SkillRules.spec.luau. Der Client darf dieselben Funktionen für Anzeigen nutzen (nur Vorschau).
 
 local ClassSkillCast = require(script.Parent.ClassSkillCast)
+local SkillBonus = require(script.Parent.SkillBonus)
+local SkillProgress = require(script.Parent.SkillProgress)
 
--- Gespeichert im Profil unter ProfileData.skills (Migration v2 -> v3, ProfileMigrations).
+-- Gespeichert im Profil unter ProfileData.skills (Version 7, Migration v6 -> v7, ProfileMigrations).
 export type State = {
-	ranks: { [string]: number }, -- [skillId] = gekaufter Rang (1..5); fehlt = nicht gelernt
+	ranks: { [string]: number }, -- [skillId] = Rang 1..10 (Spiegel von rankXp; bleibt nach dem Vergessen)
+	rankXp: { [string]: number }, -- [skillId] = Rang-XP kumuliert (auf 0,01 gerundet); fehlt = 0
+	known: { [string]: boolean }, -- [skillId] = gelernt (belegt Gedächtnis); nur Zweig-Skills
 	slots: { [string]: string }, -- ["1".."6"] = skillId; fehlt = Slot leer (Text-Schlüssel wegen DataStore)
-	questPoints: number, -- Skillpunkte aus besonderen Aufgaben (0 bis fromSpecialQuests)
+	questPoints: number, -- Gedächtnispunkte aus besonderen Aufgaben (0 bis fromSpecialQuests)
 	resetUsed: boolean, -- das kostenlose Zurücksetzen ist verbraucht
+	memoryBonus: number, -- Zusatz-Gedächtnis aus der Migration (>= 0)
 }
 
 -- Zusatzpunkte einer Rasse (Merkmal „vielseitig“: je everyLevels Stufen ein Punkt, höchstens max).
@@ -30,11 +35,11 @@ export type Context = {
 	classSkills: { [string]: string }?,
 }
 
-export type TierRule = { tier: number, pointsInBranch: number, minLevel: number }
+export type TierRule = { tier: number, memoryInBranch: number, minLevel: number }
 
 export type BranchInfo = {
 	id: string,
-	resource: string, -- "stamina" oder "mana"
+	resource: string, -- "rage" (melee), "energy" (ranged) oder "mana" (magic)
 	attribute: string,
 	attributeHealing: string?,
 	attributeException: { [string]: string },
@@ -83,6 +88,24 @@ export type ControlConfig = {
 	repeatDurationFactor: number,
 }
 
+export type RageConfig = {
+	max: number,
+	gainBasicHit: number,
+	gainSkillHit: number,
+	gainHitTakenFlat: number,
+	gainHitTakenPerMaxHpFraction: number,
+	gainHitTakenMax: number,
+	decayPerSecond: number,
+}
+
+export type EnergyConfig = {
+	base: number,
+	perConstitution: number,
+	perDexterity: number,
+	regenPerSecond: number,
+	regenDelaySeconds: number,
+}
+
 export type Config = {
 	points: {
 		perLevel: number,
@@ -90,7 +113,11 @@ export type Config = {
 		bonusAmount: number,
 		fromSpecialQuests: number,
 	},
-	costPerRank: { number },
+	memory: SkillProgress.Memory,
+	rankUse: SkillProgress.RankUse,
+	rage: RageConfig,
+	energy: EnergyConfig,
+	bonuses: SkillBonus.Data?, -- nil ohne skillBonuses.json: keine Rang-Boni
 	maxRank: number,
 	maxRankWithoutAffinity: number,
 	tiers: { TierRule },
@@ -115,12 +142,21 @@ export type ResetResult = { state: State, cost: number }
 -- Was der Server dem Client schickt (GetSkills, SkillsChanged). Nur Zahlen, Texte, Tabellen.
 export type View = {
 	level: number,
-	totalPoints: number,
-	freePoints: number,
-	ranks: { [string]: number }, -- gekaufte Ränge
-	effectiveRanks: { [string]: number }, -- wirksame Ränge (durch Affinität gedeckelt)
+	totalPoints: number, -- = memoryTotal (alter Name)
+	freePoints: number, -- = memoryFree (alter Name)
+	memoryTotal: number,
+	memoryUsed: number,
+	memoryFree: number,
+	ranks: { [string]: number }, -- Rang aller Skills mit Fortschritt (Zweig- und Klassen-Skills)
+	rankXp: { [string]: number },
+	known: { [string]: boolean }, -- gelernte Zweig-Skills
+	effectiveRanks: { [string]: number }, -- wirksame Ränge (durch Obergrenze gedeckelt; nur nutzbare Skills)
+	nextRankXp: { [string]: number }, -- Rang-XP des nächsten Rangs; fehlt bei Obergrenze
+	rankCaps: { [string]: number }, -- Rangobergrenze je Skill
+	activeBonuses: { [string]: number }, -- Zahl freigeschalteter Boni je Skill
 	slots: { [string]: string }, -- ["1".."6"] = skillId
 	affinities: { string },
+	forgetCost: number, -- Gold für das Vergessen eines Skills (0 = kostenlos)
 	resetCost: number, -- Gold für das nächste Zurücksetzen (0 = kostenlos)
 	classSkills: { [string]: string }, -- freigeschaltete Klassen-Skills: [skillId] = "main" | "sub"
 }
@@ -279,6 +315,65 @@ local function loadClassSkills(
 	return result, nil
 end
 
+-- Prüft skillCast.json → resources (Wut, Energie). Fehler: (nil, nil, Meldung).
+function SkillRules.loadResources(raw: any): (RageConfig?, EnergyConfig?, string?)
+	if type(raw) ~= "table" or type(raw.byBranch) ~= "table" then
+		return nil, nil, "skillCast.json: resources fehlt"
+	end
+	local rage = raw.rage
+	local energy = raw.energy
+	if type(rage) ~= "table" or type(rage.gainHitTaken) ~= "table" then
+		return nil, nil, "skillCast.json: resources.rage fehlt"
+	end
+	local taken = rage.gainHitTaken
+	if
+		not isPositive(rage.max)
+		or not isFiniteNumber(rage.gainBasicHit)
+		or rage.gainBasicHit < 0
+		or not isFiniteNumber(rage.gainSkillHit)
+		or rage.gainSkillHit < 0
+		or not isFiniteNumber(taken.flat)
+		or taken.flat < 0
+		or not isFiniteNumber(taken.perMaxHpFraction)
+		or taken.perMaxHpFraction < 0
+		or not isFiniteNumber(taken.maxPerHit)
+		or taken.maxPerHit < 0
+		or not isFiniteNumber(rage.decayPerSecond)
+		or rage.decayPerSecond < 0
+	then
+		return nil, nil, "skillCast.json: resources.rage ist ungültig"
+	end
+	local max = if type(energy) == "table" then energy.max else nil
+	if
+		type(max) ~= "table"
+		or not isPositive(max.base)
+		or not isFiniteNumber(max.perConstitution)
+		or not isFiniteNumber(max.perDexterity)
+		or not isPositive(energy.regenPerSecond)
+		or not isFiniteNumber(energy.regenDelaySeconds)
+		or energy.regenDelaySeconds < 0
+	then
+		return nil, nil, "skillCast.json: resources.energy ist ungültig"
+	end
+	return {
+		max = rage.max,
+		gainBasicHit = rage.gainBasicHit,
+		gainSkillHit = rage.gainSkillHit,
+		gainHitTakenFlat = taken.flat,
+		gainHitTakenPerMaxHpFraction = taken.perMaxHpFraction,
+		gainHitTakenMax = taken.maxPerHit,
+		decayPerSecond = rage.decayPerSecond,
+	},
+		{
+			base = max.base,
+			perConstitution = max.perConstitution,
+			perDexterity = max.perDexterity,
+			regenPerSecond = energy.regenPerSecond,
+			regenDelaySeconds = energy.regenDelaySeconds,
+		},
+		nil
+end
+
 -- Lädt und prüft skills.json und skillCast.json (Zweige, Skills, Tiers, Einsatzdaten) und entnimmt die
 -- Affinitäten aus classes.json. Mit classSkillsRaw (classSkills.json) kommen die Klassen-Skills dazu.
 -- Fehler: (nil, Meldung); der Server bricht dann den Start ab.
@@ -286,7 +381,8 @@ function SkillRules.load(
 	skillsRaw: any,
 	castRaw: any,
 	classesRaw: any,
-	classSkillsRaw: any?
+	classSkillsRaw: any?,
+	bonusesRaw: any?
 ): (Config?, string?)
 	if type(skillsRaw) ~= "table" then
 		return nil, "skills.json: keine Tabelle"
@@ -304,51 +400,42 @@ function SkillRules.load(
 		return nil, "skills.json: points.bonusEveryLevels muss > 0 sein"
 	end
 
-	local ranks = skillsRaw.ranks
-	if type(ranks) ~= "table" or not isWhole(ranks.max) or ranks.max < 1 then
-		return nil, "skills.json: ranks.max fehlt"
-	end
-	if not isWhole(ranks.maxWithoutAffinity) or ranks.maxWithoutAffinity < 1 then
-		return nil, "skills.json: ranks.maxWithoutAffinity fehlt"
-	end
-	if ranks.maxWithoutAffinity > ranks.max then
-		return nil, "skills.json: maxWithoutAffinity darf nicht größer als max sein"
-	end
-	if type(ranks.costPerRank) ~= "table" or #ranks.costPerRank ~= ranks.max then
-		return nil, "skills.json: ranks.costPerRank braucht einen Eintrag je Rang"
-	end
-	for index, cost in ranks.costPerRank do
-		if not isWhole(cost) or cost < 1 then
-			return nil, string.format("skills.json: costPerRank[%d] ist keine Zahl >= 1", index)
-		end
+	local rankUse, rankUseError = SkillProgress.loadRankUse(skillsRaw.rankUse)
+	if rankUse == nil then
+		return nil, rankUseError
 	end
 
 	local tiers: { TierRule } = {}
 	if type(skillsRaw.tiers) ~= "table" or #skillsRaw.tiers == 0 then
 		return nil, "skills.json: tiers fehlt"
 	end
-	local lastPoints = -1
+	local lastMemory = -1
 	local lastLevel = 0
 	for index, tier in skillsRaw.tiers do
 		if
 			type(tier) ~= "table"
 			or tier.tier ~= index
-			or not isWhole(tier.pointsInBranch)
-			or tier.pointsInBranch < 0
+			or not isWhole(tier.memoryInBranch)
+			or tier.memoryInBranch < 0
 			or not isWhole(tier.minLevel)
 			or tier.minLevel < 1
 		then
 			return nil, string.format("skills.json: tiers[%d] ist ungültig", index)
 		end
-		if tier.pointsInBranch < lastPoints or tier.minLevel < lastLevel then
+		if tier.memoryInBranch < lastMemory or tier.minLevel < lastLevel then
 			return nil, string.format("skills.json: tiers[%d] muss aufsteigend sein", index)
 		end
-		lastPoints = tier.pointsInBranch
+		lastMemory = tier.memoryInBranch
 		lastLevel = tier.minLevel
 		table.insert(
 			tiers,
-			{ tier = index, pointsInBranch = tier.pointsInBranch, minLevel = tier.minLevel }
+			{ tier = index, memoryInBranch = tier.memoryInBranch, minLevel = tier.minLevel }
 		)
+	end
+
+	local memory, memoryError = SkillProgress.loadMemory(skillsRaw.memory, #tiers)
+	if memory == nil then
+		return nil, memoryError
 	end
 
 	if not isWhole(skillsRaw.maxActiveSlots) or skillsRaw.maxActiveSlots < 1 then
@@ -427,6 +514,10 @@ function SkillRules.load(
 	if type(castRaw.skills) ~= "table" then
 		return nil, "skillCast.json: skills fehlt"
 	end
+	local rageConfig, energyConfig, resourcesError = SkillRules.loadResources(castRaw.resources)
+	if rageConfig == nil or energyConfig == nil then
+		return nil, resourcesError
+	end
 
 	-- Zweige und Skills
 	if type(skillsRaw.branches) ~= "table" then
@@ -438,7 +529,8 @@ function SkillRules.load(
 		local rawBranch = skillsRaw.branches[branchId]
 		if
 			type(rawBranch) ~= "table"
-			or (rawBranch.resource ~= "stamina" and rawBranch.resource ~= "mana")
+			or (rawBranch.resourceV2 ~= "rage" and rawBranch.resourceV2 ~= "energy" and rawBranch.resourceV2 ~= "mana")
+			or castRaw.resources.byBranch[branchId] ~= rawBranch.resourceV2
 			or not isNonEmptyString(rawBranch.attribute)
 			or type(rawBranch.skills) ~= "table"
 		then
@@ -515,7 +607,7 @@ function SkillRules.load(
 		end
 		branches[branchId] = {
 			id = branchId,
-			resource = rawBranch.resource,
+			resource = rawBranch.resourceV2,
 			attribute = rawBranch.attribute,
 			attributeHealing = if isNonEmptyString(rawBranch.attributeHealing)
 				then rawBranch.attributeHealing
@@ -564,7 +656,14 @@ function SkillRules.load(
 		maxSubSkills = sub.maxSkillsInSlots
 	end
 
-	local costPerRank: { number } = table.clone(ranks.costPerRank)
+	local bonuses: SkillBonus.Data? = nil
+	if bonusesRaw ~= nil then
+		local loaded, bonusError = SkillBonus.load(bonusesRaw, rankUse.bonusRanks)
+		if loaded == nil then
+			return nil, bonusError
+		end
+		bonuses = loaded
+	end
 	return {
 		points = {
 			perLevel = points.perLevel,
@@ -572,9 +671,13 @@ function SkillRules.load(
 			bonusAmount = points.bonusAmount,
 			fromSpecialQuests = points.fromSpecialQuests,
 		},
-		costPerRank = costPerRank,
-		maxRank = ranks.max,
-		maxRankWithoutAffinity = ranks.maxWithoutAffinity,
+		memory = memory,
+		rankUse = rankUse,
+		rage = rageConfig,
+		energy = energyConfig,
+		bonuses = bonuses,
+		maxRank = rankUse.maxRank,
+		maxRankWithoutAffinity = rankUse.maxRankWithoutAffinity,
 		tiers = tiers,
 		maxSlots = skillsRaw.maxActiveSlots,
 		globalCooldownSeconds = skillsRaw.globalCooldownSeconds,
@@ -605,15 +708,26 @@ end
 
 -- Leerer Skill-Stand eines neuen Charakters.
 function SkillRules.newState(): State
-	return { ranks = {}, slots = {}, questPoints = 0, resetUsed = false }
+	return {
+		ranks = {},
+		rankXp = {},
+		known = {},
+		slots = {},
+		questPoints = 0,
+		resetUsed = false,
+		memoryBonus = 0,
+	}
 end
 
 local function copyState(state: State): State
 	return {
 		ranks = table.clone(state.ranks),
+		rankXp = table.clone(state.rankXp),
+		known = table.clone(state.known),
 		slots = table.clone(state.slots),
 		questPoints = state.questPoints,
 		resetUsed = state.resetUsed,
+		memoryBonus = state.memoryBonus,
 	}
 end
 
@@ -647,8 +761,8 @@ function SkillRules.castOf(config: Config, skillId: string): CastSkill?
 	return config.cast.skills[skillId]
 end
 
--- Skillpunkte insgesamt: je Stufenaufstieg 1, je 10. Stufe 1 extra, dazu Aufgabenpunkte und Rassenbonus.
--- Stufe 100: 99 + 10 + 10 = 119 (Mensch +5).
+-- Gedächtnispunkte insgesamt: je Stufenaufstieg 1, je 10. Stufe 1 extra, dazu Aufgabenpunkte und Rassenbonus
+-- (die bisherigen Skillpunkte). Stufe 100: 99 + 10 + 10 = 119 (Mensch +5). Ohne Migrationszusatz.
 function SkillRules.totalPoints(config: Config, ctx: Context, questPoints: number): number
 	local p = config.points
 	local total = p.perLevel * (ctx.level - 1)
@@ -661,70 +775,102 @@ function SkillRules.totalPoints(config: Config, ctx: Context, questPoints: numbe
 	return total
 end
 
--- Punkte, die der Kauf von Rang `rank` kostet (1-basiert). nil bei ungültigem Rang.
-function SkillRules.rankCost(config: Config, rank: number): number?
-	return config.costPerRank[rank]
+-- Gedächtnis gesamt: Punkte plus Migrationszusatz.
+function SkillRules.memoryTotal(config: Config, state: State, ctx: Context): number
+	return SkillRules.totalPoints(config, ctx, state.questPoints) + state.memoryBonus
 end
 
--- Gesamtpunkte, um einen Skill auf Rang `rank` zu bringen (Rang 0 = 0).
-function SkillRules.pointsForRanks(config: Config, rank: number): number
-	local sum = 0
-	for index = 1, math.min(rank, #config.costPerRank) do
-		sum += config.costPerRank[index]
-	end
-	return sum
+-- Kosten, einen Skill des Tiers freizuschalten (Gedächtnispunkte). nil bei unbekanntem Tier.
+function SkillRules.unlockCost(config: Config, tier: number): number?
+	return config.memory.unlockCostByTier[tier]
 end
 
--- Ausgegebene Punkte insgesamt.
-function SkillRules.spentPoints(config: Config, state: State): number
+-- Belegtes Gedächtnis: Summe der Freischaltkosten aller gelernten Zweig-Skills.
+function SkillRules.memoryUsed(config: Config, state: State): number
 	local sum = 0
-	for skillId, rank in state.ranks do
-		if config.skills[skillId] then
-			sum += SkillRules.pointsForRanks(config, rank)
+	for skillId, known in state.known do
+		local info = config.skills[skillId]
+		if known and info then
+			sum += config.memory.unlockCostByTier[info.tier] or 0
 		end
 	end
 	return sum
 end
 
--- Ausgegebene Punkte in einem Zweig.
-function SkillRules.branchPoints(config: Config, state: State, branchId: string): number
+-- Freies Gedächtnis (nie negativ).
+function SkillRules.memoryFree(config: Config, state: State, ctx: Context): number
+	return math.max(
+		0,
+		SkillRules.memoryTotal(config, state, ctx) - SkillRules.memoryUsed(config, state)
+	)
+end
+
+-- Belegtes Gedächtnis in einem Zweig.
+function SkillRules.branchMemory(config: Config, state: State, branchId: string): number
 	local branch = config.branches[branchId]
 	if branch == nil then
 		return 0
 	end
 	local sum = 0
 	for _, skillId in branch.skillIds do
-		sum += SkillRules.pointsForRanks(config, state.ranks[skillId] or 0)
+		if state.known[skillId] then
+			sum += config.memory.unlockCostByTier[config.skills[skillId].tier] or 0
+		end
 	end
 	return sum
 end
 
--- Noch freie Punkte (nie negativ).
-function SkillRules.freePoints(config: Config, state: State, ctx: Context): number
-	local free = SkillRules.totalPoints(config, ctx, state.questPoints)
-		- SkillRules.spentPoints(config, state)
-	return math.max(0, free)
-end
-
--- Kosten, um einen Zweig voll auszubauen (alle Skills auf Rang max): 8 × 7 = 56.
+-- Kosten, einen Zweig voll freizuschalten (alle Skills): 56.
 function SkillRules.fullBranchCost(config: Config, branchId: string): number
 	local branch = config.branches[branchId]
 	if branch == nil then
 		return 0
 	end
-	return #branch.skillIds * SkillRules.pointsForRanks(config, config.maxRank)
+	local sum = 0
+	for _, skillId in branch.skillIds do
+		sum += config.memory.unlockCostByTier[config.skills[skillId].tier] or 0
+	end
+	return sum
 end
 
--- Rang-Obergrenze in einem Zweig: voll mit Affinität, sonst die niedrigere Grenze.
+-- Rang-Obergrenze eines Zweig-Skills im Zweig: mit Affinität maxRank, sonst die niedrigere Grenze.
 function SkillRules.rankCap(config: Config, branchId: string, affinities: { string }): number
 	if table.find(affinities, branchId) then
-		return config.maxRank
+		return config.rankUse.maxRank
 	end
-	return config.maxRankWithoutAffinity
+	return config.rankUse.maxRankWithoutAffinity
 end
 
--- Wirksamer Rang: gekaufter Rang, gedeckelt durch die Affinität (Klassenwechsel senkt die Grenze, die
--- Punkte bleiben erhalten). 0 = nicht gelernt oder unbekannt.
+-- Rang-Obergrenze eines Skills: Zweig-Skills nach Affinität, Klassen-Skills nach Zugang (main, sub, sonst
+-- Fremd-Skill-Grenze); nicht freigeschaltete Klassen-Skills: 0.
+function SkillRules.skillRankCap(config: Config, ctx: Context, skillId: string): number
+	local classSkill = config.classSkills[skillId]
+	if classSkill then
+		if classSkill.passive then
+			return 0
+		end
+		local access = if ctx.classSkills then ctx.classSkills[skillId] else nil
+		if access == "main" then
+			return config.rankUse.classMaxRankMain
+		elseif access == "sub" then
+			return config.rankUse.classMaxRankSub
+		end
+		return 0
+	end
+	local info = config.skills[skillId]
+	if info == nil then
+		return 0
+	end
+	return SkillRules.rankCap(config, info.branch, ctx.affinities)
+end
+
+-- Rang aus den Rang-XP (mindestens 1).
+function SkillRules.rankFromXp(config: Config, xp: number): number
+	return SkillProgress.rankFromXp(config.rankUse, xp)
+end
+
+-- Wirksamer Rang eines gelernten Zweig-Skills: gespeicherter Rang, gedeckelt durch die Affinität. 0 =
+-- nicht gelernt oder unbekannt. (Klassenwechsel senkt die Grenze, die Rang-XP bleiben erhalten.)
 function SkillRules.effectiveRank(
 	config: Config,
 	state: State,
@@ -732,28 +878,28 @@ function SkillRules.effectiveRank(
 	affinities: { string }
 ): number
 	local info = config.skills[skillId]
-	local rank = state.ranks[skillId]
-	if info == nil or rank == nil then
+	if info == nil or not state.known[skillId] then
 		return 0
 	end
+	local rank = state.ranks[skillId] or 1
 	return math.min(rank, SkillRules.rankCap(config, info.branch, affinities))
 end
 
--- Wirksamer Rang beim Einsatz: Zweig-Skills wie effectiveRank, Klassen-Skills 1, wenn der Klassenrang sie
--- freischaltet (ctx.classSkills), sonst 0. Passive Klassen-Skills sind nie einsetzbar (0).
+-- Wirksamer Rang beim Einsatz: Zweig-Skills wie effectiveRank; Klassen-Skills: gespeicherter Rang (mindestens 1),
+-- gedeckelt nach Zugang, wenn der Klassenrang sie freischaltet (ctx.classSkills), sonst 0. Passive: 0.
 function SkillRules.usableRank(config: Config, state: State, ctx: Context, skillId: string): number
 	local classSkill = config.classSkills[skillId]
 	if classSkill then
-		local unlocked = ctx.classSkills
-		if classSkill.passive or unlocked == nil or unlocked[skillId] == nil then
+		local cap = SkillRules.skillRankCap(config, ctx, skillId)
+		if cap < 1 then
 			return 0
 		end
-		return 1
+		return math.min(state.ranks[skillId] or 1, cap)
 	end
 	return SkillRules.effectiveRank(config, state, skillId, ctx.affinities)
 end
 
--- Ist Tier `tier` im Zweig frei? Rückgabe (ok, Code); Codes "tierLevel", "tierPoints", "unknownTier".
+-- Ist Tier `tier` im Zweig frei? Rückgabe (ok, Code); Codes "tierLevel", "tierMemory", "unknownTier".
 function SkillRules.tierStatus(
 	config: Config,
 	state: State,
@@ -768,44 +914,39 @@ function SkillRules.tierStatus(
 	if ctx.level < rule.minLevel then
 		return false, "tierLevel"
 	end
-	if SkillRules.branchPoints(config, state, branchId) < rule.pointsInBranch then
-		return false, "tierPoints"
+	if SkillRules.branchMemory(config, state, branchId) < rule.memoryInBranch then
+		return false, "tierMemory"
 	end
 	return true, "ok"
 end
 
--- Wie canLearn, aber mit vorgegebener Zahl freier Punkte (der Client kennt sie vom Server und rechnet
--- die Vorschau damit). Codes: "ok", "unknownSkill", "maxRank" (Rang 5 erreicht), "affinityCap"
--- (Obergrenze ohne Affinität erreicht), "tierLevel", "tierPoints", "noPoints".
+-- Wie canLearn, aber mit vorgegebenem freiem Gedächtnis (der Client kennt es vom Server und rechnet die
+-- Vorschau damit). Codes: "ok", "unknownSkill", "alreadyKnown", "tierLevel", "tierMemory", "noMemory".
 function SkillRules.canLearnWithPoints(
 	config: Config,
 	state: State,
 	ctx: Context,
-	freePoints: number,
+	freeMemory: number,
 	skillId: any
 ): (boolean, string)
 	local info = if type(skillId) == "string" then config.skills[skillId] else nil
 	if info == nil then
 		return false, "unknownSkill"
 	end
-	local current = state.ranks[info.id] or 0
-	if current >= config.maxRank then
-		return false, "maxRank"
-	end
-	if current >= SkillRules.rankCap(config, info.branch, ctx.affinities) then
-		return false, "affinityCap"
+	if state.known[info.id] then
+		return false, "alreadyKnown"
 	end
 	local tierOk, tierCode = SkillRules.tierStatus(config, state, ctx, info.branch, info.tier)
 	if not tierOk then
 		return false, tierCode
 	end
-	if freePoints < config.costPerRank[current + 1] then
-		return false, "noPoints"
+	if freeMemory < config.memory.unlockCostByTier[info.tier] then
+		return false, "noMemory"
 	end
 	return true, "ok"
 end
 
--- Darf der nächste Rang gekauft werden? Codes: siehe canLearnWithPoints.
+-- Darf der Skill gelernt werden? Codes: siehe canLearnWithPoints.
 function SkillRules.canLearn(
 	config: Config,
 	state: State,
@@ -816,12 +957,13 @@ function SkillRules.canLearn(
 		config,
 		state,
 		ctx,
-		SkillRules.freePoints(config, state, ctx),
+		SkillRules.memoryFree(config, state, ctx),
 		skillId
 	)
 end
 
--- Kauft den nächsten Rang (Lernen = Rang 1, Aufwerten = Rang + 1). Fehler: (nil, Code von canLearn).
+-- Lernt einen Skill (belegt Gedächtnis). Ein früherer Rang bleibt erhalten, neu = Rang 1 ohne Rang-XP.
+-- Fehler: (nil, Code von canLearn).
 function SkillRules.learn(
 	config: Config,
 	state: State,
@@ -834,8 +976,99 @@ function SkillRules.learn(
 	end
 	local updated = copyState(state)
 	local id = skillId :: string
-	updated.ranks[id] = (state.ranks[id] or 0) + 1
+	updated.known[id] = true
+	updated.ranks[id] = state.ranks[id] or 1
+	updated.rankXp[id] = state.rankXp[id] or 0
 	return updated, nil
+end
+
+-- Gold für das Vergessen eines Skills: bis freeUntilLevel kostenlos, sonst goldPerLevel × Stufe.
+function SkillRules.forgetCost(config: Config, level: number): number
+	if level <= config.memory.forgetFreeUntilLevel then
+		return 0
+	end
+	return config.memory.forgetGoldPerLevel * level
+end
+
+-- Vergisst einen Skill: gibt das Gedächtnis frei, leert seinen Slot; Rang und Rang-XP bleiben. Gold zieht der
+-- Aufrufer ab. Codes: "invalid", "unknownSkill", "notKnown", "noGold".
+function SkillRules.forget(
+	config: Config,
+	state: State,
+	level: number,
+	gold: number,
+	skillId: any
+): (ResetResult?, string?)
+	if not isWhole(gold) or gold < 0 or not isWhole(level) or level < 1 then
+		return nil, "invalid"
+	end
+	if type(skillId) ~= "string" or config.skills[skillId] == nil then
+		return nil, "unknownSkill"
+	end
+	if not state.known[skillId] then
+		return nil, "notKnown"
+	end
+	local cost = SkillRules.forgetCost(config, level)
+	if gold < cost then
+		return nil, "noGold"
+	end
+	local updated = copyState(state)
+	updated.known[skillId] = nil
+	for key, id in state.slots do
+		if id == skillId then
+			updated.slots[key] = nil
+		end
+	end
+	return { state = updated, cost = cost }, nil
+end
+
+-- Rang-XP, ab der der Skill sein Maximum erreicht hat (Obergrenze nach Zugang).
+function SkillRules.xpCap(config: Config, ctx: Context, skillId: string): number
+	local cap = SkillRules.skillRankCap(config, ctx, skillId)
+	return config.rankUse.xpToRank[cap] or 0
+end
+
+export type XpResult = {
+	state: State,
+	oldRank: number,
+	rank: number,
+	gained: number, -- tatsächlich gutgeschrieben (nach Obergrenze)
+	xp: number,
+}
+
+-- Schreibt Rang-XP gut (höchstens bis zur Obergrenze); Rang und Rang-XP im selben Schritt. Nur für nutzbare
+-- Skills (Zweig-Skill gelernt, Klassen-Skill freigeschaltet und aktiv). Nichts gutzuschreiben: nil.
+function SkillRules.addRankXp(
+	config: Config,
+	state: State,
+	ctx: Context,
+	skillId: string,
+	amount: number
+): XpResult?
+	if not isFiniteNumber(amount) or amount <= 0 then
+		return nil
+	end
+	if SkillRules.usableRank(config, state, ctx, skillId) < 1 then
+		return nil
+	end
+	local current = state.rankXp[skillId] or 0
+	local cap = SkillRules.xpCap(config, ctx, skillId)
+	local target = SkillProgress.roundXp(math.min(cap, current + amount))
+	if target <= current then
+		return nil
+	end
+	local updated = copyState(state)
+	updated.rankXp[skillId] = target
+	local oldRank = state.ranks[skillId] or 1
+	local rank = SkillRules.rankFromXp(config, target)
+	updated.ranks[skillId] = math.max(oldRank, rank)
+	return {
+		state = updated,
+		oldRank = oldRank,
+		rank = updated.ranks[skillId],
+		gained = target - current,
+		xp = target,
+	}
 end
 
 -- Skill im Slot (1..maxSlots) oder nil.
@@ -944,8 +1177,8 @@ function SkillRules.resetCost(config: Config, state: State, level: number): numb
 	return config.reset.goldPerLevel * level
 end
 
--- Setzt alle Ränge und Slots zurück (Aufgabenpunkte bleiben). Gold zieht der Aufrufer ab.
--- Codes: "invalid", "nothingToReset", "noGold".
+-- Vergisst alle Skills und leert die Slots (Ränge, Rang-XP, Aufgabenpunkte, Zusatzgedächtnis bleiben). Gold
+-- zieht der Aufrufer ab. Codes: "invalid", "nothingToReset", "noGold".
 function SkillRules.reset(
 	config: Config,
 	state: State,
@@ -955,15 +1188,16 @@ function SkillRules.reset(
 	if not isWhole(gold) or gold < 0 or not isWhole(level) or level < 1 then
 		return nil, "invalid"
 	end
-	if next(state.ranks) == nil then
+	if next(state.known) == nil then
 		return nil, "nothingToReset"
 	end
 	local cost = SkillRules.resetCost(config, state, level)
 	if gold < cost then
 		return nil, "noGold"
 	end
-	local updated = SkillRules.newState()
-	updated.questPoints = state.questPoints
+	local updated = copyState(state)
+	updated.known = {}
+	updated.slots = {}
 	updated.resetUsed = true
 	return { state = updated, cost = cost }, nil
 end
@@ -989,8 +1223,13 @@ function SkillRules.validate(config: Config, state: any, ctx: Context): string?
 	if type(state) ~= "table" then
 		return "Skill-Stand ist keine Tabelle"
 	end
-	if type(state.ranks) ~= "table" or type(state.slots) ~= "table" then
-		return "ranks oder slots fehlt"
+	if
+		type(state.ranks) ~= "table"
+		or type(state.slots) ~= "table"
+		or type(state.rankXp) ~= "table"
+		or type(state.known) ~= "table"
+	then
+		return "ranks, rankXp, known oder slots fehlt"
 	end
 	if
 		not isWhole(state.questPoints)
@@ -1002,12 +1241,34 @@ function SkillRules.validate(config: Config, state: any, ctx: Context): string?
 	if type(state.resetUsed) ~= "boolean" then
 		return "resetUsed fehlt"
 	end
+	if not isFiniteNumber(state.memoryBonus) or state.memoryBonus < 0 then
+		return "ungültiges memoryBonus"
+	end
 	for skillId, rank in state.ranks do
-		if type(skillId) ~= "string" or config.skills[skillId] == nil then
+		if type(skillId) ~= "string" or SkillRules.skillInfo(config, skillId) == nil then
 			return "unbekannter Skill: " .. tostring(skillId)
 		end
-		if not isWhole(rank) or rank < 1 or rank > config.maxRank then
+		if not isWhole(rank) or rank < 1 or rank > config.rankUse.maxRank then
 			return "ungültiger Rang bei " .. skillId
+		end
+		local xp = state.rankXp[skillId] or 0
+		if not isFiniteNumber(xp) or xp < 0 or SkillRules.rankFromXp(config, xp) ~= rank then
+			return "Rang und Rang-XP passen nicht zusammen bei " .. skillId
+		end
+	end
+	for skillId, xp in state.rankXp do
+		if type(skillId) ~= "string" or state.ranks[skillId] == nil or not isFiniteNumber(xp) then
+			return "Rang-XP ohne Rang: " .. tostring(skillId)
+		end
+	end
+	for skillId, known in state.known do
+		if
+			type(skillId) ~= "string"
+			or known ~= true
+			or config.skills[skillId] == nil
+			or state.ranks[skillId] == nil
+		then
+			return "ungültig gelernter Skill: " .. tostring(skillId)
 		end
 	end
 	local seen: { [string]: boolean } = {}
@@ -1020,7 +1281,7 @@ function SkillRules.validate(config: Config, state: any, ctx: Context): string?
 			return "ungültiger Slot-Schlüssel: " .. tostring(key)
 		end
 		local isClass = type(skillId) == "string" and config.classSkills[skillId] ~= nil
-		if type(skillId) ~= "string" or (state.ranks[skillId] == nil and not isClass) then
+		if type(skillId) ~= "string" or (state.known[skillId] ~= true and not isClass) then
 			return "Slot " .. key .. " enthält keinen gelernten Skill"
 		end
 		if isClass and config.classSkills[skillId].passive then
@@ -1031,23 +1292,33 @@ function SkillRules.validate(config: Config, state: any, ctx: Context): string?
 		end
 		seen[skillId] = true
 	end
-	local spent = SkillRules.spentPoints(config, state :: State)
-	local total = SkillRules.totalPoints(config, ctx, (state :: State).questPoints)
-	if spent > total then
-		return string.format("mehr Punkte ausgegeben (%d) als vorhanden (%d)", spent, total)
+	local used = SkillRules.memoryUsed(config, state :: State)
+	local total = SkillRules.memoryTotal(config, state :: State, ctx)
+	if used > total then
+		return string.format("mehr Gedächtnis belegt (%d) als vorhanden (%d)", used, total)
 	end
 	return nil
 end
 
--- Kosten in Ressource für einen Einsatz (Ausdauer fest, Mana = Grundkosten × (1 + Stufe / 10), aufgerundet).
-function SkillRules.resourceCost(config: Config, skillId: string, level: number): number
+-- Kosten in Ressource für einen Einsatz (Wut und Energie fest, Mana = Grundkosten × (1 + Stufe / 10),
+-- aufgerundet); bonusFactor: Rang-Bonus costFactor (-0,1 = 10 % billiger).
+function SkillRules.resourceCost(
+	config: Config,
+	skillId: string,
+	level: number,
+	bonusFactor: number?
+): number
 	local info = SkillRules.skillInfo(config, skillId)
 	assert(info, "SkillRules: unbekannter Skill " .. skillId)
 	local base: number = info.def.cost
+	local factor = 1 + (bonusFactor or 0)
 	if config.branches[info.branch].resource == "mana" then
-		return math.ceil(base * (1 + level / config.manaCostLevelDivisor) - COST_EPSILON)
+		return math.ceil(base * (1 + level / config.manaCostLevelDivisor) * factor - COST_EPSILON)
 	end
-	return base
+	if bonusFactor == nil or bonusFactor == 0 then
+		return base
+	end
+	return math.ceil(base * factor - COST_EPSILON)
 end
 
 return SkillRules

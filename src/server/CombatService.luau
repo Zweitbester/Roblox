@@ -8,7 +8,8 @@
 -- Regeln liegen in ReplicatedStorage.Shared (ThreatTable, RegenRules, ForestRules, AbilityRules, CombatRules,
 -- MonsterAI; alle getestet); dieses Modul ist die dünne Roblox-Anbindung. Spec: design/systems/combat.md.
 --
--- Juice-Hooks: CombatService.onEvent(listener) meldet HitLanded, TargetDied, PlayerHurt, PlayerDied,
+-- Juice-Hooks: CombatService.onEvent(listener) meldet HitLanded, TargetDied, PlayerHurt, PlayerStruck (Schaden vor
+-- Schild), PlayerDied,
 -- LevelUp, AttackRejected, Telegraph, Interrupted, Immune an Effekte, Sound und UI; zusätzlich geht ein Teil
 -- als CombatFeedback an den betroffenen Client.
 --
@@ -84,7 +85,27 @@ export type Modifiers = {
 	absorb: (player: Player, amount: number, sourceId: number) -> number,
 }
 
+-- Wie ein Gegner für Rang-XP zählt (T-0041, SkillProgress.enemyValid): Gegenwehr, KI-Zustand, Bedrohung.
+export type Engagement = {
+	id: number,
+	level: number,
+	elite: boolean,
+	boss: boolean,
+	canAttack: boolean, -- Angriffsintervall und Schadensfaktor > 0 (keine Übungsziele)
+	state: string, -- KI-Zustand idle | chase | attack | return
+	threatOnPlayer: boolean, -- Spieler steht in der Bedrohungstabelle
+}
+
+-- Ergebnis eines Treffers für den Aufrufer (HitOptions.onResolved): Schaden nach Abzug und Gegnerzustand.
+export type HitInfo = {
+	damage: number,
+	outcome: string,
+	engagement: Engagement,
+}
+
 export type HitOptions = {
+	critAdd: number?, -- zusätzliche Krit-Chance dieses Treffers (Rang-Bonus)
+	onResolved: ((info: HitInfo) -> ())?, -- nach dem Treffer, auch wenn der Gegner dabei stirbt
 	attribute: string?, -- maßgebliches Attribut statt dem der Startklasse
 	multiplier: number?, -- zusätzlicher Schadensfaktor (Kettenblitz: Verlust je Sprung)
 	guaranteedHit: boolean?, -- Schaden über Zeit: immer Treffer, nie Krit
@@ -663,6 +684,10 @@ function CombatService.hurtPlayerFrom(
 			* StatusRules.incomingMultiplier(store, now)
 	)
 	local damage = result.damage
+	if damage > 0 then
+		-- Schaden vor Schild und Haltung (Wut-Zuwachs des Getroffenen, T-0041).
+		emit("PlayerStruck", { player = player, amount = damage, sourceId = sourceId })
+	end
 	local provider = modifiers
 	if provider then
 		damage = provider.absorb(player, damage, sourceId)
@@ -811,6 +836,27 @@ local function damageMonster(monster: Monster, damage: number, attacker: Player)
 	end
 end
 
+local function engagementOf(monster: Monster, player: Player): Engagement
+	return {
+		id = monster.id,
+		level = monster.level,
+		elite = monster.elite,
+		boss = monster.boss,
+		canAttack = monster.def.attackIntervalSeconds > 0 and monster.def.damageFactor > 0,
+		state = monster.state,
+		threatOnPlayer = ThreatTable.get(monster.threat, player.UserId) > 0,
+	}
+end
+
+-- Zustand eines lebenden Gegners für die Rang-XP (nil, wenn er nicht (mehr) lebt).
+function CombatService.engagement(id: number, player: Player): Engagement?
+	local monster = monstersById[id]
+	if monster == nil or not monster.alive then
+		return nil
+	end
+	return engagementOf(monster, player)
+end
+
 -- Zusätzlicher Schaden durch Markierung („erleidet +x % Schaden von allen“).
 local function markMultiplier(monster: Monster, now: number): number
 	if monster.markUntil > now then
@@ -838,8 +884,10 @@ local function dealHit(
 		local summary = CharacterRules.summary(getRules(), character, nil, profile)
 		attacker.attribute = summary.attributes[opts.attribute] or attacker.attribute
 	end
-	attacker.critChance =
-		math.min(1, attacker.critChance + StatusRules.get(store, "critBonus", now))
+	attacker.critChance = math.min(
+		1,
+		attacker.critChance + StatusRules.get(store, "critBonus", now) + (opts.critAdd or 0)
+	)
 	local rolls: CombatRules.Rolls = { hit = random:NextNumber(), crit = random:NextNumber() }
 	if opts.guaranteedHit then
 		rolls = { hit = 0, crit = 1 }
@@ -887,6 +935,17 @@ local function dealHit(
 	})
 	feedback(player, "HitLanded", monster.id, result.damage, result.outcome)
 	damageMonster(monster, result.damage, player)
+	local onResolved = opts.onResolved
+	if onResolved then
+		local ok, err = pcall(onResolved, {
+			damage = result.damage,
+			outcome = result.outcome,
+			engagement = engagementOf(monster, player),
+		})
+		if not ok then
+			warn(string.format("%s onResolved: %s", LOG_PREFIX, tostring(err)))
+		end
+	end
 	-- Lebensraub (Raserei): Anteil des verursachten Schadens kommt als Heilung zurück.
 	local steal = if opts.indirect then 0 else StatusRules.get(store, "lifesteal", now)
 	if steal > 0 then
@@ -1808,6 +1867,7 @@ function CombatService.start(): ()
 		races = balanceModule("races"),
 		raceAccessories = balanceModule("raceAccessories"),
 		classes = balanceModule("classes"),
+		skillCast = balanceModule("skillCast"),
 	})
 	if loadedRules == nil then
 		error(string.format("%s %s", LOG_PREFIX, tostring(rulesError)), 0)

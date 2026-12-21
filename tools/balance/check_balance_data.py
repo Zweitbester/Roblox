@@ -60,7 +60,6 @@ for rid, r in races["races"].items():
 # --- skills ------------------------------------------------------------------
 sk = skills["points"]
 check(sk["perLevel"] * 99 + sk["bonusAmount"] * 10 + sk["fromSpecialQuests"] == sk["totalAtLevelCap"], "Skillpunkte != 119")
-check(sum(skills["ranks"]["costPerRank"]) == 7, "voller Skill != 7 Punkte")
 for bid, b in skills["branches"].items():
     check(len(b["skills"]) == 8, f"Zweig {bid}: Skills != 8")
     tiers = sorted(s["tier"] for s in b["skills"].values())
@@ -238,7 +237,7 @@ for sid, s in skl.items():
         check(total <= b * bud["upperTolerance"] * p + 1e-9, f"Skill {sid}: Faktor {total:.2f} > Budget {b * bud['upperTolerance'] * p:.2f}")
         check(total >= low - 1e-9, f"Skill {sid}: Faktor {total:.2f} < Mindestwert {low:.2f}")
         if kind in ("strike", "area") and s["cost"] > 0:
-            cc = bud["manaCost"] if s["branch"] == "magic" else bud["staminaCost"]
+            cc = bud["manaCost"] if s["branch"] == "magic" else bud["resourceCost"]
             want = min(cc["max"], cc["base"] + cc["perCooldown"] * cd)
             check(want * bud["costBand"]["min"] <= s["cost"] <= want * bud["costBand"]["max"], f"Skill {sid}: Kosten {s['cost']} ausserhalb {want:.0f} x Band")
     if kind in cs["healKinds"] and "factor" in s:

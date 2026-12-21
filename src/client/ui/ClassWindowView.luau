@@ -6,6 +6,7 @@
 -- entscheidet; jeder Antwortcode erscheint als Text). Die Vorprüfungen (Wahl möglich? Rezept bekannt?)
 -- rechnen nur Vorschau; Grund steht dauerhaft unter der Schaltfläche.
 -- Bedienung: Touch und Maus (Schaltflächen), Gamepad (GuiService-Auswahl, B = zu, LB/RB = Reiter).
+-- Klassen-Skills der gewählten Klasse zeigen ihren Rang und Rang-XP-Fortschritt (T-0041, Stand aus SkillClient).
 -- Wireframe: design/ui/classes.md. Alle Texte über UiText.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -17,6 +18,8 @@ local UserInputService = game:GetService("UserInputService")
 local ClassClient = require(script.Parent.Parent.ClassClient)
 local ClassFormat = require(script.Parent.ClassFormat)
 local ClassText = require(script.Parent.ClassText)
+local SkillClient = require(script.Parent.Parent.SkillClient)
+local SkillText = require(script.Parent.SkillText)
 local UiKit = require(script.Parent.UiKit)
 local UiText = require(script.Parent.UiText)
 local UiTheme = require(script.Parent.UiTheme)
@@ -487,6 +490,52 @@ function ClassWindowView.new(): View
 		end
 	end
 
+	-- Klassen-Skills mit Rang (nur freigeschaltete haben einen Rang; passive keinen).
+	local function buildClassSkills(classId: string)
+		local info = ClassClient.getClassInfo(classId)
+		local skills = if info then info.skills else nil
+		if type(skills) ~= "table" or #skills == 0 then
+			return
+		end
+		heading(detailPane, UiText.get("ui.class.skillsHeading"))
+		local skillState = SkillClient.getView()
+		local maxRank = SkillClient.getConfig().maxRank
+		for _, skillId in skills do
+			local name = SkillText.skillName(skillId)
+			local unlocked = skillState ~= nil and skillState.classSkills[skillId] ~= nil
+			local skillInfo = SkillClient.getSkillInfo(skillId)
+			if not unlocked then
+				text(detailPane, "• " .. name .. " · " .. UiText.get("ui.class.skillLocked"), {
+					TextColor3 = colors.textMuted,
+				})
+			elseif skillInfo and skillInfo.passive then
+				text(detailPane, "• " .. name)
+			elseif skillState then
+				local rank = skillState.ranks[skillId] or 1
+				local cap = skillState.rankCaps[skillId] or maxRank
+				text(
+					detailPane,
+					"• "
+						.. name
+						.. " · "
+						.. UiText.get("ui.class.skillRank", { rank = rank, max = cap }),
+					{ Font = UiTheme.fontBold }
+				)
+				local nextXp = skillState.nextRankXp[skillId]
+				if nextXp then
+					mutedText(
+						detailPane,
+						UiText.get("skill.rank.progress", {
+							rank = rank,
+							xp = math.floor(skillState.rankXp[skillId] or 0),
+							next = math.ceil(nextXp),
+						})
+					)
+				end
+			end
+		end
+	end
+
 	local function buildCollectionDetail(current: ClassClient.ClassView)
 		local classId = selectedClass
 		local entry = if classId then ClassClient.getEntry(classId) else nil
@@ -548,6 +597,8 @@ function ClassWindowView.new(): View
 				UiText.get("ui.class.attributeBonus", { list = table.concat(parts, ", ") })
 			)
 		end
+
+		buildClassSkills(classId)
 
 		heading(detailPane, UiText.get("ui.class.chooseHeading"))
 		local choice = ClassFormat.choice(current, classId)
@@ -1315,6 +1366,11 @@ function ClassWindowView.new(): View
 			render()
 		end
 	end)
+	local unsubscribeSkills = SkillClient.onChanged(function()
+		if shown and not busy and selectedTab == "collection" then
+			render()
+		end
+	end)
 	-- Zeiten und Abstände im Reiter Weitergabe laufen weiter, ohne die Liste neu zu bauen
 	local sinceRefresh = 0
 	table.insert(
@@ -1418,6 +1474,7 @@ function ClassWindowView.new(): View
 			connection:Disconnect()
 		end
 		unsubscribeChanged()
+		unsubscribeSkills()
 		gui:Destroy()
 	end
 

@@ -1,6 +1,6 @@
 --!strict
 -- SkillBarView: Skill-Leiste im Spielbild (T-0019, UI-Teil): sechs Slots mit Zustand (leer, bereit, Abklingzeit,
--- keine Ressource, lädt auf), Tastenhinweis je Gerät, Ressourcenbalken Ausdauer/Mana, Knopf zum Skillbaum und
+-- keine Ressource, lädt auf), Tastenhinweis je Gerät, Ressourcenbalken Wut/Energie/Mana, Knopf zum Skillbaum und
 -- eine Hinweiszeile für Ablehnungen. Nur Darstellung: die Daten kommen von SkillClient, ein Tippen ruft
 -- SkillClient.activate auf (der Server entscheidet).
 -- Touch: Knöpfe im Bogen links über dem Angriffsknopf aus CombatInput (Roblox-UI-Knopf der
@@ -14,6 +14,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local SkillClient = require(script.Parent.Parent.SkillClient)
 local SkillFormat = require(script.Parent.SkillFormat)
+local SkillText = require(script.Parent.SkillText)
+local SkillView = require(script.Parent.SkillView)
 local UiKit = require(script.Parent.UiKit)
 local UiText = require(script.Parent.UiText)
 local UiTheme = require(script.Parent.UiTheme)
@@ -48,6 +50,8 @@ local BAR_WIDTH = 280
 local INFO_WIDTH = 340
 local INFO_HEIGHT = 44
 local MESSAGE_SECONDS = 2.5
+local RANK_UP_SECONDS = 4
+local RANK_UP_HEIGHT = 44
 local DIM_TRANSPARENCY = 0.5
 local COOLDOWN_SHADE_TRANSPARENCY = 0.35
 local SYMBOL_TEXT_SIZE = 22
@@ -68,7 +72,13 @@ type SlotWidgets = {
 	warn: TextLabel,
 }
 
-type BarWidgets = { root: Frame, fill: Frame, text: TextLabel, resource: string }
+type BarWidgets = {
+	root: Frame,
+	fill: Frame,
+	text: TextLabel,
+	resource: string,
+	stroke: UIStroke,
+}
 
 local SkillBarView = {}
 
@@ -119,7 +129,7 @@ function SkillBarView.new(
 		if cached then
 			return cached
 		end
-		local text = UiText.get("skill." .. skillId .. ".name")
+		local text = SkillText.skillName(skillId)
 		nameCache[skillId] = text
 		return text
 	end
@@ -163,6 +173,23 @@ function SkillBarView.new(
 		Text = "",
 	}, bottom)
 
+	-- Meldung bei Rang-Aufstieg (Gold, über der Hinweiszeile)
+	local rankUpLabel = UiKit.label({
+		Name = "RankUp",
+		LayoutOrder = 0,
+		Size = UDim2.fromOffset(INFO_WIDTH, RANK_UP_HEIGHT),
+		TextSize = UiTheme.textSize.body,
+		Font = UiTheme.fontBold,
+		TextColor3 = colors.gold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		TextStrokeColor3 = colors.barBack,
+		TextStrokeTransparency = 0.2,
+		Text = "",
+		Visible = false,
+	}, bottom)
+	local rankUpUntil = 0
+
 	local bars: { BarWidgets } = {}
 	local function makeBar(resource: string, order: number, color: Color3)
 		local root: Frame = UiKit.new("Frame", {
@@ -173,7 +200,7 @@ function SkillBarView.new(
 			BackgroundTransparency = 0.2,
 		}, bottom)
 		UiKit.addCorner(root)
-		UiKit.addStroke(root, colors.textMuted, 1)
+		local barStroke = UiKit.addStroke(root, colors.textMuted, 1)
 		local fill: Frame = UiKit.new("Frame", {
 			Name = "Fill",
 			Size = UDim2.fromScale(0, 1),
@@ -191,9 +218,13 @@ function SkillBarView.new(
 			TextStrokeTransparency = 0.2,
 			Font = UiTheme.fontBold,
 		}, root)
-		table.insert(bars, { root = root, fill = fill, text = text, resource = resource })
+		table.insert(
+			bars,
+			{ root = root, fill = fill, text = text, resource = resource, stroke = barStroke }
+		)
 	end
-	makeBar("stamina", 2, colors.stamina)
+	makeBar("rage", 1, colors.rage)
+	makeBar("energy", 2, colors.energy)
 	makeBar("mana", 3, colors.mana)
 
 	local slotBar: Frame = UiKit.new("Frame", {
@@ -240,6 +271,16 @@ function SkillBarView.new(
 		messageUntil = os.clock() + MESSAGE_SECONDS
 	end
 
+	-- "Nicht genug Wut/Energie/Mana." für den Skill im Slot (allgemeiner Text, wenn die Ressource unbekannt ist).
+	local function noResourceText(slot: number): string
+		local state = SkillClient.getSlots()[slot]
+		local resource = if state then state.resource else nil
+		if resource == nil then
+			return UiText.get("skill.reject.noResource")
+		end
+		return UiText.get("skill.reject.noResource." .. resource)
+	end
+
 	local function onSlotActivated(slot: number)
 		local ok, reason = SkillClient.activate(slot)
 		if ok or reason == "cooldown" then
@@ -248,7 +289,7 @@ function SkillBarView.new(
 		if reason == "emptySlot" then
 			showMessage(UiText.get("ui.skill.emptyHint"), false)
 		elseif reason == "noResource" then
-			showMessage(UiText.get("skill.reject.noResource"), true)
+			showMessage(noResourceText(slot), true)
 		else
 			showMessage(UiText.get("skill.answer." .. reason), true)
 		end
@@ -371,7 +412,7 @@ function SkillBarView.new(
 				else UDim2.new(1, -(2 * EDGE + TREE_BUTTON_WIDTH), 1, -EDGE)
 		end
 
-		-- Balken nur mit Ressource (Krieger ohne Mana: nur Ausdauer)
+		-- Balken nur mit Ressource (Wut, Energie, Mana)
 		slotBar.Visible = not touchMode
 		if not touchMode then
 			for _, widgets in slots do
@@ -472,7 +513,7 @@ function SkillBarView.new(
 		)
 		UiKit.set(widgets.branch, "Text", UiTheme.branchSymbol[branch or ""] or "")
 		UiKit.set(widgets.branch, "TextColor3", accent)
-		UiKit.set(widgets.rank, "Text", tostring(state.rank))
+		UiKit.set(widgets.rank, "Text", UiText.get("skill.rank.short", { rank = state.rank }))
 		UiKit.set(widgets.warn, "Visible", isNoResource)
 
 		local fraction = if isCooldown
@@ -488,22 +529,37 @@ function SkillBarView.new(
 
 	local function updateBars()
 		local resources = SkillClient.getResources()
+		-- Nur Balken für Ressourcen, die ein belegter Skill braucht (ohne Skills: alle mit Höchstwert).
+		local states = SkillClient.getSlots()
+		local used: { [string]: boolean } = {}
+		for _, state in states do
+			if state.resource then
+				used[state.resource] = true
+			end
+		end
+		local maxima: { [string]: number } = {}
+		for _, name in SkillView.RESOURCES do
+			local _, maximum = SkillClient.resourceAmount(resources, name)
+			maxima[name] = maximum
+		end
+		local visible: { [string]: boolean } = {}
+		for _, name in SkillView.visibleResources(used, maxima) do
+			visible[name] = true
+		end
+		local lacking = SkillView.lacking(states)
 		for _, bar in bars do
-			local current = if bar.resource == "mana" then resources.mana else resources.stamina
-			local maximum = if bar.resource == "mana"
-				then resources.maxMana
-				else resources.maxStamina
-			UiKit.set(bar.root, "Visible", maximum > 0)
+			local current, maximum = SkillClient.resourceAmount(resources, bar.resource)
+			local isLacking = lacking[bar.resource] == true
+			UiKit.set(bar.root, "Visible", visible[bar.resource] == true)
 			bar.fill.Size = UDim2.fromScale(SkillFormat.barFraction(current, maximum), 1)
-			UiKit.set(
-				bar.text,
-				"Text",
-				UiText.get("ui.skill.resource.value", {
-					name = UiText.get("ui.skill.resource." .. bar.resource),
-					current = math.floor(current),
-					max = math.floor(maximum),
-				})
-			)
+			UiKit.set(bar.stroke, "Color", if isLacking then colors.error else colors.textMuted)
+			UiKit.set(bar.stroke, "Thickness", if isLacking then sizes.strokeFocus else 1)
+			local valueText = UiText.get("ui.skill.resource.value", {
+				name = UiText.get("ui.skill.resource." .. bar.resource),
+				current = math.floor(current),
+				max = math.floor(maximum),
+			})
+			UiKit.set(bar.text, "Text", if isLacking then "! " .. valueText else valueText)
 		end
 	end
 
@@ -513,7 +569,7 @@ function SkillBarView.new(
 		end
 		local hovered = if hoverSlot then states[hoverSlot] else nil
 		if hovered and hovered.skillId then
-			local costKey = "skill.cost." .. (hovered.resource or "stamina")
+			local costKey = "skill.cost." .. (hovered.resource or "energy")
 			local cooldownText = UiText.get("skill.cooldown", {
 				seconds = SkillFormat.cooldownText(hovered.cooldownTotal),
 			})
@@ -588,6 +644,7 @@ function SkillBarView.new(
 			updateSlot(widgets, states[index])
 		end
 		updateBars()
+		UiKit.set(rankUpLabel, "Visible", os.clock() < rankUpUntil)
 		local text, color = infoFor(states)
 		UiKit.set(infoLabel, "Text", text)
 		UiKit.set(infoLabel, "TextColor3", color)
@@ -610,11 +667,26 @@ function SkillBarView.new(
 		end
 	)
 
+	local unsubscribeRankUp = SkillClient.onRankUp(
+		function(skillId: string, rank: number, bonusIndex: number?)
+			local line = UiText.get("skill.rankUp", { skill = skillName(skillId), rank = rank })
+			if bonusIndex ~= nil then
+				line ..= "\n" .. UiText.get(
+					"skill.rankUp.bonus",
+					{ bonus = SkillText.bonusLine(SkillClient.getConfig(), skillId, bonusIndex) }
+				)
+			end
+			rankUpLabel.Text = line
+			rankUpUntil = os.clock() + RANK_UP_SECONDS
+		end
+	)
+
 	local view = {} :: View
 
 	function view.destroy()
 		renderConnection:Disconnect()
 		unsubscribe()
+		unsubscribeRankUp()
 		gui:Destroy()
 	end
 

@@ -13,7 +13,8 @@ local tests: { [string]: () -> () } = {}
 local EPSILON = 1e-9
 
 local function config(): DerivedStats.Config
-	local loaded, err = DerivedStats.load(CharacterTestData.raw().stats)
+	local loaded, err =
+		DerivedStats.load(CharacterTestData.raw().stats, CharacterTestData.raw().skillCast)
 	return assert(loaded, err)
 end
 
@@ -25,7 +26,7 @@ tests["Lebenspunkte: 50 + 10 × KON + Klassenfaktor × Stufe (Tabelle Krieger un
 	Expect.equal(DerivedStats.hp(c, 56, 6, 100), 1210, "Magier Stufe 100 (stats.md: 1210)")
 end
 
-tests["Mana, Mana-Regeneration, Ausdauer"] = function()
+tests["Mana, Mana-Regeneration, Energie"] = function()
 	local c = config()
 	Expect.equal(DerivedStats.mana(c, 20, 6, 1), 30 + 100 + 18 + 2, "Mana")
 	Expect.near(DerivedStats.manaRegen(c, 150, 10, false), 1.5 + 1, EPSILON, "Regeneration")
@@ -35,10 +36,7 @@ tests["Mana, Mana-Regeneration, Ausdauer"] = function()
 		EPSILON,
 		"im Kampf halbiert"
 	)
-	Expect.equal(DerivedStats.stamina(c, 10, 10), 100 + 10 + 5, "Ausdauer")
-	local perSecond, delay = DerivedStats.staminaRegen(c)
-	Expect.equal(perSecond, 15, "Ausdauer-Regeneration")
-	Expect.equal(delay, 1, "Wartezeit")
+	Expect.equal(DerivedStats.energy(c, 10, 10), 100 + 10 + 5, "Energie")
 end
 
 tests["Waffengrundschaden: 6 + 1,6 × Gegenstandsstufe"] = function()
@@ -202,21 +200,43 @@ end
 tests["fehlende oder ungültige Formelwerte werden abgelehnt"] = function()
 	local noHp = CharacterTestData.raw().stats
 	noHp.derived.hp = nil
-	Expect.contains(select(2, DerivedStats.load(noHp)), "derived.hp.base", "hp fehlt")
+	Expect.contains(
+		select(2, DerivedStats.load(noHp, CharacterTestData.raw().skillCast)),
+		"derived.hp.base",
+		"hp fehlt"
+	)
 
 	local text = CharacterTestData.raw().stats
 	text.derived.mana.base = "dreißig"
-	Expect.contains(select(2, DerivedStats.load(text)), "derived.mana.base", "Text statt Zahl")
+	Expect.contains(
+		select(2, DerivedStats.load(text, CharacterTestData.raw().skillCast)),
+		"derived.mana.base",
+		"Text statt Zahl"
+	)
 
 	local noMonster = CharacterTestData.raw().stats
 	noMonster.monster = nil
-	Expect.truthy(select(2, DerivedStats.load(noMonster)), "monster fehlt")
+	Expect.truthy(
+		select(2, DerivedStats.load(noMonster, CharacterTestData.raw().skillCast)),
+		"monster fehlt"
+	)
 
 	local zeroDivisor = CharacterTestData.raw().stats
 	zeroDivisor.derived.damage.attributeDivisor = 0
-	Expect.truthy(select(2, DerivedStats.load(zeroDivisor)), "Teiler 0")
+	Expect.truthy(
+		select(2, DerivedStats.load(zeroDivisor, CharacterTestData.raw().skillCast)),
+		"Teiler 0"
+	)
 
-	Expect.truthy(select(2, DerivedStats.load(nil)), "nil")
+	Expect.truthy(select(2, DerivedStats.load(nil, nil)), "nil")
+
+	local noEnergy = CharacterTestData.raw().skillCast
+	noEnergy.resources.energy = nil
+	Expect.contains(
+		select(2, DerivedStats.load(CharacterTestData.raw().stats, noEnergy)),
+		"energy.base",
+		"Energie-Höchstwert fehlt in skillCast.json"
+	)
 end
 
 return tests

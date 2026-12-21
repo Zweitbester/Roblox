@@ -15,14 +15,19 @@ local function balance(name: string): any
 end
 
 -- Frische Kopien der Rohdaten.
-function SkillTestData.raw(): { skills: any, cast: any, classes: any }
-	return { skills = balance("skills"), cast = balance("skillCast"), classes = balance("classes") }
+function SkillTestData.raw(): { skills: any, cast: any, classes: any, bonuses: any }
+	return {
+		skills = balance("skills"),
+		cast = balance("skillCast"),
+		classes = balance("classes"),
+		bonuses = balance("skillBonuses"),
+	}
 end
 
 -- Geprüfte Konfiguration aus den echten Daten (Fehler beim Laden = Testfehler).
 function SkillTestData.config(): SkillRules.Config
 	local raw = SkillTestData.raw()
-	local config, err = SkillRules.load(raw.skills, raw.cast, raw.classes)
+	local config, err = SkillRules.load(raw.skills, raw.cast, raw.classes, nil, raw.bonuses)
 	return assert(config, err)
 end
 
@@ -31,7 +36,7 @@ function SkillTestData.context(level: number, affinities: { string }): SkillRule
 	return { level = level, affinities = affinities, extraPoints = nil }
 end
 
--- Kauft einen Zweig so weit wie möglich aus (Tiers aufsteigend, Ränge der Reihe nach).
+-- Lernt einen Zweig so weit wie möglich (Tiers aufsteigend, Skills in Reihenfolge der Ids).
 function SkillTestData.fillBranch(
 	config: SkillRules.Config,
 	state: SkillRules.State,

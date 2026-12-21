@@ -227,6 +227,7 @@ function CharacterService.start(): ()
 		races = balanceModule("balance", "races"),
 		raceAccessories = balanceModule("balance", "raceAccessories"),
 		classes = balanceModule("balance", "classes"),
+		skillCast = balanceModule("balance", "skillCast"),
 	})
 	if loaded == nil then
 		error(string.format("%s %s", LOG_PREFIX, tostring(loadError)), 0)

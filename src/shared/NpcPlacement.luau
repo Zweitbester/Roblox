@@ -24,12 +24,12 @@ end
 local function readList(
 	list: any,
 	kind: string,
-	known: { [string]: boolean },
+	known: { [string]: boolean }?,
 	into: { [string]: Spot },
 	warnings: { string }
 )
-	if list == nil then
-		return
+	if list == nil or known == nil then
+		return -- known = nil: diese Art wird nicht gelesen (der Aufrufer braucht sie nicht), keine Warnung
 	end
 	if type(list) ~= "table" then
 		table.insert(warnings, string.format("layerNpcs.json: %s ist keine Liste", kind))
@@ -65,14 +65,14 @@ local function readList(
 end
 
 -- Wählt den Eintrag der Ebene (layer ~= nil) oder des Entwicklungs-Levels (layer = nil, Schlüssel levelName).
--- knownVendors/knownStations: erlaubte Ids (vendors.json bzw. craftingMvp.json). Fehlende Datei, fehlende
+-- knownVendors/knownStations: erlaubte Ids (vendors.json bzw. craftingMvp.json); nil = diese Art nicht lesen. Fehlende Datei, fehlende
 -- Ebene oder fehlerhafte Einträge ergeben weniger oder keine Plätze und Warnungen.
 function NpcPlacement.resolve(
 	raw: any,
 	layer: number?,
 	levelName: string,
-	knownVendors: { [string]: boolean },
-	knownStations: { [string]: boolean }
+	knownVendors: { [string]: boolean }?,
+	knownStations: { [string]: boolean }?
 ): Placement
 	local result: Placement = { vendors = {}, stations = {}, warnings = {} }
 	if type(raw) ~= "table" then
