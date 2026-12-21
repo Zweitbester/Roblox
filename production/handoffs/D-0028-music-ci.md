@@ -5,7 +5,7 @@
   - `.github/workflows/music.yml` – Workflow „Music“
   - `tools/build/music_ci.py` – Hilfsskript (nur Standardbibliothek): `render` führt alle `tools/audio/music/mus_*.py` nacheinander aus, `summary` schreibt die Messwerte
   - `production/handoffs/D-0028-music-ci.md` – dieser Bericht
-- Geändert: nichts. `music_common.py` blieb unverändert (siehe Annahmen).
+- Geändert: `tools/audio/music/music_common.py` (nur der WAV-Export, siehe Abschnitt „Nachtrag WAV“; Klang und OGG-Pfad unverändert).
 
 ## Was der Workflow tut
 - Auslöser: Push auf `main` mit Änderungen unter `tools/audio/music/**` oder `tools/audio/soundfonts/**`, dazu `workflow_dispatch` (Knopf „Run workflow“). Zusätzlich löst er bei Änderungen an `tools/build/music_ci.py`, `tools/requirements.txt` und `music.yml` selbst aus (kleine Erweiterung, damit Änderungen an der Render-Kette geprüft werden).
@@ -18,17 +18,26 @@
   - Fehler (Job rot): Lautheit außerhalb −16 LUFS ±2 dB, True Peak über −1 dBTP (Grenzen aus `design/audio-style.md`, Klasse G).
   - Warnung: Periodizität über −40 dBFS, Nahtsprung über dem 3-fachen des 99,9-%-Werts.
   - Hinweis: dekodierte Länge weicht von der Loop-Länge ab.
-- Artefakt `music-ogg`: `assets/audio/music/*.ogg` und `loops.json`, Aufbewahrung 30 Tage.
+- Artefakt `music` (vorher `music-ogg`, umbenannt, weil jetzt auch WAV enthalten ist): `*.ogg`, `wav/*.wav` und `loops.json`, Aufbewahrung 30 Tage. Im ZIP liegen die Dateien direkt auf oberster Ebene, die WAVs im Unterordner `wav/`.
 
 ## Anleitung für den Menschen: Artefakt holen
 Voraussetzung: Die Änderungen sind committet und auf `main` gepusht (oder der Workflow wird manuell gestartet).
 1. Auf GitHub: Repository → Reiter „Actions“ → Workflow „Music“ → neuester Lauf (grüner Haken bzw. rotes Kreuz).
    Manuell starten: „Music“ → „Run workflow“ → Branch `main` → „Run workflow“.
 2. Im Lauf die Seite „Summary“ lesen: oben die Annotationen (Fehler/Warnungen), darunter die Messwert-Tabelle. Bei Status „ACHTUNG“ nicht übernehmen, sondern an den composer zurück.
-3. Ganz unten bei „Artifacts“ auf `music-ogg` klicken (Download als ZIP; Anmeldung bei GitHub nötig).
-4. ZIP entpacken und die Dateien (`*.ogg`, `loops.json`) nach `C:\Users\TestUser\Roblox\assets\audio\music\` kopieren.
+3. Ganz unten bei „Artifacts“ auf `music` klicken (Download als ZIP; Anmeldung bei GitHub nötig).
+4. ZIP entpacken und den Inhalt (`*.ogg`, `loops.json` und den Ordner `wav\`) nach `C:\Users\TestUser\Roblox\assets\audio\music\` kopieren. Für den Roblox-Upload die Dateien aus `assets\audio\music\wav\` nehmen (OGG wird von Roblox abgelehnt).
 5. Dem Teamlead melden, dass die Dateien da sind. Committen und der Upload in Studio laufen wie üblich (OGG laufen über Git LFS, `.gitattributes`).
-Kommandozeile (falls `gh` angemeldet ist): `gh run download --name music-ogg --dir assets/audio/music` (nach `gh run list --workflow=music.yml`). Hinweis: Das Hochladen nach Roblox bleibt beim Menschen.
+Kommandozeile (falls `gh` angemeldet ist): `gh run download --name music --dir assets/audio/music` (nach `gh run list --workflow=music.yml`). Hinweis: Das Hochladen nach Roblox bleibt beim Menschen.
+
+## Nachtrag WAV (Auftrag Teamlead, Roblox lehnt OGG ab)
+- Zu jedem `assets/audio/music/<name>.ogg` entsteht `assets/audio/music/wav/<name>.wav`: PCM 16 Bit, 48 kHz, Stereo, gleiche Sample-Länge wie der Loop (`loop_samples`).
+- Quelle der WAV ist das normalisierte Signal `y` (derselbe Puffer, aus dem auch das OGG kodiert wird), nicht das dekodierte OGG. Es wird mit `soundfile` direkt als `PCM_16` geschrieben, ohne Dither und ohne Begrenzer (True Peak liegt bei höchstens −1 dBTP, es gibt also kein Clipping).
+- Begründung für den Eingriff in `music_common.py`: Das normalisierte Signal und die Zwischen-WAV leben nur innerhalb von `Piece.render()` und werden am Ende gelöscht (`tempfile`). Ein Nachschritt in `music_ci.py` hätte nur das OGG oder ein erneutes Rendern zur Verfügung gehabt. Der Eingriff umfasst rund 8 Zeilen (WAV schreiben und zurücklesen) und 7 neue Felder in `loops.json`; Rendering, Normalisierung, OGG-Kodierung und alle bisherigen Felder sind unverändert, die Musik klingt also gleich.
+- Neue Felder in `loops.json`: `wav_file`, `wav_samples`, `wav_samplerate`, `wav_channels`, `wav_subtype`, `wav_lufs_integrated`, `wav_true_peak_dbtp`, `wav_size_kb` (Letztere aus der zurückgelesenen 16-Bit-Datei gemessen).
+- `music_ci.py summary` prüft jede WAV unabhängig von `loops.json` mit dem Standardmodul `wave` von der Platte: Datei vorhanden, 48 kHz, 2 Kanäle, 16 Bit, unkomprimiert, Länge in Samples gleich `loop_samples`. Dazu LUFS (−16 ±2) und True Peak (höchstens −1 dBTP) der 16-Bit-Datei. Abweichungen sind Fehler-Annotationen und färben den Job rot. Die Tabelle hat die Spalten „WAV Samples“, „WAV LUFS“, „WAV KB“.
+- Das OGG-Längenhinweis-Notice (dekodiert gegen Loop) bleibt; es betrifft nur das OGG. Die WAV ist die maßgebliche Loop-Länge für den Roblox-Upload: Loop-Ende = Dateiende.
+- Lokal geprüft: `ruff check` und `ruff format` für `music_ci.py` ohne Befund, Syntax von `music_common.py` ok, `summary` mit selbst erzeugten WAV-Testdateien (korrekt, falsches Format/Länge, fehlend) im Scratchpad. Der WAV-Schreibcode in `music_common.py` selbst lief lokal nicht (braucht FluidSynth); erster echter Test ist der CI-Lauf. `music_common.py` ist nicht mit `ruff format` formatiert (war es vorher auch nicht), daher habe ich dort nicht neu formatiert.
 
 ## Geprüft
 - `ruff check` und `ruff format --check` für `tools/build/music_ci.py`: ohne Befund.

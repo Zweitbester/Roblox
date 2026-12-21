@@ -146,8 +146,8 @@ Die Gruppen-Fader und Effekte entstehen einmal beim Start des Clients (z. B. im 
 
 ## 8. Formate, Längen, Dateinamen
 
-- **Format Upload:** OGG (Vorbis). Render intern 48 kHz, 24 Bit (Zwischenformat nicht in den Upload).
-- **Bitrate Vorbis:** SFX (A bis E) etwa 96 kbps, Ambience und Musik etwa 128 kbps mono/stereo laut Klasse. Qualität vor Dateigröße, aber keine unnötig großen Dateien.
+- **Format Upload:** WAV (PCM 16 Bit, 48 kHz, gleiche Kanalzahl wie die Vorschau-OGG). Roblox hat beim Upload OGG abgelehnt (Mensch, 2026-12-21). SFX-WAV liegen in `assets/audio/sfx/wav/`; die OGG-Dateien daneben bleiben Vorschau und Reserve. Größe: WAV ist rund zehnmal so groß wie OGG (alle anderen SFX zusammen etwa 3,2 MB, die 40-s-Ambience 7,3 MB), Upload-Grenzen beachten.
+- **Bitrate Vorbis (nur OGG-Vorschau):** SFX (A bis E) etwa 96 kbps, Ambience und Musik etwa 128 kbps mono/stereo laut Klasse. Qualität vor Dateigröße, aber keine unnötig großen Dateien.
 - **Längen:** siehe Tabelle Abschnitt 5. Gesamtlänge der Musik je Thema im Rahmen der Upload-Grenzen (offen, siehe Abschnitt 11).
 - **Dateinamen:** ASCII, klein, ohne Umlaute und Leerzeichen, nach Muster
   - `sfx_<klasse>_<name>_<nn>.ogg` (z. B. `sfx_a_schritt_holz_01.ogg`)
@@ -155,7 +155,7 @@ Die Gruppen-Fader und Effekte entstehen einmal beim Start des Clients (z. B. im 
   - `mus_<thema>_<name>.ogg` (z. B. `mus_05_berge_haupt.ogg`)
   - `sig_<signatur>.ogg` für die gemeinsamen Signaturen aus Abschnitt 2 (mit Varianten je Zustand: `sig_<signatur>_<nn>.ogg`)
   - Das Klassenkürzel im Namen ist der Buchstabe der Klasse in Kleinbuchstaben; B-leise trägt `b` (`sfx_b_fenster_auf_01.ogg`).
-- **Ablage:** Rezepte in `tools/audio/sfx/`, Ergebnisse in `assets/audio/sfx/`. Musik ist Sache des composer (`assets/audio/music/`).
+- **Ablage:** Rezepte in `tools/audio/sfx/`, Ergebnisse in `assets/audio/sfx/wav/` (Upload) und `assets/audio/sfx/` (OGG-Vorschau). Musik ist Sache des composer (`assets/audio/music/`).
 
 ## 9. Grenzen für Handy, Tablet und Konsole
 
@@ -195,7 +195,7 @@ Die Gruppen-Fader und Effekte entstehen einmal beim Start des Clients (z. B. im 
 
 1. **Upload-Grenzen** (Größe, Länge, Anzahl Audio-Dateien, eventuelle Kosten) sind nicht verifiziert. Der Mensch prüft sie im Creator Hub vor dem ersten Upload. Danach werden die Längen aus Abschnitt 5 angepasst.
 2. **Mono/Stereo bei 3D-Sounds** in Roblox: Annahme Mono für räumliche SFX. Im Studio-Test bestätigen.
-3. **OGG-Upload** als Format: bestätigen beim ersten Upload.
+3. **Upload-Format:** WAV wird angenommen, OGG wurde abgelehnt (erledigt, 2026-12-21). Offen: Ob WAV größere Ambience-Dateien (Musik, 60 bis 120 s) noch zulässt; im Zweifel kürzere Loops oder Mono.
 4. **Lautheitsziele** nach Playtest auf echtem Handy (Mensch) nachziehen.
 5. **Tonarten und Instrumente** der Themen: composer bestätigt oder ändert. Es gibt keine Melodien in diesem Dokument.
 6. **Gewalt-Darstellung** und Altersfreigabe: Mensch entscheidet (Gore und Schrei-Ersatz sind ausgeschlossen, bis entschieden ist).

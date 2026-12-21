@@ -18,12 +18,16 @@ import json
 import os
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MUSIC_DIR = ROOT / "tools/audio/music"
 OUT_DIR = ROOT / "assets/audio/music"
 LOG_FILE = OUT_DIR / "loops.json"
+WAV_DIR = OUT_DIR / "wav"
+# Roblox-Upload: PCM 16 Bit, 48 kHz, Stereo (OGG wird abgelehnt)
+WAV_RATE, WAV_CHANNELS, WAV_SAMPWIDTH = 48000, 2, 2
 
 # Ziele laut design/audio-style.md, Klasse G (Musik): -16 LUFS +-2 dB, max. -1 dBTP.
 TARGET_LUFS = -16.0
@@ -101,6 +105,37 @@ def _write_summary(text: str) -> None:
         print(text)
 
 
+def check_wav(name: str, loop_n: int | None) -> tuple[int | None, int | None, list[str]]:
+    """Prueft die WAV-Datei auf der Platte (Standardmodul wave, unabhaengig von loops.json).
+
+    Rueckgabe: (Samples, Groesse in KB, Fehlerliste).
+    """
+    path = WAV_DIR / (Path(name).stem + ".wav")
+    rel = path.relative_to(ROOT).as_posix()
+    if not path.exists():
+        return None, None, [f"{rel} fehlt"]
+    problems: list[str] = []
+    try:
+        with wave.open(str(path), "rb") as w:
+            rate, ch, width, frames = (
+                w.getframerate(),
+                w.getnchannels(),
+                w.getsampwidth(),
+                w.getnframes(),
+            )
+            comp = w.getcomptype()
+    except (wave.Error, EOFError) as exc:
+        return None, None, [f"{rel} nicht lesbar: {exc}"]
+    if (rate, ch, width, comp) != (WAV_RATE, WAV_CHANNELS, WAV_SAMPWIDTH, "NONE"):
+        problems.append(
+            f"{rel}: Format {rate} Hz, {ch} Kanaele, {width * 8} Bit, {comp}; "
+            f"erwartet {WAV_RATE} Hz, {WAV_CHANNELS} Kanaele, {WAV_SAMPWIDTH * 8} Bit, NONE"
+        )
+    if loop_n is not None and frames != loop_n:
+        problems.append(f"{rel}: {frames} Samples, Loop-Laenge laut loops.json {loop_n}")
+    return frames, round(path.stat().st_size / 1024), problems
+
+
 def cmd_summary() -> int:
     if not LOG_FILE.exists():
         annotate(
@@ -152,17 +187,40 @@ def cmd_summary() -> int:
                 f"{name}: Laenge",
                 f"Dekodiert {dec_n} Samples, Loop {loop_n} (Differenz {dec_n - loop_n}); bei Vorbis ueblich, bei Loop-Punkten beachten",
             )
+        wav_n, wav_kb, wav_problems = check_wav(name, loop_n)
+        for problem in wav_problems:
+            annotate("error", f"{name}: WAV", problem)
+            errors += 1
+        if wav_problems:
+            flags.append("WAV")
+        wav_lufs = i.get("wav_lufs_integrated")
+        if wav_lufs is not None and abs(wav_lufs - TARGET_LUFS) > LUFS_TOLERANCE:
+            annotate(
+                "error",
+                f"{name}: WAV-Lautheit",
+                f"{wav_lufs} LUFS, Ziel {TARGET_LUFS} +-{LUFS_TOLERANCE} dB",
+            )
+            flags.append("WAV-LUFS")
+            errors += 1
+        wav_tp = i.get("wav_true_peak_dbtp")
+        if wav_tp is not None and wav_tp > MAX_TRUE_PEAK + 0.05:
+            annotate(
+                "error", f"{name}: WAV True Peak", f"{wav_tp} dBTP, Grenze {MAX_TRUE_PEAK} dBTP"
+            )
+            flags.append("WAV-TP")
+            errors += 1
         rows.append(
             f"| {name} | {i.get('length_s')} | {i.get('bpm')} | {i.get('bars')} | {lufs} | {tp} | "
             f"{i.get('sample_peak_dbfs')} | {per} | {wrap} / {typ} | {loop_n} | {dec_n} | {i.get('size_kb')} | "
+            f"{wav_n} | {wav_lufs} | {wav_kb} | "
             f"{'ACHTUNG: ' + ', '.join(flags) if flags else 'ok'} |"
         )
     head = (
         "## Musik-Render (D-0028)\n\n"
         f"Ziel Klasse G: {TARGET_LUFS} LUFS +-{LUFS_TOLERANCE} dB, max. {MAX_TRUE_PEAK} dBTP. "
-        f"{len(log)} Datei(en), Quelle: `loops.json`.\n\n"
-        "| Datei | Laenge s | BPM | Takte | LUFS | True Peak dBTP | Sample-Peak dBFS | Periodizitaet dBFS | Naht / p99.9 | Samples Loop | Samples dekodiert | KB | Status |\n"
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
+        f"{len(log)} Datei(en), Quelle: `loops.json`; WAV (PCM 16 Bit, 48 kHz, Stereo) in `wav/` auf Format und Sample-Laenge geprueft.\n\n"
+        "| Datei | Laenge s | BPM | Takte | LUFS | True Peak dBTP | Sample-Peak dBFS | Periodizitaet dBFS | Naht / p99.9 | Samples Loop | Samples dekodiert | KB | WAV Samples | WAV LUFS | WAV KB | Status |\n"
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
     )
     _write_summary(head + "\n".join(rows) + "\n")
     return 1 if errors else 0

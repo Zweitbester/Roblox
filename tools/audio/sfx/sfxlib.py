@@ -25,6 +25,7 @@ SR = 48000
 BASE_SEED = 31_2026  # T-0031, Jahr 2026
 ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "assets" / "audio" / "sfx"
+WAV_DIR = OUT_DIR / "wav"  # Upload-Format (Roblox nimmt WAV an, OGG wurde abgelehnt)
 
 # Klassen nach design/audio-style.md, Abschnitt 5. "Bq" = leise UI-Untergruppe (B-leise, Abschnitt 5a).
 # peak/rms in dBFS; max_len in Sekunden; kbps fuer Vorbis.
@@ -341,6 +342,34 @@ def decode_ogg_channels(data: bytes, channels: int) -> np.ndarray:
     return arr if channels == 1 else arr.reshape(-1, channels)
 
 
+def encode_wav(x: np.ndarray) -> bytes:
+    """float-Signal -> WAV (PCM 16 Bit, 48 kHz), deterministisch (Rundung, kein Dither)."""
+    import io
+    import wave
+
+    ch = 1 if x.ndim == 1 else x.shape[1]
+    pcm = np.clip(np.round(x * 32767.0), -32768, 32767).astype("<i2")
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(ch)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(pcm.tobytes())
+    return buf.getvalue()
+
+
+def decode_wav(data: bytes) -> np.ndarray:
+    """WAV (PCM 16 Bit, 48 kHz) -> float (n,) oder (n, Kanaele)."""
+    import io
+    import wave
+
+    with wave.open(io.BytesIO(data), "rb") as w:
+        assert w.getsampwidth() == 2 and w.getframerate() == SR, "WAV muss 16 Bit / 48 kHz sein"
+        ch = w.getnchannels()
+        arr = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float) / 32768.0
+    return arr if ch == 1 else arr.reshape(-1, ch)
+
+
 def seam_ratio(x: np.ndarray) -> float:
     """Sprung zwischen letztem und erstem Sample im Verhaeltnis zum 99-%-Perzentil der Sample-Spruenge."""
     m = x.mean(axis=1) if x.ndim > 1 else x
@@ -388,8 +417,8 @@ def measure(x: np.ndarray, klass: str, loop: bool = False) -> dict:
     return res
 
 
-def render(recipe: Recipe, variant: int) -> tuple[bytes, np.ndarray, float]:
-    """Rezept ausfuehren -> (OGG-Bytes, dekodiertes Signal, Limiter-Reduktion)."""
+def render(recipe: Recipe, variant: int) -> tuple[bytes, np.ndarray, float, bytes]:
+    """Rezept ausfuehren -> (OGG-Bytes, dekodiertes Signal, Limiter-Reduktion, WAV-Bytes)."""
     name = recipe.filename(variant)
     rng = np.random.default_rng(seed_for(name))
     raw = recipe.build(rng, variant)
@@ -403,7 +432,7 @@ def render(recipe: Recipe, variant: int) -> tuple[bytes, np.ndarray, float]:
         y = np.concatenate([y, pad])
     data = encode_ogg(y, int(CLASSES[recipe.klass]["kbps"]))
     dec = decode_ogg_channels(data, 1 if y.ndim == 1 else y.shape[1])
-    return data, dec, red
+    return data, dec, red, encode_wav(y)
 
 
 def sha(data: bytes) -> str:

@@ -391,7 +391,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: narrative-designer, composer, sound-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Texte und SFX fertig (Hörtest offen); Musik in CI gerendert (Run 50829214306), Boss-Loops mit Naht-Warnung
+- Status: erledigt (Musik vom Menschen abgehört: sauber); Upload und Asset-IDs durch Mensch offen
 - Abhängig von: –
 - Kontext lesen: `design/world/themes/` (Wälder), `design/audio-style.md`, `data/localization/`
 - Ziel: Tutorial- und Ortstexte, Gegner- und Item-Namen (de/en) in der Lokalisierung, englische Texte aus T-0017/T-0019 prüfen; Musik (Lindenrast, Wald, Boss) und Wald-SFX nach `assets/audio/`
@@ -520,3 +520,13 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: sound-designer, pixel-artist
 - Status: Audio erledigt in T-0031 (SFX); Symbole (pixel-artist) später
 - Aufgabe: kurzer Klang bei Rangaufstieg, leiser Ton „Ressource fehlt“, Klänge Fenster auf/zu und Stufenaufstieg; Symbole für Wut, Energie, Mana, EP, Schuld.
+
+### T-0047 – Audio in das Spiel einbauen (Wälder)
+- Agent: sound-designer (Zuordnung, Mix), gameplay-programmer (Einbau), ui-ux-designer (UI-Klänge)
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: wartet auf Upload und Asset-IDs durch den Menschen
+- Abhängig von: T-0031, Upload der OGG-Dateien durch den Menschen
+- Kontext lesen: `design/audio/sound-list.md`, `design/audio/music-plan.md`, `design/audio-style.md` (Abschnitt 7a)
+- Ziel: Asset-IDs in `data/audio/` (Datei je Gruppe), Wiedergabe über die neue Audio-API (AudioPlayer, AudioEmitter, AudioListener, Wire) mit Mix-Gruppen; Musikwechsel Siedlung/Wald/Boss inklusive Phasenüberblendung; SFX an den Hooks aus `sound-list.md`; Lautstärke-Regler in den Einstellungen
+- Akzeptanzkriterien: alle Ereignisse aus `sound-list.md` hörbar, keine fest im Code stehenden Asset-IDs, Studio-Tests und CI grün

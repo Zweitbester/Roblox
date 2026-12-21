@@ -1,7 +1,8 @@
 # Sound-Liste
 
 > Stand 2026-12-21 · Ticket T-0031 (Wald-SFX) und T-0046 (Teilmenge) · Pflege: sound-designer. Asset-IDs traegt der Mensch nach dem Upload ein.
-> Quelle der Dateien: Rezepte in `tools/audio/sfx/`, Ergebnisse in `assets/audio/sfx/`. Mess-Log: `tools/audio/sfx/build-log.md`. Klassen, Lautheit, Gruppen: `design/audio-style.md`.
+> **Upload als WAV** aus `assets/audio/sfx/wav/<Dateiname>.wav` (PCM 16 Bit, 48 kHz, gleicher Pegel wie die OGG; Roblox hat OGG abgelehnt). Die Spalte „Datei“ nennt den Namen der OGG-Vorschau; hochgeladen wird die gleichnamige `.wav`.
+> Quelle der Dateien: Rezepte in `tools/audio/sfx/`, Ergebnisse in `assets/audio/sfx/` (OGG) und `assets/audio/sfx/wav/` (WAV). Mess-Log: `tools/audio/sfx/build-log.md`. Klassen, Lautheit, Gruppen: `design/audio-style.md`.
 > Alle Klaenge sind eigene Synthese (numpy/scipy), keine Fremd-Samples, keine KI.
 
 **Spalten.** Gruppe = Mix-Gruppe (Abschnitt 7/7a). PlaybackSpeed = zufaellige Streuung im Code je Wiedergabe. Raum = 3D (an Part/Attachment, Mono) oder 2D (nur Spieler, ueber Gruppe). Asset-ID: leer lassen, bis der Mensch hochgeladen hat (`rbxassetid://...`).

@@ -1,8 +1,9 @@
 # Musik-Render in GitHub Actions (D-0028).
 # Die Windows-Anwendungssteuerung blockiert libfluidsynth-3.dll lokal; deshalb rendert
-# dieser Workflow die Stuecke tools/audio/music/mus_*.py unter Linux mit FluidSynth und
-# stellt die OGG-Dateien als Artefakt "music-ogg" bereit. Der Mensch laedt es herunter
-# und legt es nach assets/audio/music/ (Anleitung: production/handoffs/D-0028-music-ci.md).
+# dieser Workflow die Stuecke tools/audio/music/mus_*.py unter Linux mit FluidSynth.
+# Artefakt "music": *.ogg, wav/*.wav (Roblox lehnt OGG beim Upload ab, WAV geht) und
+# loops.json. Der Mensch laedt es herunter und legt es nach assets/audio/music/
+# (Anleitung: production/handoffs/D-0028-music-ci.md).
 # Keine Secrets, nur Lesezugriff, kein Commit/Push durch den Workflow.
 name: Music
 
@@ -88,15 +89,16 @@ jobs:
 
       - name: Dateien auflisten
         if: ${{ !cancelled() && hashFiles('assets/audio/music/*.ogg') != '' }}
-        run: ls -l assets/audio/music
+        run: ls -lR assets/audio/music
 
       - name: Musik als Artefakt hochladen
         if: ${{ !cancelled() && hashFiles('assets/audio/music/*.ogg') != '' }}
         uses: actions/upload-artifact@v7
         with:
-          name: music-ogg
+          name: music
           path: |
             assets/audio/music/*.ogg
+            assets/audio/music/wav/*.wav
             assets/audio/music/loops.json
           if-no-files-found: error
           retention-days: 30

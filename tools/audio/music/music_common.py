@@ -116,6 +116,14 @@ class Piece:
         dec = tmp / "dec.wav"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(ogg), "-ar", str(SR), str(dec)], check=True)
         dd, _ = sf.read(str(dec), dtype="float64")
+        # WAV fuer den Roblox-Upload (OGG wird abgelehnt): PCM 16 Bit, direkt aus dem
+        # normalisierten Signal y (nicht aus dem OGG), gleiche Laenge in Samples.
+        wav_dir = OUT_DIR / "wav"
+        wav_dir.mkdir(parents=True, exist_ok=True)
+        wav_final = wav_dir / (Path(out_name).stem + ".wav")
+        sf.write(str(wav_final), y, SR, subtype="PCM_16")
+        wav_info = sf.info(str(wav_final))
+        wav_data, _ = sf.read(str(wav_final), dtype="float64")
         info = {
             "file": out_name, "bpm": self.bpm, "bars": self.bars, "beats_per_bar": self.bpm_bar,
             "seed": self.seed, "loop_start_s": 0.0, "loop_end_s": round(len(y) / SR, 4),
@@ -125,6 +133,12 @@ class Piece:
             "periodicity_diff_dbfs": round(float(diff_db), 1),
             "wrap_jump_vs_p99.9_diff": [round(wrap_jump, 5), round(typ, 5)],
             "size_kb": round(ogg.stat().st_size / 1024), "notes": notes,
+            "wav_file": f"wav/{wav_final.name}", "wav_samples": wav_info.frames,
+            "wav_samplerate": wav_info.samplerate, "wav_channels": wav_info.channels,
+            "wav_subtype": wav_info.subtype,
+            "wav_lufs_integrated": round(float(meter.integrated_loudness(wav_data)), 2),
+            "wav_true_peak_dbtp": round(float(_true_peak_db(wav_data)), 2),
+            "wav_size_kb": round(wav_final.stat().st_size / 1024),
         }
         shutil.rmtree(tmp, ignore_errors=True)
         _update_log(info)
