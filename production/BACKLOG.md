@@ -491,7 +491,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Nebenbei: `NpcWorld.positions` warnt fälschlich „unbekannt“, weil CraftService und InventoryService jeweils nur ihre Hälfte übergeben (harmlos, Warnung bereinigen).
 - Hinweis: Vertrag nach D-0027 aktualisiert (T-0040 Nachtrag erledigt, siehe production/handoffs/T-0040.md); kann starten.
 - Agent: gameplay-programmer (Logik), ui-ux-designer (Ressourcenbalken, Skillbaum)
-- Status: Studio: 745 bestanden, CI offen
+- Status: erledigt (CI grün, Studio: 745 bestanden)
 - Aufgabe: Skill-Code, Ressourcen Wut/Energie, Profil-Migration (neue Version), Skillbaum auf Gedächtnispunkte, Balken in der Skill-Leiste.
 - Akzeptanzkriterien: Studio-Tests, CI grün, Migration aus Profil v6 getestet.
 
@@ -507,12 +507,12 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 
 ### T-0044 – Namen und Beschreibungen der Klassen-Skills
 - Agent: narrative-designer
-- Status: offen
+- Status: Studio: 759 bestanden, CI offen
 - Aufgabe: `skill.<id>.name` und `.desc` für alle Klassen-Skills (`data/balance/classSkills.json`) in `data/localization/` (de/en). Die UI zeigt bisher Ersatznamen aus der Id (T-0041-ui).
 
 ### T-0045 – Klassen-Skill-Ränge und Freischaltung im Client
 - Agent: gameplay-programmer, danach ui-ux-designer
-- Status: offen
+- Status: Studio: 759 bestanden, CI offen
 - Aufgabe: Freischalt-Ränge (`unlockRanks`) und Rang je Klassen-Skill im `ClassView` liefern; Klassenfenster zeigt „ab Rang n“ statt „noch gesperrt“. Klären und umsetzen, wie Klassen-Skills auf Slots kommen (Skillbaum oder Klassenfenster).
 - Daneben (klein, game-designer): `rankUse.support.threatRadiusStuds` = 40 bestätigen; `stats.json derived.stamina/staminaRegen` entfernen, nachdem `forest_balance.py` und `skill_progress_sim.py` umgestellt sind.
 

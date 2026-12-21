@@ -6,17 +6,21 @@
 -- entscheidet; jeder Antwortcode erscheint als Text). Die Vorprüfungen (Wahl möglich? Rezept bekannt?)
 -- rechnen nur Vorschau; Grund steht dauerhaft unter der Schaltfläche.
 -- Bedienung: Touch und Maus (Schaltflächen), Gamepad (GuiService-Auswahl, B = zu, LB/RB = Reiter).
--- Klassen-Skills der gewählten Klasse zeigen ihren Rang und Rang-XP-Fortschritt (T-0041, Stand aus SkillClient).
+-- Klassen-Skills der gewählten Klasse zeigen Freischalt-Rang, Rang und Rang-XP (T-0041, T-0045) und lassen sich
+-- hier auf einen Skill-Slot legen (SkillClient.assign; der Server entscheidet).
 -- Wireframe: design/ui/classes.md. Alle Texte über UiText.
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ClassClient = require(script.Parent.Parent.ClassClient)
 local ClassFormat = require(script.Parent.ClassFormat)
+local ClassSkillStatus = require(script.Parent.ClassSkillStatus)
+local ClassSkillView = require(ReplicatedStorage.Shared.ClassSkillView)
 local ClassText = require(script.Parent.ClassText)
 local SkillClient = require(script.Parent.Parent.SkillClient)
 local SkillText = require(script.Parent.SkillText)
@@ -490,47 +494,134 @@ function ClassWindowView.new(): View
 		end
 	end
 
-	-- Klassen-Skills mit Rang (nur freigeschaltete haben einen Rang; passive keinen).
+	-- Skill auf einen Slot legen (oder Slot leeren); der Server entscheidet, jeder Code erscheint als Text.
+	local function assignSkill(slot: number, skillId: string?, skillName: string)
+		if busy then
+			return
+		end
+		busy = true
+		setMessage(UiText.get("ui.class.working"), false)
+		task.spawn(function()
+			local ok, code = SkillClient.assign(slot, skillId)
+			busy = false
+			if ok then
+				setMessage(
+					if skillId
+						then UiText.get(
+							"ui.class.skillAssigned",
+							{ skill = skillName, slot = slot }
+						)
+						else UiText.get("ui.class.skillCleared", { slot = slot }),
+					false
+				)
+			else
+				setMessage(UiText.get(ClassSkillStatus.answerKey(code)), true)
+			end
+			if shown then
+				render()
+			end
+		end)
+	end
+
+	local function buildSlotPicker(row: ClassSkillView.Row, name: string)
+		local skillState = SkillClient.getView()
+		local slotCount = SkillClient.getConfig().maxSlots
+		local grid: Frame = UiKit.new("Frame", {
+			Name = "Slots_" .. row.skillId,
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = nextOrder(),
+		}, detailPane)
+		UiKit.new("UIGridLayout", {
+			CellSize = UDim2.fromOffset(sizes.touchTarget, sizes.touchTarget),
+			CellPadding = UDim2.fromOffset(sizes.gap / 2, sizes.gap / 2),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, grid)
+		for slot = 1, slotCount do
+			local occupant = if skillState then skillState.slots[tostring(slot)] else nil
+			local b = UiKit.button("Slot_" .. row.skillId .. "_" .. slot, grid)
+			b.LayoutOrder = slot
+			b.TextSize = UiTheme.textSize.small
+			local mine = row.slot == slot
+			b.Text = (if mine then "✓ " else "") .. slot
+			styleSelectable(b, mine, nil, occupant ~= nil and not mine)
+			b.Activated:Connect(function()
+				assignSkill(slot, row.skillId, name)
+			end)
+		end
+		local currentSlot = row.slot
+		if currentSlot then
+			local clearButton = actionButton(
+				detailPane,
+				"ClearSlot_" .. row.skillId,
+				UiText.get("ui.skill.slotClear"),
+				true,
+				false
+			)
+			clearButton.Activated:Connect(function()
+				assignSkill(currentSlot, nil, name)
+			end)
+		end
+	end
+
+	-- Klassen-Skills der Klasse: "ab Rang n", "Klasse nicht aktiv", Rang und Rang-XP, passive ohne Rang;
+	-- freigeschaltete lassen sich hier auf einen Slot legen (T-0045).
 	local function buildClassSkills(classId: string)
-		local info = ClassClient.getClassInfo(classId)
-		local skills = if info then info.skills else nil
-		if type(skills) ~= "table" or #skills == 0 then
+		local rows = ClassClient.getClassSkills(classId)
+		if #rows == 0 then
 			return
 		end
 		heading(detailPane, UiText.get("ui.class.skillsHeading"))
-		local skillState = SkillClient.getView()
-		local maxRank = SkillClient.getConfig().maxRank
-		for _, skillId in skills do
-			local name = SkillText.skillName(skillId)
-			local unlocked = skillState ~= nil and skillState.classSkills[skillId] ~= nil
-			local skillInfo = SkillClient.getSkillInfo(skillId)
-			if not unlocked then
-				text(detailPane, "• " .. name .. " · " .. UiText.get("ui.class.skillLocked"), {
-					TextColor3 = colors.textMuted,
-				})
-			elseif skillInfo and skillInfo.passive then
-				text(detailPane, "• " .. name)
-			elseif skillState then
-				local rank = skillState.ranks[skillId] or 1
-				local cap = skillState.rankCaps[skillId] or maxRank
+		for _, row in rows do
+			local name = SkillText.skillName(row.skillId)
+			local kind = ClassSkillStatus.kind(row)
+			if kind == "locked" then
 				text(
 					detailPane,
 					"• "
 						.. name
 						.. " · "
-						.. UiText.get("ui.class.skillRank", { rank = rank, max = cap }),
+						.. UiText.get("ui.class.skillUnlockRank", { rank = row.unlockRank }),
+					{ TextColor3 = colors.textMuted }
+				)
+			elseif kind == "inactive" then
+				text(
+					detailPane,
+					"• " .. name .. " · " .. UiText.get("ui.class.skillInactiveClass"),
+					{ TextColor3 = colors.textMuted }
+				)
+			elseif kind == "passive" then
+				text(detailPane, "• " .. name .. " · " .. UiText.get("ui.class.skillPassive"))
+			else
+				text(
+					detailPane,
+					"• "
+						.. name
+						.. " · "
+						.. UiText.get("ui.class.skillRank", { rank = row.rank, max = row.rankCap }),
 					{ Font = UiTheme.fontBold }
 				)
-				local nextXp = skillState.nextRankXp[skillId]
-				if nextXp then
+				if row.nextRankXp then
 					mutedText(
 						detailPane,
 						UiText.get("skill.rank.progress", {
-							rank = rank,
-							xp = math.floor(skillState.rankXp[skillId] or 0),
-							next = math.ceil(nextXp),
+							rank = row.rank,
+							xp = math.floor(row.rankXp),
+							next = math.ceil(row.nextRankXp),
 						})
 					)
+				end
+				if not row.supported then
+					mutedText(detailPane, UiText.get("ui.class.skillUnsupported"))
+				elseif row.assignable then
+					mutedText(
+						detailPane,
+						if row.slot
+							then UiText.get("ui.skill.inSlot", { slot = row.slot })
+							else UiText.get("ui.skill.assign")
+					)
+					buildSlotPicker(row, name)
 				end
 			end
 		end

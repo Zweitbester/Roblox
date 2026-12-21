@@ -12,7 +12,8 @@ local FALLBACK_LANGUAGE = "de"
 local LANGUAGE_CODE_LENGTH = 2
 
 -- Textdateien in Suchreihenfolge: Oberfläche, Inventar und Händler (T-0030), Weltdialoge (Händlerin, Orte), Crafting (T-0029).
-local TEXT_FILES = { "client", "inventory", "world", "crafting", "gathering", "hud", "skills" }
+local TEXT_FILES =
+	{ "client", "inventory", "world", "crafting", "gathering", "hud", "skills", "classSkills" }
 local localizationFolder = ReplicatedStorage:WaitForChild("Data"):WaitForChild("localization")
 local textTables: { any } = {}
 for _, name in TEXT_FILES do

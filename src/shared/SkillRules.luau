@@ -1087,7 +1087,7 @@ function SkillRules.slotOf(state: State, skillId: string): number?
 end
 
 -- Belegt einen Slot (skillId nil oder "" leert ihn). Ein Skill liegt höchstens in einem Slot: wird er in
--- einen anderen gelegt, verlässt er den alten. Codes: "invalidSlot", "unknownSkill", "notLearned".
+-- einen anderen gelegt, verlässt er den alten. Codes: "invalidSlot", "unknownSkill", "passive", "unsupported", "notLearned", "subLimit".
 function SkillRules.assign(
 	config: Config,
 	state: State,
@@ -1110,6 +1110,9 @@ function SkillRules.assign(
 	local classSkill = config.classSkills[skillId]
 	if classSkill and classSkill.passive then
 		return nil, "passive"
+	end
+	if classSkill and not classSkill.supported then
+		return nil, "unsupported"
 	end
 	if SkillRules.usableRank(config, state, ctx, skillId) < 1 then
 		return nil, "notLearned"

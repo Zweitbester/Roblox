@@ -50,6 +50,11 @@ export type LearnContext = {
 	taskDone: boolean?, -- Aufgabe/Prüfung beim Lehrer oder Meister bestanden (liefert der Aufruf)
 }
 
+export type SkillEntry = {
+	skillId: string,
+	unlockRank: number, -- Klassenrang, ab dem der Skill frei ist
+}
+
 export type EntryView = {
 	id: string,
 	rarity: string,
@@ -58,6 +63,7 @@ export type EntryView = {
 	kpToNext: number?, -- nil bei Meisterschaft oder Aneignung
 	acquiring: boolean,
 	share: number, -- Aneignung 0..1 (1 = voll gelernt)
+	skills: { SkillEntry }, -- Klassen-Skills in Datenreihenfolge mit Freischalt-Rang (T-0045)
 }
 
 -- Was der Client sieht (Antwort von GetClasses, Inhalt von ClassesChanged).
@@ -565,7 +571,12 @@ function ClassState.describe(catalog: ClassCatalog.Config, state: State): View
 	local list: { EntryView } = {}
 	for id, entry in state.owned do
 		local info = catalog.classes[id]
+		local skills: { SkillEntry } = {}
+		for _, skillId in info.skills do
+			table.insert(skills, { skillId = skillId, unlockRank = info.unlockRank[skillId] })
+		end
 		table.insert(list, {
+			skills = skills,
 			id = id,
 			rarity = info.rarity,
 			rank = ClassState.rankOf(catalog, state, id),

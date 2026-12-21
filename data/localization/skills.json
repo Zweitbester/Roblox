@@ -263,8 +263,48 @@
     "de": "noch gesperrt",
     "en": "still locked"
   },
+  "ui.class.skillUnlockRank": {
+    "de": "ab Rang {rank}",
+    "en": "from rank {rank}"
+  },
+  "ui.class.skillInactiveClass": {
+    "de": "Klasse nicht aktiv",
+    "en": "class not active"
+  },
   "ui.skill.notLearnedRank": {
     "de": "Nicht gelernt (Rang {rank} bleibt erhalten)",
     "en": "Not learned (rank {rank} is kept)"
+  },
+  "skill.answer.passive": {
+    "de": "Passive Skills brauchen keinen Slot.",
+    "en": "Passive skills need no slot."
+  },
+  "skill.answer.subLimit": {
+    "de": "Aus der Nebenklasse passen höchstens 2 Skills in die Slots.",
+    "en": "At most 2 skills of the sub class fit into the slots."
+  },
+  "skill.answer.unsupported": {
+    "de": "Dieser Skill ist noch nicht einsetzbar.",
+    "en": "This skill cannot be used yet."
+  },
+  "skill.answer.notLearned": {
+    "de": "Skill ist noch nicht freigeschaltet.",
+    "en": "Skill is not unlocked yet."
+  },
+  "ui.class.skillPassive": {
+    "de": "passiv",
+    "en": "passive"
+  },
+  "ui.class.skillUnsupported": {
+    "de": "noch nicht einsetzbar",
+    "en": "not usable yet"
+  },
+  "ui.class.skillAssigned": {
+    "de": "{skill} liegt auf Slot {slot}.",
+    "en": "{skill} is on slot {slot}."
+  },
+  "ui.class.skillCleared": {
+    "de": "Slot {slot} ist leer.",
+    "en": "Slot {slot} is empty."
   }
 }

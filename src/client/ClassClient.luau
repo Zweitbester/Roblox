@@ -6,6 +6,8 @@
 --
 -- Für die UI:
 --   ClassClient.getView(): ClassView?              -- Sammlung, Haupt-/Nebenklasse, Rezepte (nil ohne Charakter)
+--   ClassClient.getClassSkills(classId): { ClassSkillView.Row } -- Klassen-Skills mit Freischalt-Rang, Rang, Rang-XP,
+--                                                  -- Obergrenze, Slot (T-0045; Vertrag: handoffs/T-0045.md)
 --   ClassClient.getClassInfo(id) / getRarityInfo(r) / getCombineCost(resultId) / getTrainingConfig()
 --   ClassClient.choose(main, sub?) / combine(a, b, recipeId) / readBook(itemId?)
 --   ClassClient.offerTraining(userId, classId) / acceptOffer() / stopTraining()
@@ -16,6 +18,10 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ClassCatalog = require(ReplicatedStorage.Shared.ClassCatalog)
+local ClassSkillView = require(ReplicatedStorage.Shared.ClassSkillView)
+local SkillClient = require(script.Parent.SkillClient)
 
 local LOG_PREFIX = "[ClassClient]"
 local VIEW_RETRY_SECONDS = 1.5 -- über der Rate-Grenze von GetClasses (1/s)
@@ -31,6 +37,7 @@ export type EntryView = {
 	kpToNext: number?,
 	acquiring: boolean,
 	share: number,
+	skills: { { skillId: string, unlockRank: number } }, -- Klassen-Skills mit Freischalt-Rang (T-0045)
 }
 
 export type RecipeView = {
@@ -66,6 +73,18 @@ local balance: any = require(
 			ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("classes")
 		) :: ModuleScript
 )
+
+local catalog: ClassCatalog.Config? = nil
+do
+	local classSkillsModule =
+		ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("classSkills")
+	local loaded, loadError = ClassCatalog.load(balance, require(classSkillsModule :: ModuleScript))
+	if loaded then
+		catalog = loaded
+	else
+		warn(string.format("%s Klassenkatalog: %s", LOG_PREFIX, tostring(loadError)))
+	end
+end
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local getClasses = remotes:WaitForChild("GetClasses") :: RemoteFunction
@@ -166,6 +185,27 @@ function ClassClient.getEntry(classId: string): EntryView?
 		end
 	end
 	return nil
+end
+
+-- Klassen-Skills einer Klasse für das Klassenfenster: Freischalt-Rang (unlockRank), Rang, Rang-XP, Obergrenze,
+-- Slot und Freischaltzustand (siehe ClassSkillView). Besitzt der Spieler die Klasse, kommen die Freischalt-Ränge
+-- aus der Server-Ansicht (ClassView), sonst aus den Katalogdaten. Leer bei unbekannter Klasse.
+function ClassClient.getClassSkills(classId: string): { ClassSkillView.Row }
+	local entry = ClassClient.getEntry(classId)
+	local skills: { { skillId: string, unlockRank: number } } = {}
+	if entry then
+		skills = entry.skills
+	else
+		local info = if catalog then catalog.classes[classId] else nil
+		if info == nil then
+			return {}
+		end
+		for _, skillId in info.skills do
+			table.insert(skills, { skillId = skillId, unlockRank = info.unlockRank[skillId] })
+		end
+	end
+	local rank = if entry then entry.rank else 0
+	return ClassSkillView.build(SkillClient.getConfig(), skills, rank, SkillClient.getView())
 end
 
 -- Training: Angebote laufen ab; abgelaufene werden hier verworfen.
