@@ -4,6 +4,9 @@
 -- sonst entsteht ein Platzhalter-Part mit richtiger Größe. Zuordnung Zeichen -> Bauteil: KitMapping.
 -- Mit options.merge fasst der Importer benachbarte Platzhalter gleicher Art (Böden, Wände, Blöcke,
 -- Wasser, Boss-Arena) zu einem Part zusammen (CellMerge); Kit-Modelle bleiben einzeln.
+-- Gruppen-Bauteile (Portal, Themen-Tor, T-0050): Liegt ein Kit-Modell vor, steht je zusammenhängender
+-- Gruppe genau eines in der Mitte, gleichmäßig vergrößert und zum Spielerstart gedreht. Am Themen-Tor
+-- kommt (mit und ohne Modell) eine unsichtbare Sperre über die ganze Gruppe dazu; sie trägt den Tag.
 -- Tests: tests/KitImporter.spec.luau. Details: design/tech/architecture.md, Abschnitt „Modular-Kit“.
 
 local CollectionService = game:GetService("CollectionService")
@@ -17,6 +20,7 @@ export type Stats = {
 	parts: number, -- Wurzel-Instanzen im Ergebnis (Parts und Modelle)
 	fromKit: number, -- davon aus dem Kit
 	placeholders: number, -- davon Platzhalter
+	barriers: number, -- davon unsichtbare Sperren (weder Kit noch Platzhalter)
 	kitNamesUsed: { [string]: number }, -- Bauteil-Name -> Anzahl aus dem Kit
 	placeholderNames: { [string]: number }, -- Bauteil-Name -> Anzahl Platzhalter
 	mergedAway: number, -- durch Zusammenfassen eingesparte Instanzen
@@ -37,6 +41,13 @@ local KIT_FOLDER_NAME = "Kit"
 local SPAWN_PREFIX = "Spawn"
 local SPAWN_MODEL_PREFIX = "SpawnModel"
 local HIDDEN = 1
+local BARRIER_SUFFIX = "Barrier"
+
+-- Felder eines Gruppen-Bauteils (piece: Vorbild für Name, Höhenlage und Tag).
+type GroupCells = {
+	piece: KitMapping.Piece,
+	cells: { LevelParser.Cell },
+}
 
 -- Nur zur Unterscheidung im Test, kein Art-Style. Signalfarben aus design/art-style.md, Abschnitt 6.
 local STYLES: { [string]: PartStyle } = {
@@ -236,10 +247,91 @@ local function tagInstance(instance: Instance, tag: string?)
 	end
 end
 
+-- "<Name>_<Spalte>_<Reihe>", bei mehr als einem Feld mit "_<Breite>x<Tiefe>".
+local function areaName(
+	prefix: string,
+	column: number,
+	row: number,
+	width: number,
+	depth: number
+): string
+	local name = string.format("%s_%d_%d", prefix, column, row)
+	if width > 1 or depth > 1 then
+		name = string.format("%s_%dx%d", name, width, depth)
+	end
+	return name
+end
+
+-- Klon eines Kit-Modells für eine ganze Gruppe: gleichmäßig skaliert (Proportionen bleiben), um Y
+-- gedreht, Unterkante auf der Bauteil-Unterkante. Die Breite (X) des Modells zählt als Vorderseite.
+local function placeGroupModel(
+	source: Instance,
+	name: string,
+	x: number,
+	bottom: number,
+	z: number,
+	layout: KitMapping.GroupLayout,
+	groupModel: KitMapping.GroupModel,
+	cellSize: number
+): Instance
+	local clone = source:Clone()
+	clone.Name = name
+	anchorAll(clone)
+	local rotation = CFrame.Angles(0, math.rad(layout.yawDegrees), 0)
+	if clone:IsA("Model") then
+		local width = clone:GetExtentsSize().X
+		local scale = KitMapping.groupScale(groupModel, layout.frontCells, cellSize, width)
+		clone:ScaleTo(clone:GetScale() * scale)
+		clone:PivotTo(CFrame.new(x, bottom, z) * rotation)
+	else
+		local part = clone :: BasePart
+		local scale = KitMapping.groupScale(groupModel, layout.frontCells, cellSize, part.Size.X)
+		part.Size *= scale
+		part.CFrame = CFrame.new(x, bottom + part.Size.Y / 2, z) * rotation
+	end
+	return clone
+end
+
+-- Nimmt einem Modell jede Kollision; das Sperren übernimmt allein die Sperre (sonst bliebe das offene
+-- Themen-Tor durch das Mesh versperrt).
+local function disableCollision(instance: Instance)
+	local all = instance:GetDescendants()
+	table.insert(all, instance)
+	for _, item in all do
+		if item:IsA("BasePart") then
+			item.CanCollide = false
+			item.CanQuery = false
+		end
+	end
+end
+
+-- Unsichtbare Sperre über ein Rechteck aus Feldern. Start: geschlossen (CanCollide); BossService
+-- schaltet die Kollision nach dem Torzustand.
+local function makeBarrier(
+	name: string,
+	x: number,
+	bottom: number,
+	z: number,
+	size: Vector3
+): BasePart
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.Position = Vector3.new(x, bottom + size.Y / 2, z)
+	part.Transparency = HIDDEN
+	part.CanCollide = true
+	part.CanQuery = false
+	part.CanTouch = false
+	part:SetAttribute(KitMapping.BARRIER_ATTRIBUTE, true)
+	return part
+end
+
 -- Baut das ganze Level in einen neuen, noch nicht eingehängten Ordner.
 -- Mitte des Rasters = Weltursprung, Bodenoberkante bei Y = 0, Reihe nach unten = +Z.
 -- Zusammengefasste Platzhalter heißen "<Name>_<Spalte>_<Reihe>_<Breite>x<Tiefe>" (linke obere Ecke);
--- ein einzelnes Feld behält den Namen "<Name>_<Spalte>_<Reihe>".
+-- ein einzelnes Feld behält den Namen "<Name>_<Spalte>_<Reihe>". Gruppen-Modelle und Sperren
+-- ("<Name>Barrier_...") heißen nach demselben Muster.
 function KitImporter.build(
 	level: LevelParser.Level,
 	config: KitMapping.Config,
@@ -255,6 +347,7 @@ function KitImporter.build(
 		parts = 0,
 		fromKit = 0,
 		placeholders = 0,
+		barriers = 0,
 		kitNamesUsed = {},
 		placeholderNames = {},
 		mergedAway = 0,
@@ -280,6 +373,8 @@ function KitImporter.build(
 	-- Zusammenzufassende Platzhalter: je Schlüssel ein Vorbild-Bauteil, dazu die Felder.
 	local mergeItems: { CellMerge.Item } = {}
 	local mergeTemplates: { [string]: KitMapping.Piece } = {}
+	-- Portal und Themen-Tor: Felder je Bauteil-Name, gesetzt wird nach der Schleife je Gruppe.
+	local grouped: { [string]: GroupCells } = {}
 
 	for _, cell in level.cells do
 		local x = (cell.column - centerColumn) * config.cellSize
@@ -289,7 +384,18 @@ function KitImporter.build(
 			local kitModel = modelFor(piece.kitName)
 			local edge = config.cellSize * piece.footprint
 
-			if merge and piece.mergeable and kitModel == nil then
+			if piece.grouped or piece.barrier then
+				local entry = grouped[piece.kitName]
+				if entry == nil then
+					entry = { piece = piece, cells = {} }
+					grouped[piece.kitName] = entry
+				end
+				table.insert(entry.cells, cell)
+			end
+
+			if piece.grouped and kitModel ~= nil then
+				continue
+			elseif merge and piece.mergeable and kitModel == nil then
 				local key = KitMapping.mergeKey(piece)
 				if mergeTemplates[key] == nil then
 					mergeTemplates[key] = piece
@@ -339,10 +445,7 @@ function KitImporter.build(
 	local rects = CellMerge.merge(mergeItems, config.mergeMaxCells)
 	for _, rect in rects do
 		local piece = mergeTemplates[rect.key] :: KitMapping.Piece
-		local name = string.format("%s_%d_%d", piece.namePrefix, rect.column, rect.row)
-		if rect.width > 1 or rect.depth > 1 then
-			name = string.format("%s_%dx%d", name, rect.width, rect.depth)
-		end
+		local name = areaName(piece.namePrefix, rect.column, rect.row, rect.width, rect.depth)
 		-- Mitte des Rechtecks; ein Feld ist (1 - footprint) Randstreifen schmaler als sein Raster.
 		local x = (rect.column + (rect.width - 1) / 2 - centerColumn) * config.cellSize
 		local z = (rect.row + (rect.depth - 1) / 2 - centerRow) * config.cellSize
@@ -358,6 +461,74 @@ function KitImporter.build(
 		countUp(stats.placeholderNames, piece.kitName)
 	end
 	stats.mergedAway = #mergeItems - #rects
+
+	for kitName, entry in grouped do
+		local piece = entry.piece
+		local kitModel = modelFor(kitName)
+		for _, cells in LevelParser.groups(entry.cells) do
+			if piece.grouped and kitModel ~= nil then
+				local layout = KitMapping.groupLayout(cells, level.spawn)
+				local name = areaName(
+					piece.namePrefix,
+					layout.column,
+					layout.row,
+					layout.width,
+					layout.depth
+				)
+				local x = (layout.column + (layout.width - 1) / 2 - centerColumn) * config.cellSize
+				local z = (layout.row + (layout.depth - 1) / 2 - centerRow) * config.cellSize
+				local instance = placeGroupModel(
+					kitModel,
+					name,
+					x,
+					piece.bottom,
+					z,
+					layout,
+					config.groupModels[kitName],
+					config.cellSize
+				)
+				if piece.barrier then
+					disableCollision(instance)
+				end
+				tagInstance(instance, piece.tag)
+				instance.Parent = folder
+				stats.parts += 1
+				stats.fromKit += 1
+				countUp(stats.kitNamesUsed, kitName)
+			end
+
+			if piece.barrier then
+				-- Rechtecke statt Umriss: auch eine nicht rechteckige Gruppe wird genau bedeckt.
+				local items: { CellMerge.Item } = {}
+				for _, cell in cells do
+					table.insert(items, { column = cell.column, row = cell.row, key = kitName })
+				end
+				for _, rect in CellMerge.merge(items, config.mergeMaxCells) do
+					local barrier = makeBarrier(
+						areaName(
+							piece.namePrefix .. BARRIER_SUFFIX,
+							rect.column,
+							rect.row,
+							rect.width,
+							rect.depth
+						),
+						(rect.column + (rect.width - 1) / 2 - centerColumn) * config.cellSize,
+						piece.bottom,
+						(rect.row + (rect.depth - 1) / 2 - centerRow) * config.cellSize,
+						Vector3.new(
+							rect.width * config.cellSize,
+							config.gateBarrierHeight,
+							rect.depth * config.cellSize
+						)
+					)
+					tagInstance(barrier, piece.tag)
+					barrier.Parent = folder
+					stats.parts += 1
+					stats.barriers += 1
+				end
+			end
+		end
+	end
 
 	return folder, stats
 end

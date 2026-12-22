@@ -5,8 +5,17 @@
 --
 -- Konvention für Kit-Modelle (3d-artist): Der Ursprung (Pivot) liegt in der Mitte der Unterkante.
 -- Der Importer setzt ihn auf die Unterkante des Bauteils (`bottom`, Bodenoberkante = Y 0).
+--
+-- Gruppen-Bauteile (T-0050, Portal und Themen-Tor): je zusammenhängender Feldgruppe steht ein Kit-Modell
+-- in der Mitte; Ausrichtung und Maßstab rechnen groupLayout und groupScale.
 
 local LevelParser = require(script.Parent.LevelParser)
+
+-- Maßstab eines Gruppen-Modells (data/balance/world.json, "groupModels").
+export type GroupModel = {
+	widthFill: number, -- Anteil der Gruppenbreite, den das Modell ausfüllt (bis 1)
+	maxScale: number, -- größter Vergrößerungsfaktor
+}
 
 export type Config = {
 	cellSize: number,
@@ -22,6 +31,18 @@ export type Config = {
 	gatherNodeHeight: number, -- Höhe der Sammelstelle (Platzhalter)
 	gatherNodeFootprint: number, -- Anteil der Feldkante, den eine Sammelstelle belegt
 	mergeMaxCells: number, -- größte Kantenlänge (in Feldern) eines zusammengefassten Bauteils
+	groupModels: { [string]: GroupModel }, -- Schlüssel: Bauteil-Name der Gruppen-Bauteile
+	gateBarrierHeight: number, -- Höhe der unsichtbaren Sperre am Themen-Tor
+}
+
+-- Lage einer Feldgruppe: umschließendes Rechteck und Blickrichtung des Gruppen-Modells.
+export type GroupLayout = {
+	column: number, -- linke obere Ecke des Rechtecks
+	row: number,
+	width: number, -- Felder in Spaltenrichtung
+	depth: number, -- Felder in Reihenrichtung
+	frontCells: number, -- Felder entlang der Vorderseite des Modells
+	yawDegrees: number, -- Drehung um Y; 0 = Vorderseite nach -Z (wie das Modell)
 }
 
 export type Role = "floor" | "structure" | "water" | "marker" | "spawn"
@@ -37,6 +58,8 @@ export type Piece = {
 	height: number, -- Höhe des Platzhalters
 	footprint: number, -- Anteil der Feldkante (0 bis 1), den das Bauteil belegt
 	mergeable: boolean, -- benachbarte Felder gleicher Art dürfen zu einem Part werden
+	grouped: boolean?, -- true: ein Kit-Modell je zusammenhängender Gruppe statt je Feld
+	barrier: boolean?, -- true: unsichtbare Sperre über die ganze Gruppe
 }
 
 type MarkerInfo = {
@@ -47,6 +70,8 @@ type MarkerInfo = {
 	fullFootprint: boolean?, -- true: belegt das ganze Feld (sonst markerFootprint)
 	node: boolean?, -- true: Sammelstelle, Maße gatherNodeHeight/gatherNodeFootprint
 	mergeable: boolean?, -- true: Felder werden zu einem Bereich zusammengefasst
+	grouped: boolean?, -- true: ein Kit-Modell je Gruppe
+	barrier: boolean?, -- true: Sperre über die ganze Gruppe
 }
 
 -- Zeichen mit Markierung: Boden plus ein Bauteil auf dem Boden.
@@ -67,12 +92,20 @@ local MARKERS: { [string]: MarkerInfo } = {
 	hort = { kitName = "Hort", prefix = "Hort", style = "hort", tag = "Hort" },
 	exitDown = { kitName = "ExitDown", prefix = "ExitDown", style = "exitDown", tag = "ExitDown" },
 	exitUp = { kitName = "ExitUp", prefix = "ExitUp", style = "exitUp", tag = "ExitUp" },
-	portal = { kitName = "Portal", prefix = "Portal", style = "portal", tag = "Portal" },
+	portal = {
+		kitName = "Portal",
+		prefix = "Portal",
+		style = "portal",
+		tag = "Portal",
+		grouped = true,
+	},
 	themeGate = {
 		kitName = "ThemeGate",
 		prefix = "ThemeGate",
 		style = "themeGate",
 		tag = "ThemeGate",
+		grouped = true,
+		barrier = true,
 	},
 	-- Sammelstelle (T-0036): nie zusammengefasst; der LevelBuilder hängt sie mit den Attributen Line und
 	-- Tier in den Ordner Workspace.GatherNodes (src/server/GatherNodeBuilder.luau).
@@ -107,11 +140,16 @@ local CONFIG_KEYS: { string } = {
 	"gatherNodeHeight",
 	"gatherNodeFootprint",
 	"mergeMaxCells",
+	"gateBarrierHeight",
 }
+local GROUP_MODEL_NAMES: { string } = { "Portal", "ThemeGate" }
 local MAX_FOOTPRINT = 1
 local MAX_BLOCK_STEPS = 9
 
 local KitMapping = {}
+
+-- Attribut (true) an der Sperre des Themen-Tors: Spielcode schaltet nur ihre Kollision, nicht das Aussehen.
+KitMapping.BARRIER_ATTRIBUTE = "GateBarrier"
 
 local function isPositive(value: any): boolean
 	return type(value) == "number" and value == value and value > 0 and value < math.huge
@@ -158,6 +196,30 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 				tostring(drop)
 			)
 	end
+	if raw.gateBarrierHeight < raw.wallHeight then
+		return nil,
+			string.format(
+				'data/balance/world.json: "gateBarrierHeight" muss mindestens "wallHeight" sein (ist %s).',
+				tostring(raw.gateBarrierHeight)
+			)
+	end
+	local groupModels: { [string]: GroupModel } = {}
+	for _, name in GROUP_MODEL_NAMES do
+		local entry = if type(raw.groupModels) == "table" then raw.groupModels[name] else nil
+		if
+			type(entry) ~= "table"
+			or not isPositive(entry.widthFill)
+			or entry.widthFill > MAX_FOOTPRINT
+			or not isPositive(entry.maxScale)
+		then
+			return nil,
+				string.format(
+					'data/balance/world.json: "groupModels.%s" braucht "widthFill" (größer 0, höchstens 1) und "maxScale" (größer 0).',
+					name
+				)
+		end
+		groupModels[name] = { widthFill = entry.widthFill, maxScale = entry.maxScale }
+	end
 	return {
 		cellSize = raw.cellSize,
 		floorThickness = raw.floorThickness,
@@ -172,6 +234,8 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 		gatherNodeHeight = raw.gatherNodeHeight,
 		gatherNodeFootprint = raw.gatherNodeFootprint,
 		mergeMaxCells = raw.mergeMaxCells,
+		groupModels = groupModels,
+		gateBarrierHeight = raw.gateBarrierHeight,
 	},
 		nil
 end
@@ -308,10 +372,66 @@ function KitMapping.piecesFor(cell: LevelParser.Cell, config: Config): { Piece }
 				height = height,
 				footprint = footprint,
 				mergeable = info.mergeable == true,
+				grouped = info.grouped,
+				barrier = info.barrier,
 			})
 		end
 	end
 	return pieces
+end
+
+-- Lage und Blickrichtung einer Feldgruppe (mindestens ein Feld). Das Modell steht quer zur längeren
+-- Seite des umschließenden Rechtecks; bei quadratischen Gruppen quer zu der Richtung, in der der
+-- Spielerstart weiter weg liegt. Die Vorderseite zeigt zur Seite des Spielerstarts (liegt er genau
+-- auf der Mittellinie, bleibt sie bei -Z bzw. -X).
+function KitMapping.groupLayout(cells: { LevelParser.Cell }, spawn: LevelParser.Cell): GroupLayout
+	local minColumn, maxColumn = math.huge, -math.huge
+	local minRow, maxRow = math.huge, -math.huge
+	for _, cell in cells do
+		minColumn = math.min(minColumn, cell.column)
+		maxColumn = math.max(maxColumn, cell.column)
+		minRow = math.min(minRow, cell.row)
+		maxRow = math.max(maxRow, cell.row)
+	end
+	local width = maxColumn - minColumn + 1
+	local depth = maxRow - minRow + 1
+	local towardsColumn = spawn.column - (minColumn + maxColumn) / 2
+	local towardsRow = spawn.row - (minRow + maxRow) / 2
+
+	local alongColumns = width > depth
+	if width == depth then
+		alongColumns = math.abs(towardsRow) >= math.abs(towardsColumn)
+	end
+
+	local yawDegrees: number
+	if alongColumns then
+		yawDegrees = if towardsRow > 0 then 180 else 0
+	else
+		yawDegrees = if towardsColumn > 0 then -90 else 90
+	end
+
+	return {
+		column = minColumn,
+		row = minRow,
+		width = width,
+		depth = depth,
+		frontCells = if alongColumns then width else depth,
+		yawDegrees = yawDegrees,
+	}
+end
+
+-- Gleichmäßiger Maßstab (alle Achsen): Das Modell füllt widthFill der Vorderseite der Gruppe,
+-- höchstens maxScale. modelWidth ist die Breite des unveränderten Modells in Studs.
+function KitMapping.groupScale(
+	model: GroupModel,
+	frontCells: number,
+	cellSize: number,
+	modelWidth: number
+): number
+	if modelWidth <= 0 then
+		return 1
+	end
+	return math.min(frontCells * cellSize * model.widthFill / modelWidth, model.maxScale)
 end
 
 -- Schlüssel für das Zusammenfassen: gleiche Bauteile mit gleicher Höhenlage und Größe. Felder mit

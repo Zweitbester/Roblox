@@ -12,6 +12,15 @@
 - Folgen:
 ```
 
+### D-0032 – Portal und Themen-Tor: ein Modell je Feldgruppe, unsichtbare Sperre am Tor
+- Datum: 2026-12-22
+- Entscheider: systems-programmer (T-0050); Maße sind Startwerte, der Mensch prüft sie im Playtest
+- Entscheidung:
+  - Je zusammenhängender Gruppe `O`/`T` ein Kit-Modell, gleichmäßig skaliert nach Gruppenbreite (`data/balance/world.json`, `groupModels`), Vorderseite zum Spielerstart.
+  - Am Themen-Tor sperrt allein ein unsichtbarer Part über die Gruppe (`gateBarrierHeight`); das Modell hat keine Kollision. So schaltet `BossService` das Tor auch mit Kit-Modell.
+  - `<`, `>`, `H` bleiben je Feld.
+- Betrifft: `design/levels/legend.md`, `design/tech/architecture.md`, `production/handoffs/T-0050.md`
+
 ### D-0031 – Blickrichtung der Gegner-Modelle bleibt +Z
 - Datum: 2026-12-22
 - Entscheider: Mensch

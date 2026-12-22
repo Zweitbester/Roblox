@@ -23,6 +23,11 @@ local CONFIG: KitMapping.Config = {
 	gatherNodeHeight = 3,
 	gatherNodeFootprint = 0.5,
 	mergeMaxCells = 16,
+	groupModels = {
+		Portal = { widthFill = 0.75, maxScale = 2 },
+		ThemeGate = { widthFill = 1, maxScale = 4 },
+	},
+	gateBarrierHeight = 48,
 }
 
 local function cellOf(kind: LevelParser.CellKind, steps: number?): LevelParser.Cell
@@ -58,6 +63,7 @@ tests["readConfig lehnt ungültige Werte mit dem Schlüssel in der Meldung ab"] 
 			"stepHeight",
 			"gatherNodeHeight",
 			"gatherNodeFootprint",
+			"gateBarrierHeight",
 		}
 	do
 		local missing: any = table.clone(CONFIG)
@@ -292,6 +298,83 @@ tests["jedes Bauteil jeder Feldart steht in der Kit-Liste"] = function()
 	for steps = 1, 9 do
 		Expect.truthy(known["Block" .. steps], "Block" .. steps)
 	end
+end
+
+local function cellsAt(positions: { { number } }): { LevelParser.Cell }
+	local cells: { LevelParser.Cell } = {}
+	for _, position in positions do
+		table.insert(cells, { column = position[1], row = position[2], kind = "portal", steps = 0 })
+	end
+	return cells
+end
+
+local function spawnAt(column: number, row: number): LevelParser.Cell
+	return { column = column, row = row, kind = "spawn", steps = 0 }
+end
+
+tests["readConfig: groupModels und Höhe der Sperre werden geprüft"] = function()
+	local bad: { any } = {
+		false,
+		{},
+		{ Portal = { widthFill = 0.75, maxScale = 2 } },
+		{ Portal = { widthFill = 1.5, maxScale = 2 }, ThemeGate = { widthFill = 1, maxScale = 4 } },
+		{ Portal = { widthFill = 1, maxScale = 0 }, ThemeGate = { widthFill = 1, maxScale = 4 } },
+	}
+	for index, value in bad do
+		local config, err = KitMapping.readConfig(configWith("groupModels", value))
+		Expect.isNil(config, "Fall " .. index)
+		Expect.contains(err, "groupModels", "Meldung " .. index)
+	end
+	local low, lowErr = KitMapping.readConfig(configWith("gateBarrierHeight", 6))
+	Expect.isNil(low, "Sperre niedriger als eine Wand")
+	Expect.contains(lowErr, "gateBarrierHeight", "Meldung")
+end
+
+tests["nur Portal und Themen-Tor sind Gruppen-Bauteile, nur das Tor sperrt"] = function()
+	local portal = KitMapping.piecesFor(cellOf("portal"), CONFIG)[2]
+	Expect.equal(portal.grouped, true, "Portal: Gruppe")
+	Expect.truthy(not portal.barrier, "Portal: keine Sperre")
+	local gate = KitMapping.piecesFor(cellOf("themeGate"), CONFIG)[2]
+	Expect.equal(gate.grouped, true, "Tor: Gruppe")
+	Expect.equal(gate.barrier, true, "Tor: Sperre")
+	for _, kind in { "exitUp", "exitDown", "hort", "monsterSpawn", "waystone", "bossArena" } do
+		local piece = KitMapping.piecesFor(cellOf(kind :: LevelParser.CellKind), CONFIG)[2]
+		Expect.truthy(not piece.grouped and not piece.barrier, kind .. " bleibt je Feld")
+	end
+end
+
+tests["groupLayout: Rechteck, Breite und Vorderseite zum Spielerstart"] = function()
+	local wide = cellsAt({ { 3, 2 }, { 4, 2 }, { 5, 2 }, { 6, 2 }, { 3, 3 }, { 6, 3 } })
+	local south = KitMapping.groupLayout(wide, spawnAt(1, 20))
+	Expect.deepEqual(south, {
+		column = 3,
+		row = 2,
+		width = 4,
+		depth = 2,
+		frontCells = 4,
+		yawDegrees = 180,
+	}, "Start im Süden")
+	Expect.equal(KitMapping.groupLayout(wide, spawnAt(20, 1)).yawDegrees, 0, "Start im Norden")
+
+	local deep = cellsAt({ { 5, 2 }, { 5, 3 }, { 5, 4 } })
+	local east = KitMapping.groupLayout(deep, spawnAt(20, 3))
+	Expect.equal(east.frontCells, 3, "Vorderseite entlang der Reihen")
+	Expect.equal(east.yawDegrees, -90, "Start im Osten")
+	Expect.equal(KitMapping.groupLayout(deep, spawnAt(1, 30)).yawDegrees, 90, "Start im Westen")
+end
+
+tests["groupLayout: quadratische Gruppe richtet sich nach der Richtung zum Spielerstart"] = function()
+	local square = cellsAt({ { 10, 10 }, { 11, 10 }, { 10, 11 }, { 11, 11 } })
+	Expect.equal(KitMapping.groupLayout(square, spawnAt(10, 30)).yawDegrees, 180, "Süden")
+	Expect.equal(KitMapping.groupLayout(square, spawnAt(30, 11)).yawDegrees, -90, "Osten")
+end
+
+tests["groupScale: füllt die Vorderseite, höchstens maxScale"] = function()
+	local model: KitMapping.GroupModel = { widthFill = 0.75, maxScale = 3 }
+	Expect.near(KitMapping.groupScale(model, 2, 8, 6), 2, 0.001, "12 von 16 Studs")
+	Expect.near(KitMapping.groupScale(model, 8, 8, 6), 3, 0.001, "Deckel")
+	Expect.near(KitMapping.groupScale(model, 1, 8, 6), 1, 0.001, "ein Feld")
+	Expect.equal(KitMapping.groupScale(model, 2, 8, 0), 1, "Modell ohne Breite")
 end
 
 return tests

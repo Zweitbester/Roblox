@@ -37,6 +37,11 @@ local CONFIG: KitMapping.Config = {
 	gatherNodeHeight = 3,
 	gatherNodeFootprint = 0.5,
 	mergeMaxCells = 16,
+	groupModels = {
+		Portal = { widthFill = 0.75, maxScale = 2 },
+		ThemeGate = { widthFill = 1, maxScale = 4 },
+	},
+	gateBarrierHeight = 48,
 }
 
 local function parseOk(text: string): LevelParser.Level
@@ -572,6 +577,195 @@ tests["Zufallsebene 64 x 64 ohne Wasser bleibt unter dem Instanzbudget"] = funct
 	local folder, stats = buildMerged(table.concat(rows, "\n"), {})
 	Expect.truthy(stats.parts < INSTANCE_BUDGET, "unter 5000 Instanzen, ist " .. stats.parts)
 	folder:Destroy()
+end
+
+-- Kit mit Portal und Themen-Tor wie die echten Modelle: Pivot unten, Vorderseite -Z, Tor-Mesh mit
+-- Kollision, Portal ohne.
+local function makeGroupKit(): Folder
+	local kit = Instance.new("Folder")
+	kit.Name = "Kit"
+	local function addModel(name: string, size: Vector3, canCollide: boolean)
+		local body = Instance.new("Part")
+		body.Name = name
+		body.Size = size
+		body.CFrame = CFrame.new(0, size.Y / 2, 0)
+		body.PivotOffset = CFrame.new(0, -size.Y / 2, 0)
+		body.CanCollide = canCollide
+		local model = Instance.new("Model")
+		model.Name = name
+		body.Parent = model
+		model.PrimaryPart = body
+		model.Parent = kit
+	end
+	addModel("Portal", Vector3.new(6, 10, 2), false)
+	addModel("ThemeGate", Vector3.new(8, 12, 3), true)
+	return kit
+end
+
+local function tagged(folder: Instance, tag: string): ({ Model }, { BasePart })
+	local models: { Model } = {}
+	local parts: { BasePart } = {}
+	for _, instance in folder:GetChildren() do
+		if CollectionService:HasTag(instance, tag) then
+			if instance:IsA("Model") then
+				table.insert(models, instance)
+			elseif instance:IsA("BasePart") then
+				table.insert(parts, instance)
+			end
+		end
+	end
+	return models, parts
+end
+
+local function mainPart(model: Model): BasePart
+	local primary = model.PrimaryPart
+	assert(primary, model.Name .. " ohne PrimaryPart")
+	return primary
+end
+
+local function expectBarrier(barrier: BasePart)
+	Expect.equal(barrier:GetAttribute(KitMapping.BARRIER_ATTRIBUTE), true, "Attribut")
+	Expect.equal(barrier.Transparency, 1, "unsichtbar")
+	Expect.equal(barrier.CanCollide, true, "sperrt von Anfang an")
+	Expect.equal(barrier.Anchored, true, "verankert")
+end
+
+tests["Gruppe mit Kit-Modell: ein Portal in der Mitte, gleichmäßig vergrößert"] = function()
+	local kit = makeGroupKit()
+	-- 2 x 2 O, Start darunter; Raster 4 x 5, die Gruppe liegt ein halbes Feld nördlich der Mitte
+	local folder, stats = buildMerged("....\n.OO.\n.OO.\n.P..\n....", { kit })
+	local models, parts = tagged(folder, "Portal")
+	Expect.equal(#models, 1, "ein Modell")
+	Expect.equal(#parts, 0, "keine Platzhalter, keine Sperre")
+	Expect.equal(models[1].Name, "Portal_2_2_2x2", "Name")
+	Expect.equal(stats.kitNamesUsed.Portal, 1, "genutzt")
+	Expect.equal(stats.barriers, 0, "keine Sperre")
+	Expect.equal(#folder:GetChildren(), stats.parts, "Stats.parts")
+
+	-- 0.75 * 16 / 6 = 2
+	local body = mainPart(models[1])
+	expectNear(body.Size, Vector3.new(12, 20, 4), "Größe")
+	expectNear(models[1]:GetPivot().Position, Vector3.new(0, 0, -4), "Mitte der Gruppe, unten")
+	expectNear(body.Position, Vector3.new(0, 10, -4), "steht auf dem Boden")
+	expectNear(body.CFrame.LookVector, Vector3.new(0, 0, 1), "Vorderseite zum Start")
+
+	local original = kit:FindFirstChild("Portal")
+	assert(original and original:IsA("Model"), "Original fehlt")
+	expectNear(mainPart(original).Size, Vector3.new(6, 10, 2), "Vorlage unverändert")
+	folder:Destroy()
+	kit:Destroy()
+end
+
+tests["Gruppe mit Kit-Modell: Themen-Tor mit Sperre über die ganze Breite"] = function()
+	local kit = makeGroupKit()
+	-- 4 x 2 T; Raster 4 x 4
+	local folder, stats = buildMerged("TTTT\nTTTT\n....\n.P..", { kit })
+	local models, parts = tagged(folder, "ThemeGate")
+	Expect.equal(#models, 1, "ein Modell")
+	Expect.equal(#parts, 1, "eine Sperre")
+	Expect.equal(models[1].Name, "ThemeGate_1_1_4x2", "Name")
+	Expect.equal(stats.barriers, 1, "Stats.barriers")
+	Expect.equal(stats.kitNamesUsed.ThemeGate, 1, "genutzt")
+	Expect.equal(stats.parts, stats.fromKit + stats.placeholders + stats.barriers, "Summe")
+
+	local body = mainPart(models[1])
+	expectNear(body.Size, Vector3.new(32, 48, 12), "4-fach vergrößert")
+	expectNear(models[1]:GetPivot().Position, Vector3.new(0, 0, -8), "Mitte der Gruppe")
+	Expect.equal(body.CanCollide, false, "Mesh sperrt nicht, sonst bliebe das offene Tor zu")
+	Expect.equal(body.CanQuery, false, "Mesh ohne Abfragen")
+
+	local barrier = parts[1]
+	Expect.equal(barrier.Name, "ThemeGateBarrier_1_1_4x2", "Name der Sperre")
+	expectBarrier(barrier)
+	expectNear(barrier.Size, Vector3.new(32, 48, 16), "ganze Gruppe")
+	expectNear(barrier.Position, Vector3.new(0, 24, -8), "Lage")
+	folder:Destroy()
+	kit:Destroy()
+end
+
+tests["Gruppe ohne Kit-Modell: Platzhalter je Feld wie bisher, Sperre nur am Tor"] = function()
+	local folder, stats = buildMerged("TTTT\nOO..\n.P..", {})
+	local _, gateParts = tagged(folder, "ThemeGate")
+	Expect.equal(#gateParts, 5, "4 Platzhalter und 1 Sperre")
+	local plate = part(folder, "ThemeGate_2_1")
+	expectNear(plate.Size, Vector3.new(6, 0.4, 6), "Platzhalter unverändert")
+	Expect.isNil(plate:GetAttribute(KitMapping.BARRIER_ATTRIBUTE), "Platzhalter ist keine Sperre")
+	local barrier = part(folder, "ThemeGateBarrier_1_1_4x1")
+	expectBarrier(barrier)
+	expectNear(barrier.Size, Vector3.new(32, 48, 8), "ganze Gruppe")
+
+	local _, portalParts = tagged(folder, "Portal")
+	Expect.equal(#portalParts, 2, "je Feld ein Platzhalter")
+	Expect.equal(stats.barriers, 1, "Stats.barriers")
+	Expect.equal(#folder:GetChildren(), stats.parts, "Stats.parts")
+	folder:Destroy()
+end
+
+tests["Gruppe nicht rechteckig: ein Modell, die Sperre deckt genau die Gruppenfelder"] = function()
+	local kit = makeGroupKit()
+	-- L-Form: 3 Felder in Reihe 1, 1 Feld darunter
+	local folder, stats = buildMerged("TTT.\nT...\n.P..", { kit })
+	local models, parts = tagged(folder, "ThemeGate")
+	Expect.equal(#models, 1, "ein Modell")
+	Expect.equal(models[1].Name, "ThemeGate_1_1_3x2", "umschließendes Rechteck")
+	Expect.equal(#parts, 2, "zwei Rechtecke")
+	Expect.equal(stats.barriers, 2, "Stats.barriers")
+	local area = 0
+	for _, barrier in parts do
+		expectBarrier(barrier)
+		area += barrier.Size.X * barrier.Size.Z / (CONFIG.cellSize * CONFIG.cellSize)
+	end
+	Expect.near(area, 4, NEAR, "nur die vier T-Felder")
+	part(folder, "ThemeGateBarrier_1_1_3x1")
+	part(folder, "ThemeGateBarrier_1_2")
+	folder:Destroy()
+	kit:Destroy()
+end
+
+tests["Gruppe als Kit-Part: skaliert und auf dem Boden"] = function()
+	local kit = Instance.new("Folder")
+	local portal = Instance.new("Part")
+	portal.Name = "Portal"
+	portal.Size = Vector3.new(6, 10, 2)
+	portal.Parent = kit
+	local folder = buildMerged("OO\nOO\nP.", { kit })
+	local placed = part(folder, "Portal_1_1_2x2")
+	expectNear(placed.Size, Vector3.new(12, 20, 4), "Größe")
+	expectNear(placed.Position, Vector3.new(0, 10, -4), "Lage")
+	expectNear(portal.Size, Vector3.new(6, 10, 2), "Vorlage unverändert")
+	folder:Destroy()
+	kit:Destroy()
+end
+
+tests["Lindenrast: genau ein Portal, die Ausgänge bleiben je Feld"] = function()
+	local kit = makeGroupKit()
+	local level = parseOk(readDataLevel("wald01_lindenrast"))
+	local folder, stats = KitImporter.build(level, CONFIG, { kit }, FOLDER_NAME, MERGE)
+	local models, parts = tagged(folder, "Portal")
+	Expect.equal(#models, 1, "ein Portal")
+	Expect.equal(#parts, 0, "nichts weiter mit Tag Portal")
+	Expect.equal(stats.kitNamesUsed.Portal, 1, "genutzt")
+	Expect.equal(stats.barriers, 0, "keine Sperre")
+	local _, exits = tagged(folder, "ExitUp")
+	Expect.equal(#exits, 4, "Ausgang nach oben je Feld")
+	folder:Destroy()
+	kit:Destroy()
+end
+
+tests["Eichenthron: genau ein Themen-Tor und eine Sperre, die Ausgänge bleiben je Feld"] = function()
+	local kit = makeGroupKit()
+	local level = parseOk(readDataLevel("wald10_eichenthron"))
+	local folder, stats = KitImporter.build(level, CONFIG, { kit }, FOLDER_NAME, MERGE)
+	local models, parts = tagged(folder, "ThemeGate")
+	Expect.equal(#models, 1, "ein Tor")
+	Expect.equal(#parts, 1, "eine Sperre")
+	Expect.equal(stats.kitNamesUsed.ThemeGate, 1, "genutzt")
+	Expect.equal(stats.barriers, 1, "Stats.barriers")
+	expectNear(parts[1].Size, Vector3.new(32, 48, 16), "Sperre über 4 x 2 Felder")
+	local _, exits = tagged(folder, "ExitDown")
+	Expect.equal(#exits, 4, "Ausgang nach unten je Feld")
+	folder:Destroy()
+	kit:Destroy()
 end
 
 return tests

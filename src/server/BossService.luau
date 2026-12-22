@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
+local KitMapping = require(ReplicatedStorage.Shared.KitMapping)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local SkillGeometry = require(ReplicatedStorage.Shared.SkillGeometry)
 local CharacterService = require(script.Parent.CharacterService)
@@ -181,10 +182,13 @@ local function applyGate(state: BossRules.GateState)
 	local color: { number } = encounters.boss.gateColor
 	for _, part in gateParts do
 		part.CanCollide = closed
-		part.Transparency = if closed
-			then encounters.boss.gateClosedTransparency
-			else encounters.boss.gateOpenTransparency
-		part.Color = Color3.fromRGB(color[1], color[2], color[3])
+		-- Die Sperre über der Torgruppe (KitImporter) bleibt unsichtbar.
+		if part:GetAttribute(KitMapping.BARRIER_ATTRIBUTE) ~= true then
+			part.Transparency = if closed
+				then encounters.boss.gateClosedTransparency
+				else encounters.boss.gateOpenTransparency
+			part.Color = Color3.fromRGB(color[1], color[2], color[3])
+		end
 		part:SetAttribute(GATE_ATTRIBUTE, state)
 	end
 	Workspace:SetAttribute(GATE_ATTRIBUTE .. getConfig().themeIndex, state)

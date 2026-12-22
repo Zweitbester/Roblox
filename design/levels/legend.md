@@ -60,7 +60,7 @@ Welche Ebene welchen Typ hat, steht in `data/world/layers.json` (Ebene -> Typ ->
 ## Regeln für `O`, `T` und `B`
 - **Portal `O`:** nur in der Hauptstadt-Ebene, Pflicht dort. Eine zusammenhängende Gruppe (ein Portal, z. B. 2 × 2 Felder). Dörfer haben kein Portal (`world-plan.md`).
 - **Boss-Arena `B`:** nur in der Boss-Ebene, Pflicht dort. Ein zusammenhängender Bereich, flacher Kampfboden; der Rückkehrpunkt `R` liegt **vor** der Arena, außerhalb davon (Lage Handarbeit). Der Importer baut die Arena als **einen** durchlässigen Part je Rechteck mit Tag `BossArena` (Spielcode: „Spieler in der Arena“).
-- **Themen-Tor `T`:** nur in der Boss-Ebene, Pflicht dort, **hinter** der Arena (am Ende des Wegs; Lage Handarbeit). Offen oder zu bestimmt der Weltzustand (D-0008), nicht das Level.
+- **Themen-Tor `T`:** nur in der Boss-Ebene, Pflicht dort, **hinter** der Arena (am Ende des Wegs; Lage Handarbeit). Offen oder zu bestimmt der Weltzustand (D-0008), nicht das Level. Der Importer legt über die ganze Gruppe eine unsichtbare Sperre; sie reicht nicht über die Gruppe hinaus. Damit niemand seitlich vorbeiläuft, muss das Level das Tor mit Wänden (`#`) bis an die Gruppe einfassen.
 - Alle drei gelten wie `H`, `<`, `>` als Gruppen: getrennte Stellen meldet der Parser mit dem Anfangsfeld jeder Gruppe.
 
 ## Bauteile (Modular-Kit)
@@ -85,6 +85,8 @@ Der LevelBuilder baut jedes Feld aus Kit-Bauteilen (`src/shared/KitMapping.luau`
 | `G` | `Floor`, `GatherNode` (Tag `GatherNode`, je Feld ein Part, `gatherNodeFootprint` der Feldkante, `gatherNodeHeight` hoch) |
 
 Spielcode findet Markierungen über `CollectionService:GetTagged(...)`, nicht über Namen.
+
+**Gruppen-Bauteile (`O`, `T`, T-0050):** Liegt ein Kit-Modell `Portal` bzw. `ThemeGate` vor, steht je zusammenhängender Gruppe genau **ein** Modell in der Mitte des umschließenden Rechtecks, mit dem Tag auf dem Modell. Es steht quer zur längeren Seite (bei quadratischen Gruppen quer zur Richtung, in der `P` weiter weg liegt), die Vorderseite zeigt zur Seite von `P`. Es wird gleichmäßig vergrößert, bis es `widthFill` der Gruppenbreite füllt, höchstens `maxScale` (`groupModels` in `data/balance/world.json`; heute Portal 0,75 / 2, Themen-Tor 1 / 4). Ohne Modell bleibt je Feld eine Platzhalter-Platte. Am Themen-Tor kommt in beiden Fällen die Sperre dazu (`ThemeGateBarrier_...`, Tag `ThemeGate`, Höhe `gateBarrierHeight`). `<`, `>`, `H` bleiben je Feld.
 
 ## Sammelstellen (`G`, T-0036)
 - Jedes `G` ist ein eigener Part (nie zusammengefasst, auch nicht benachbarte), in Studio Platzhalter-Optik (grüner Brocken, 4 x 4 x 3 Studs); ein Kit-Modell `GatherNode` ersetzt ihn.

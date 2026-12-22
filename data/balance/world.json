@@ -13,5 +13,10 @@
   "waystoneFootprint": 0.5,
   "gatherNodeHeight": 3,
   "gatherNodeFootprint": 0.5,
-  "mergeMaxCells": 16
+  "mergeMaxCells": 16,
+  "groupModels": {
+    "Portal": { "widthFill": 0.75, "maxScale": 2 },
+    "ThemeGate": { "widthFill": 1, "maxScale": 4 }
+  },
+  "gateBarrierHeight": 48
 }

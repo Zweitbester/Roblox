@@ -199,21 +199,22 @@ local function cellKey(column: number, row: number): number
 	return row * CELL_KEY_STRIDE + column
 end
 
--- Zerlegt die Felder in über Kanten zusammenhängende Gruppen. Rückgabe: je Gruppe das erste Feld
--- in Lesereihenfolge.
-local function groupStarts(cells: { Cell }): { Cell }
+-- Zerlegt die Felder in über Kanten zusammenhängende Gruppen. Je Gruppe steht das Feld zuerst, das
+-- in cells zuerst kommt (bei Lesereihenfolge also das erste in Lesereihenfolge).
+local function connectedGroups(cells: { Cell }): { { Cell } }
 	local lookup: { [number]: Cell } = {}
 	for _, cell in cells do
 		lookup[cellKey(cell.column, cell.row)] = cell
 	end
 
 	local seen: { [number]: boolean } = {}
-	local starts: { Cell } = {}
+	local groups: { { Cell } } = {}
 	for _, cell in cells do
 		local key = cellKey(cell.column, cell.row)
 		if not seen[key] then
 			seen[key] = true
-			table.insert(starts, cell)
+			local group: { Cell } = { cell }
+			table.insert(groups, group)
 			local stack: { Cell } = { cell }
 			while #stack > 0 do
 				local current = table.remove(stack) :: Cell
@@ -224,10 +225,20 @@ local function groupStarts(cells: { Cell }): { Cell }
 					if neighbour ~= nil and not seen[neighbourKey] then
 						seen[neighbourKey] = true
 						table.insert(stack, neighbour)
+						table.insert(group, neighbour)
 					end
 				end
 			end
 		end
+	end
+	return groups
+end
+
+-- Je Gruppe das erste Feld.
+local function groupStarts(cells: { Cell }): { Cell }
+	local starts: { Cell } = {}
+	for _, group in connectedGroups(cells) do
+		table.insert(starts, group[1])
 	end
 	return starts
 end
@@ -260,6 +271,11 @@ local function duplicateMessage(cells: { Cell }, char: string, meaning: string):
 		describeCells(cells),
 		char
 	)
+end
+
+-- Über Kanten zusammenhängende Gruppen der Felder (der KitImporter setzt je Gruppe ein Bauteil).
+function LevelParser.groups(cells: { Cell }): { { Cell } }
+	return connectedGroups(cells)
 end
 
 -- Ist name ein bekannter Ebenentyp (normal, waystone, village, capital, boss)?

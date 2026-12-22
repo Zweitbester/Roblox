@@ -545,7 +545,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: release-engineer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Rojo 7.8.1 installiert, 8 Kit-Modelle kommen per Rojo an, Studio: 759 bestanden (2026-12-22); CI nach Push offen
+- Status: erledigt (CI grün für 170ac24, Studio: 759 bestanden)
 - Abhängig von: T-0048
 - Kontext lesen: `rokit.toml`, `.github/workflows/ci.yml`, `tools/setup/install_tools.ps1`
 - Ziel: Rojo 7.4.4 kann aktuelle `.rbxm` aus Studio nicht lesen (MeshContent, Typ 0x22) und keine MeshParts live synchronisieren. Laut Release Notes: `Content` ab 7.5.0, MeshPart-Sync ab 7.6.0. Auf 7.8.1 heben, Studio-Plugin mitziehen, danach `assets/models/kit/rbxm/*.rbxm` nach `assets/kit/` verschieben und die Übergangskopien direkt unter ReplicatedStorage im Place entfernen. Rückfall: Blockiert die App-Steuerung das neue `rojo.exe`, zurück auf 7.4.4 (nicht umgehen)
@@ -555,8 +555,28 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 771 bestanden, je ein Portal und Tor im Bild geprüft (2026-12-22); CI offen, Toröffnung nach Bosssieg im Playtest prüfen
 - Abhängig von: –
 - Kontext lesen: `src/server/KitImporter.luau`, `src/shared/KitMapping.luau`, `design/levels/legend.md`
 - Ziel: Der Importer setzt je Feld ein Modell: In Lindenrast stehen deshalb 4 Portale (2 x 2 Felder), am Eichenthron 8 Themen-Tore (4 x 2 Felder). Zusammenhängende Felder `O` bzw. `T` sollen ein Modell in der Mitte ergeben (Größe und Ausrichtung mit dem 3d-artist klären). Prüfen, ob mehrere `ExitUp`/`ExitDown`/`Hort` nebeneinander gewollt sind
 - Akzeptanzkriterien: ein Portal in Lindenrast, ein Tor am Eichenthron, Tags und Spiellogik unverändert, Studio-Tests und CI grün
+
+### T-0051 – Requisiten, Gegner- und Boss-Modelle ins Spiel einbauen
+- Agent: level-designer (Dekorationsregel), gameplay-programmer (Gegner, Boss, Animationen), technical-artist (Import-Einstellungen)
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0049, Import der Gegner-Modelle und Animationen in Studio (D-0030)
+- Kontext lesen: `design/art/forest-kit.md`, D-0030, D-0031, `production/handoffs/import-dornenhase.md`
+- Ziel: Bäume, Büsche, Steine und Pilze in den Wald-Ebenen; Gegner und Knorrmahd mit Modell statt Platzhalter, Animationen für Stehen, Laufen, Angreifen, Sterben
+- Akzeptanzkriterien: alle 10 Gegner und der Boss sichtbar mit Modell und Animation, Bauteil-Budget je Ebene eingehalten, Studio-Tests und CI grün
+
+### T-0052 – Themen-Tor am Eichenthron einfassen, offenes Tor sichtbar machen
+- Agent: level-designer (Einfassung), 3d-artist und gameplay-programmer (Torflügel)
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0050
+- Kontext lesen: `production/handoffs/T-0050.md`, `design/levels/legend.md`, `tools/level/make_waldebenen.py`
+- Ziel: a) Das Tor in `wald10_eichenthron` steht frei, man kann seitlich daran vorbeilaufen: mit Wand `#` einfassen, sodass nur das Tor hindurchführt. b) Beim offenen Tor läuft man durch sichtbar geschlossene Torflügel: Flügel als eigenes Teil, das bei offenem Tor aufschwingt oder verschwindet
+- Akzeptanzkriterien: kein Weg am geschlossenen Tor vorbei (Prüfskript), offen und zu sind klar unterscheidbar, Studio-Tests und CI grün
