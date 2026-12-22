@@ -15,6 +15,7 @@ local ID_ATTRIBUTE = "CombatId"
 local LIFETIME = 0.9
 local RISE_STUDS = 3
 local HEAD_OFFSET = 3.5
+local HEAD_ATTRIBUTE = "HeadOffset" -- Kopfhöhe des Gegner-Modells über der Mitte des Wurzelteils (MonsterView)
 local SIZE_NORMAL = 22
 local SIZE_GRAZE = 16
 local SIZE_CRIT = 32
@@ -41,10 +42,20 @@ local function findMonsterRoot(targetId: number): BasePart?
 	return nil
 end
 
+-- Höhe der Zahl über der Mitte des Wurzelteils. Beim Boss auf Brusthöhe: der Kopf ist im Nahkampf nicht im Bild.
+local function headHeight(root: BasePart): number
+	local model = root.Parent
+	local head = if model then model:GetAttribute(HEAD_ATTRIBUTE) else nil
+	if model == nil or type(head) ~= "number" or model:GetAttribute("Boss") == true then
+		return root.Size.Y / 2
+	end
+	return head
+end
+
 local function showNumber(adornee: BasePart, amount: number, outcome: string, hurt: boolean)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(100, 40)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, adornee.Size.Y / 2 + HEAD_OFFSET, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, headHeight(adornee) + HEAD_OFFSET, 0)
 	gui.AlwaysOnTop = true
 	gui.Adornee = adornee
 

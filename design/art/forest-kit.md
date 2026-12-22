@@ -51,7 +51,8 @@ Markierungen und Requisiten sind normale Kit-Modelle (je Feld eine Instanz): ein
 **Gegner und Boss (Rig und Animationen):**
 - Dateien je Gegner in `assets/models/enemies/<name>/`: `<Name>.fbx` (Mesh + Rig in Bindepose), `<Name>_idle.fbx`, `_laufen`, `_angreifen`, `_sterben`; Boss in `assets/models/bosses/knorrmahd/` zusätzlich `_phasenwechsel`. Jede Datei enthält Mesh, Armature und genau eine Animation (30 fps, Schleife: `idle`, `laufen`).
 - Das Mesh ist ein **Skinned Mesh**: eine Armature mit `Root` als Wurzelknochen, starre Gewichte (je Eckpunkt ein Knochen, Gewicht 1,0). Standardgegner 5 bis 9 Knochen (Grenze 15), Boss 16 (Grenze 24).
-- Import: `<Name>.fbx` mit Rig-Typ „Custom“; die Knochennamen (`Root`, `Body`, `Head`, `Leg_F_R` ...) stehen in `manifest.json` unter `bonesList`. Animation: dieselbe Armature im Workspace, Animationseditor oder Animations-Registerkarte des 3D-Importers die `_<clip>.fbx` verwenden; Animation hochladen und die `AnimationId` je Gegner und Clip melden (der technical-artist trägt sie in die Daten ein). Das Verfahren für Skinned-Mesh-Rigs ist hier nicht in Studio erprobt (offener Punkt 2).
+- Import: `<Name>.fbx` mit Rig-Typ „Custom“; die Knochennamen (`Root`, `Body`, `Head`, `Leg_F_R` ...) stehen in `manifest.json` unter `bonesList`.
+- **Animationen (T-0051a):** Open Cloud nimmt sie nur als `.rbxm` mit `KeyframeSequence` an, nicht als FBX. Quelle sind `assets/models/anims/<Name>_<clip>.json` (`export_anim_json.py`, geprüft mit `check_anim_json.py`); `.venv/Scripts/python tools/art/studio/anim_json_to_rbxmx.py [Namensanfang]` schreibt daraus die Sequenzen samt Schleife, Priorität und `KeyframeMarker` `Hit` (nur `angreifen`) als `.rbxmx` nach `assets/models/anims/upload/`; diese Dateien werden hochgeladen. Die `_<clip>.fbx` bleiben als Referenz. Umrechnung: `Pose.CFrame = D * matrix_basis * D` mit `D = diag(-1, 1, -1)`. Längen und Trefferzeiten: `production/handoffs/T-0051a.md`.
 - Schwebende Gegner (`Nachtkauz`, `Gluehwisp`): Mesh-Unterkante 1,8 Studs über dem Pivot, Root am Boden. Spielcode hält die Flughöhe über den Root; die Animationen `idle`/`laufen` enthalten das Auf und Ab.
 - `sterben` bleibt in der Endpose stehen (nicht loopen). `angreifen` ist je Gegner ein Clip (Nahkampf, Schuss, Zauber, Sturzflug); die Wirkung am Trefferzeitpunkt (Bildnummern unten) löst der Spielcode aus.
 
@@ -101,7 +102,7 @@ Budget: Standard 800 Dreiecke und 15 Knochen, Elite 1 200. Die Clip-Längen steh
 |---|---|---|---|---|---|
 | Dornenhase | `dornenhase/Dornenhase` | 376 | 1,4 x 2,6 x 3,0 | 8 | Hüpfgang; Sprung-Angriff Treffer bei Bild 10 |
 | Wurzelkriecher | `wurzelkriecher/Wurzelkriecher` | 404 | 4,7 x 2,5 x 3,1 | 9 | flach, 6 Wurzelbeine, Knospe schnappt (Treffer Bild 11) |
-| Waldräuber | `waldraeuber/Waldraeuber` | 280 | 2,3 x 5,9 x 1,7 | 8 | Bogen am linken Arm; Schuss Bild 14 bis 18 |
+| Waldräuber | `waldraeuber/Waldraeuber` | 280 | 2,3 x 5,9 x 1,7 | 8 | Bogen am linken Arm; Schuss Bild 14 bis 18 (`Hit` = Abschuss, Bild 14) |
 | Grauwolf | `grauwolf/Grauwolf` | 412 | 1,9 x 3,7 x 5,8 | 9 | Kiefer-Knochen; Biss Bild 10 |
 | Sporling | `sporling/Sporling` | 408 | 3,9 x 3,4 x 3,9 | 7 | Pilzhut-Knochen; Sporenstoß Bild 12 |
 | Hornkeiler (Elite) | `hornkeiler/Hornkeiler` | 616 | 4,1 x 4,5 x 7,3 | 9 | Hörner, Hauer; Ansturm-Pose Bild 10 |
@@ -113,7 +114,7 @@ Budget: Standard 800 Dreiecke und 15 Knochen, Elite 1 200. Die Clip-Längen steh
 Dateinamen ohne Umlaute (`waldraeuber`, `rindenwaechter`, `gluehwisp`) passen zu den Schlüsseln in `data/balance/forestMonsters.json`. Hitbox und Schwebehöhe setzt der Spielcode (gameplay-programmer) nach den Maßen oben.
 
 ## 6. Boss Urahn Knorrmahd
-`assets/models/bosses/knorrmahd/Knorrmahd.fbx` plus `_idle`, `_laufen`, `_angreifen`, `_sterben`, `_phasenwechsel`.
+`assets/models/bosses/knorrmahd/Knorrmahd.fbx` plus `_idle`, `_laufen`, `_angreifen`, `_sterben`, `_phasenwechsel` (Upload über JSON und `KeyframeSequence`, siehe Abschnitt 5; `Hit` bei Bild 38).
 - 2 836 Dreiecke (Budget 4 000), 16 Knochen, 19,8 x 27,1 x 10,6 Studs (Armspannweite 19,8; Arena-Mindestradius 40 bleibt frei).
 - Knochen: `Root`, `Hips`, `Chest`, `Head`, `Crown`, `Beard`, `ArmUp_R/L`, `ArmLow_R/L`, `LegUp_R/L`, `LegLow_R/L`, `Tendril_R/L`.
 - `angreifen` (Wurzelhieb, 70 Bilder = 2,3 s): Ausholen bis Bild 30 = **1,0 s Vorwarnung** wie im Boss-Dokument, Schlag Bild 38, Rückkehr bis 70. Bodenmarkierung muss ab Bild 0 sichtbar sein.
@@ -128,7 +129,10 @@ bash tools/art/blender/build_forest.sh              # alles (Kit, 10 Gegner, Bos
 blender -b --factory-startup -P tools/art/blender/forest_kit.py -- --only Waystone,Portal
 blender -b --factory-startup -P tools/art/blender/forest_enemies.py -- --only Grauwolf --no-preview
 blender -b --factory-startup -P tools/art/blender/boss_knorrmahd.py -- --no-preview
+blender -b --factory-startup -P tools/art/blender/forest_enemies.py -- --clips idle,laufen   # nur diese Clip-FBX
 .venv/Scripts/python tools/art/blender/check_fbx.py   # alle FBX gegen manifest.json prüfen
+blender -b --factory-startup -P tools/art/blender/export_anim_json.py    # Animationsdaten (JSON)
+blender -b --factory-startup -P tools/art/blender/check_anim_json.py     # JSON gegen Studio-Auszug und FBX
 ```
 Parameter nach `--`: `--only Name,Name`, `--no-preview`, `--out <Ordner>`. `--scale` gibt es nicht mehr: Es hätte die Skalierung auf die Wurzelknoten (Armature) gelegt. Ein Skript bricht mit Fehlercode ab, wenn Budget, Maße (Grundfläche/Höhe), Pivot (Unterkante, Mitte), Knochenzahl oder Knochengewichte verletzt sind oder die geschriebene FBX die Dateiprüfung nicht besteht (Einheit, Skalierung, Größe, eingebettete Textur, Pfade). `common.py` enthält Palette (`PALETTE`, nur hinten erweitern!), Mesher, Rig-/Animations-Helfer, Export, Vorschau-Render (Workbench) und Manifest.
 

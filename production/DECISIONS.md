@@ -12,6 +12,23 @@
 - Folgen:
 ```
 
+### D-0036 – Gegner-Modelle und Animationen baut jeder Client selbst
+- Datum: 2026-12-22
+- Entscheider: gameplay-programmer (Teilauftrag T-0051d, Bestätigung durch Teamlead offen)
+- Entscheidung:
+  - Der Server behält nur das unsichtbare Wurzelteil und meldet über Attribute, was zu sehen ist (Trefferzeitpunkt, Ziel, Tod). Modell, Drehung und Animation entstehen auf dem Client.
+  - Grund: keine Bones und Spuren im Netz, Animation nur in Sichtweite, Trefferzeit über die gemeinsame Serverzeit statt über die Netzverzögerung, Spiellogik und Trefferkörper unverändert.
+  - Folge: Was Modelle betrifft (Effekte, Sound am Körper), hängt am Client unter `Workspace.MonsterVisuals`, nicht am Server-Modell.
+- Betrifft: `design/tech/architecture.md` „Gegner-Modelle und Animationen“, T-0051
+
+### D-0035 – Wald-Dekoration: Wände bleiben als unsichtbare Blöcke, Requisiten ohne jede Spielwirkung
+- Datum: 2026-12-22
+- Entschieden von: systems-programmer (T-0051b); Werte sind Startwerte, der Mensch prüft sie im Playtest
+- Kontext: Kleine `#`-Gruppen sind laut Design Bäume; Kampf, Sichtlinie und Gegnerbewegung hängen an den Wand-Parts.
+- Entscheidung: Unter einem Baum bleibt die Wand in Größe, Kollision und Abfragen unverändert und wird nur unsichtbar. Alle Requisiten sind ohne Kollision, Abfragen und Touch. Regel rein und deterministisch in `DecorRules`, Werte in `data/world/layerDecor.json`, Budget 1400 je Ebene.
+- Verworfene Alternativen: Kollision am Baum-Mesh statt am Block (ändert Sichtlinien und Wege); Kit-Modell `Wall` (kein Zusammenfassen, eine Instanz je Feld); Dekoration auf dem Client (jeder Client müsste die unsichtbaren Wände selbst absichern).
+- Folgen: Zwischen Bäumen sieht man hindurch, kann aber nicht durchschießen; die Kamera wird dort nicht mehr vorgeschoben.
+
 ### D-0034 – Ebenenwechsel zu Fuß ist innerhalb eines Themas immer frei
 - Datum: 2026-12-22
 - Entschieden von: Teamlead (T-0053)

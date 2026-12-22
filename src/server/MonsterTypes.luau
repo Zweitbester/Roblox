@@ -43,6 +43,15 @@ export type Spawn = {
 	onDied: ((info: DeathInfo) -> ())?,
 }
 
+-- Modell des Gegners aus dem Kit (T-0051d, MonsterView); fehlt beim Platzhalter.
+export type View = {
+	headOffset: number, -- Studs von der Mitte des Wurzelteils bis zur Oberkante des Modells
+	hitSeconds: number?, -- Trefferzeit im Angriffs-Clip; nil ohne Clip
+	corpseSeconds: number, -- Dauer der Leiche; 0 = keine
+	hitAt: number?, -- os.clock() des zuletzt angekündigten Schadens
+	announcedFor: number?, -- lastStrikeAt der Pause, für die schon angekündigt wurde
+}
+
 export type Monster = {
 	id: number,
 	spec: Spawn,
@@ -52,6 +61,7 @@ export type Monster = {
 	root: BasePart,
 	humanoid: Humanoid,
 	barFill: Frame?,
+	view: View?,
 	level: number,
 	elite: boolean,
 	boss: boolean,

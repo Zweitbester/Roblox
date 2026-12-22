@@ -9,6 +9,8 @@
 -- kommt (mit und ohne Modell) eine unsichtbare Sperre über die ganze Gruppe dazu; sie trägt den Tag.
 -- Horte (T-0052): Liegt ein Kit-Modell vor, steht es nur auf einem Teil der Felder; die übrigen
 -- bekommen eine unsichtbare, getaggte Markierung (SpawnService braucht den Tag je Feld).
+-- Mit options.surfaces (Wald-Dekoration, T-0051b) bekommen Platzhalter je Feld ein anderes Aussehen; nur
+-- gleiches Aussehen wird zusammengefasst. Größe, Lage, Kollision und Abfragen ändern sich dadurch nicht.
 -- Tests: tests/KitImporter.spec.luau. Details: design/tech/architecture.md, Abschnitt „Modular-Kit“.
 
 local CollectionService = game:GetService("CollectionService")
@@ -27,11 +29,21 @@ export type Stats = {
 	kitNamesUsed: { [string]: number }, -- Bauteil-Name -> Anzahl aus dem Kit
 	placeholderNames: { [string]: number }, -- Bauteil-Name -> Anzahl Platzhalter
 	mergedAway: number, -- durch Zusammenfassen eingesparte Instanzen
+	surfaceSplits: number, -- zusätzliche Parts, weil verschiedenes Aussehen nicht zusammengefasst wird
+}
+
+-- Anderes Aussehen eines Platzhalters; key unterscheidet beim Zusammenfassen.
+export type Surface = {
+	key: string,
+	color: Color3,
+	material: Enum.Material,
+	transparency: number,
 }
 
 export type BuildOptions = {
 	merge: boolean?, -- true: Platzhalter benachbarter Felder zusammenfassen (Standard: aus)
 	origin: Vector3?, -- Versatz der Ebene (nur X/Z, T-0053); Standard: Mitte im Weltursprung
+	surfaces: ((cell: LevelParser.Cell, piece: KitMapping.Piece) -> Surface?)?, -- nil: Testaussehen
 }
 
 type PartStyle = {
@@ -225,6 +237,14 @@ local function makePlaceholder(
 	return part
 end
 
+local function applySurface(part: BasePart, surface: Surface?)
+	if surface ~= nil then
+		part.Color = surface.color
+		part.Material = surface.material
+		part.Transparency = surface.transparency
+	end
+end
+
 -- Unsichtbare Markierung eines Feldes ohne Modell: nur Name, Lage und Tag zählen.
 local function makeMarker(
 	piece: KitMapping.Piece,
@@ -373,6 +393,7 @@ function KitImporter.build(
 		kitNamesUsed = {},
 		placeholderNames = {},
 		mergedAway = 0,
+		surfaceSplits = 0,
 	}
 	-- Cache je Bauteil-Name; model = nil heißt: nachgeschlagen, kein Kit-Modell vorhanden.
 	local lookup: { [string]: { model: Instance? } } = {}
@@ -403,6 +424,10 @@ function KitImporter.build(
 	-- Zusammenzufassende Platzhalter: je Schlüssel ein Vorbild-Bauteil, dazu die Felder.
 	local mergeItems: { CellMerge.Item } = {}
 	local mergeTemplates: { [string]: KitMapping.Piece } = {}
+	local mergeSurfaces: { [string]: Surface } = {}
+	-- Dieselben Felder ohne Aussehen: Vergleichswert für stats.surfaceSplits.
+	local plainItems: { CellMerge.Item } = {}
+	local surfaceFor = if options ~= nil then options.surfaces else nil
 	-- Gruppen-Bauteile und Horte mit Modell: Felder je Bauteil-Name, gesetzt wird nach der Schleife.
 	local grouped: { [string]: GroupCells } = {}
 
@@ -428,6 +453,14 @@ function KitImporter.build(
 				continue
 			elseif merge and piece.mergeable and kitModel == nil then
 				local key = KitMapping.mergeKey(piece)
+				if surfaceFor ~= nil then
+					table.insert(plainItems, { column = cell.column, row = cell.row, key = key })
+					local surface = surfaceFor(cell, piece)
+					if surface ~= nil then
+						key = key .. "|" .. surface.key
+						mergeSurfaces[key] = surface
+					end
+				end
 				if mergeTemplates[key] == nil then
 					mergeTemplates[key] = piece
 				end
@@ -462,7 +495,11 @@ function KitImporter.build(
 					stats.fromKit += 1
 					countUp(stats.kitNamesUsed, piece.kitName)
 				else
-					instance = makePlaceholder(piece, piece.partName, x, z, edge, edge)
+					local placeholder = makePlaceholder(piece, piece.partName, x, z, edge, edge)
+					if surfaceFor ~= nil then
+						applySurface(placeholder, surfaceFor(cell, piece))
+					end
+					instance = placeholder
 					stats.placeholders += 1
 					countUp(stats.placeholderNames, piece.kitName)
 				end
@@ -485,6 +522,7 @@ function KitImporter.build(
 		local sizeZ = (rect.depth - margin) * config.cellSize
 
 		local part = makePlaceholder(piece, name, x, z, sizeX, sizeZ)
+		applySurface(part, mergeSurfaces[rect.key])
 		tagInstance(part, piece.tag)
 		part.Parent = folder
 		stats.parts += 1
@@ -492,6 +530,9 @@ function KitImporter.build(
 		countUp(stats.placeholderNames, piece.kitName)
 	end
 	stats.mergedAway = #mergeItems - #rects
+	if surfaceFor ~= nil then
+		stats.surfaceSplits = #rects - #CellMerge.merge(plainItems, config.mergeMaxCells)
+	end
 
 	for kitName, entry in grouped do
 		local piece = entry.piece

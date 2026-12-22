@@ -18,6 +18,7 @@ UNIT_SCALE_FACTOR = 1.0  # FBX-Einheit je Stud; siehe export_fbx in common.py
 SCALE_TOLERANCE = 1e-4
 SIZE_TOLERANCE = 0.01  # Studs; manifest.json ist auf 2 Stellen gerundet
 TEXTURE_NAME = "forest_palette.png"
+LOOP_TOLERANCE = 0.01  # Grad bzw. Studs zwischen erstem und letztem Schlüssel
 
 
 # ------------------------------------------------------------------ Binärformat
@@ -208,10 +209,20 @@ def inspect(path: Path) -> dict:
     }
 
 
-def check(path: Path, size_studs) -> list[str]:
-    """Gibt die Liste der Verstöße zurück (leer = in Ordnung)."""
+def check(path: Path, size_studs, loop: bool = False) -> list[str]:
+    """Gibt die Liste der Verstöße zurück (leer = in Ordnung). `loop`: Kurven müssen sich schließen."""
     r = inspect(path)
     errors = []
+    if loop:
+        if not r["curves"]:
+            errors.append("Schleife ohne Animationskurven")
+        for (channel, bone), values in r["curves"].items():
+            for axis, keys in values.items():
+                gap = keys[-1] - keys[0]
+                if channel == "R":  # Grad: eine volle Umdrehung ist dieselbe Lage
+                    gap = (gap + 180) % 360 - 180
+                if abs(gap) > LOOP_TOLERANCE:
+                    errors.append(f"Schleife offen: {bone} {channel}.{axis} um {gap:.3f}")
     if abs(r["unitScale"] - UNIT_SCALE_FACTOR) > SCALE_TOLERANCE:
         errors.append(f"UnitScaleFactor {r['unitScale']} statt {UNIT_SCALE_FACTOR}")
     if any(abs(s - 1.0) > SCALE_TOLERANCE for s in r["nodeScale"]):
@@ -239,8 +250,16 @@ def main() -> None:
     on_disk = {p.relative_to(root).as_posix() for p in root.rglob("*.fbx")}
     failures = [f"{f}: nicht im Manifest" for f in sorted(on_disk - set(listed))]
     failures += [f"{f}: Datei fehlt" for f in sorted(set(listed) - on_disk)]
+    loops = {
+        f
+        for entry in manifest.values()
+        for clip, info in entry.get("clips", {}).items()
+        if info["loop"]
+        for f in entry["files"]
+        if f.endswith(f"_{clip}.fbx")
+    }
     for f in sorted(on_disk & set(listed)):
-        failures += [f"{f}: {e}" for e in check(root / f, listed[f])]
+        failures += [f"{f}: {e}" for e in check(root / f, listed[f], f in loops)]
     print(f"{len(on_disk)} FBX geprüft, {len(failures)} Verstöße")
     for line in failures:
         print("  " + line)

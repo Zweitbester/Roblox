@@ -565,7 +565,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: level-designer (Dekorationsregel), gameplay-programmer (Gegner, Boss, Animationen), technical-artist (Import-Einstellungen)
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 848 bestanden, im Bild geprüft; CI offen (Push). 54 Uploads fertig (inkl. 5 Knorrmahd-Animationen, Freigabe Mensch 2026-12-22), IDs in assets/models/anims/asset-ids.json. Handy-Leistung Ebene 2 und 6 im Playtest T-0032
 - Abhängig von: T-0049, Import der Gegner-Modelle und Animationen in Studio (D-0030)
 - Kontext lesen: `design/art/forest-kit.md`, D-0030, D-0031, `production/handoffs/import-dornenhase.md`
 - Ziel: Bäume, Büsche, Steine und Pilze in den Wald-Ebenen; Gegner und Knorrmahd mit Modell statt Platzhalter, Animationen für Stehen, Laufen, Angreifen, Sterben
@@ -585,7 +585,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer (Architektur, Server), gameplay-programmer (Auslöser), level-designer (Rand)
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 814 bestanden, alle Übergänge 1 bis 10 zu Fuß, Rand, Sturz und Portal-Hinweis geprüft (2026-12-22); CI offen. Im Abnahme-Playtest: Handy-Leistung, 2 Spieler in verschiedenen Ebenen, Kampf nahe am Kartenrand
+- Status: erledigt (CI grün für 27554b5, Studio: 814 bestanden). Im Abnahme-Playtest: Handy-Leistung, 2 Spieler in verschiedenen Ebenen, Kampf nahe am Kartenrand
 - Abhängig von: T-0052
 - Kontext lesen: `design/world/world-plan.md`, `design/tech/architecture.md`, `data/world/places.json`, `src/server/LevelBuilder.server.luau`
 - Ziel: Kein Code liest heute `ExitUp`/`ExitDown`, und der Server baut immer nur eine Ebene (`buildLayer`). An den Ausgängen ist der Rand offen, man fällt aus der Welt. Festlegen und umsetzen, wie Spieler zwischen den 10 Wald-Ebenen wechseln (Server prüft Freischaltung), Rand gegen Herunterfallen sichern

@@ -144,6 +144,7 @@ Ebene -> Typ -> Level-Datei als Daten; rein geprüft von `ReplicatedStorage.Shar
 - Koordinaten: Mitte des Rasters = Versatz der Ebene (X/Z; bei nur einer Ebene der Weltursprung). Spalte nach rechts = +X, Reihe nach unten = +Z. Oberkante des Bodens bei Y = 0.
 - Die Bauteile je Feld bestimmt `KitMapping`, gebaut werden sie vom `KitImporter` (nächster Abschnitt). Der Importer fasst Platzhalter zusammen (`{ merge = true }`). Der Output meldet je Ebene `Level "…" (Ebene n, Typ t) gebaut: B x H Felder, N Bauteile (K aus dem Kit, P Platzhalter, G durch Zusammenfassen gespart), S Sammelstellen.` und am Ende `Welt steht (…): E Ebenen, N Bauteile, I Instanzen, T s Bauzeit über F Frames.`
 - Steuerung der Figur: Roblox-Standard (keine eigene Steuerung).
+- Danach je Ebene die Wald-Dekoration (Abschnitt „Wald-Dekoration“).
 
 ### Modular-Kit (T-0020)
 **Zuordnung (`ReplicatedStorage.Shared.KitMapping`, rein):** `KitMapping.piecesFor(cell, config)` liefert je Feld die Bauteile von unten nach oben als `Piece`: `kitName` (Name im Kit), `partName` (Name der Instanz, z. B. `Wall_3_4`), `role` (`floor`, `structure`, `water`, `marker`, `spawn`), `style` (Platzhalter-Aussehen), `tag` (CollectionService-Tag, nur Markierungen), `bottom` (Y der Unterkante, Bodenoberkante = 0), `height`, `footprint` (Anteil der Feldkante), `namePrefix` (Namensanfang), `mergeable` (darf mit Nachbarfeldern zusammengefasst werden), `grouped` (ein Kit-Modell je zusammenhängender Gruppe: Portal, Themen-Tor), `barrier` (Sperre über die Gruppe: Themen-Tor), `sparse` (Kit-Modell nur auf einem Teil der Felder: Hort). `grouped` sind auch die Ausgänge `ExitDown`/`ExitUp` (T-0052). `KitMapping.mergeKey(piece)` ist der Schlüssel fürs Zusammenfassen (Bauteil, Stil, Höhenlage, Größe). `KitMapping.kitNames()` liefert alle 24 Bauteil-Namen sortiert (Bestellliste für den 3d-artist): `Floor`, `Wall`, `Block1` bis `Block9`, `PlayerSpawn`, `Water`, `WaterBed`, `ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`, `Portal`, `ThemeGate`, `BossArena`, `GatherNode`. Zeichen-zu-Bauteil-Tabelle: `design/levels/legend.md`.
@@ -184,6 +185,55 @@ Zeichen `G` (`gatherNode`, Bauteil `GatherNode`, Tag `GatherNode`, je Feld ein P
 - Instanzbudget (`design/art-style.md` Abschnitt 8: Ziel 5000, Grenze 8000): Einzeln gebaut kostet ein Feld bis zu zwei Instanzen (Boden plus Aufbau, Wasser: Bett plus Fläche); eine volle 64 × 64-Ebene käme auf rund 5000. Mit Zusammenfassen kosten Böden nur wenige Parts (je höchstens 16 × 16 Felder). Schlechtester Fall ohne Wasser: ein Part je Feld mit Aufbau plus wenige Böden, also unter 4200; jedes Wasserfeld kostet bis zu zwei Instanzen, wenn es nicht an Nachbarwasser grenzt. Gemessen (Python-Nachbau, gleiches Verfahren): `data/levels/probeebene.txt` (64 × 64, Wald mit 10 % Bäumen, Teichen, Hügeln, Hort) 4991 Instanzen einzeln, 402 zusammengefasst. Die Studio-Tests `KitImporter.spec` prüfen die Grenze (unter 5000) für diese Ebene und eine Zufallsebene.
 - Mit **Kit-Modellen** zählt wieder jedes Feld einzeln (Modelle werden nicht zusammengefasst): Der 3d-artist liefert für große Flächen bei Bedarf Mehrfeld-Module (z. B. `Floor` über mehrere Felder ist heute nicht vorgesehen) oder der Importer bekommt eine Regel dafür. Bis dahin: Bauteile, die als Kit-Modell vorliegen, auf wenige Typen beschränken (Wand, Block) und `Floor` als Platzhalter lassen, oder Modelle erst nach Messung im Playtest einführen. Offener Punkt, Messung durch den Menschen.
 - Das Level wird nur beim Serverstart gebaut, nicht bei Rojo-Live-Sync neu.
+
+## Wald-Dekoration (T-0051b)
+
+Macht aus den grauen Platzhaltern einen Wald, ohne eine Spielregel zu ändern (D-0035). Drei Teile:
+
+| Teil | Ort | Aufgabe |
+|---|---|---|
+| `DecorRules` (rein) | `src/shared/` | Plan je Level: Aussehen je Feld, Platz jeder Requisite, Dächer |
+| `ForestDecorator` | `src/server/` | Stile als `KitImporter.Surface`, Klonen der Requisiten, Dächer |
+| `layerDecor.json` | `data/world/` | alle Werte: Grenzen, Maßstäbe, Stile, Wandarten, je Level Farben, Baumarten, Dichten, Zonen |
+
+**Schnittstellen**
+- `DecorRules.readConfig(raw): (Config?, string?)`; `DecorRules.plan(level, config, context): Plan?` mit `context = { layer, levelName, cellSize, wallHeight, arrivalDistanceCells, reserved, available }`; `nil`, wenn das Level keinen Eintrag hat (Testwelt) oder kein einziges Modell vorhanden ist. `DecorRules.styleFor(plan, cell, kitName): string?`, `DecorRules.hash(layer, column, row, salt): number`.
+- `ForestDecorator.props(folder?)` (Standard `ReplicatedStorage.Kit.props`), `.available`, `.surfaces(config)`, `.surfaceFunction(plan, surfaces)`, `.build(plan, props, surfaces, origin, pause?): Folder` (Name `Decor`, der LevelBuilder hängt ihn in `Layer_NN`).
+- `KitImporter.BuildOptions.surfaces(cell, piece): Surface?` (`key`, `color`, `material`, `transparency`) gilt nur für Platzhalter. Zusammengefasst wird nur gleiches Aussehen; `Stats.surfaceSplits` zählt die zusätzlichen Parts.
+
+**Deterministisch:** Jede Wahl kommt aus `hash(Ebene, Spalte, Reihe, Zweck)`. Kein Zufall zur Laufzeit.
+
+**Wandfelder `#`:** zuerst die erste passende Zone der Ebene (`house`, `palisade`, `rock`, `roots`, `tent`, `tree`; Rechteck `c0/r0/c1/r1` oder Kreis `column/row/radius`, 1-basiert), sonst am Kartenrand `border`, sonst Gruppen bis `treeGroupMaxCells` Felder als Bäume, größere als Fläche `wall` (`forest`, `forestLight`, `forestDark`, `rock`, `hedge`, `canopy`). Baumfeld: Die Wand bleibt unverändert und wird nur unsichtbar (`Transparency` 1), darauf steht ein Baum, am begehbaren Rand ein Busch (`underbrushShare`). Ohne Baum-Modell oder über dem Budget bleibt das Feld sichtbar. Flächen bekommen Farbe und Material, Bäume oder Büsche obenauf (nur bis `topReachCells` Felder vom begehbaren Feld), Moos- und Randstreifen (je Kantenstück bis `maxRunCells` Felder, nur `Size.X` gestreckt). Haus-Zonen bekommen ein Satteldach aus zwei `WedgePart`. Ändert sich ein Level (`make_waldebenen.py`), sind die Zonen mitzupflegen.
+
+**Boss-Arena:** In dekorierten Ebenen sind die Platzhalter `BossArena_*` unsichtbar (`Transparency` 1); Größe, Lage, Kollision, Abfragen und Tag bleiben, `BossService` findet sie wie vorher. Der Boden darunter bekommt den Stil `arenaFloor` der Ebene (Erdton, weder Rot noch Violett, damit die Angriffswarnungen klar bleiben). Ohne Dekorationsplan (Testwelt, keine Modelle) bleibt die Markierung sichtbar.
+
+**Bodendeko:** nur auf Feldern `.`, höchstens eine Requisite je Feld, nicht in `clear`-Zonen und nicht im Umkreis `keepOutCells` (Quadrat) um `P R W M H G < > O T B`, die Ankunftsfelder (`LayerArrival`) und Händler/Werkbänke. `free` = überall, `edge` = an einer Wand, `big` = an einer Wand und nur, wo in beiden Achsen mindestens drei freie Felder am Stück liegen.
+
+**Keine Spielwirkung:** Alle Requisiten und Dächer haben `CanCollide`, `CanQuery`, `CanTouch` aus (die Modelle selbst bringen bei Bäumen, Steinen, Stumpf und Stamm Kollision mit, sie wird abgeschaltet). Wände, Blöcke, Böden und Wasser behalten Größe, Lage, Kollision und Abfragen; Sichtlinien, `groundHeight`, Gegnerbewegung und Skill-Strahlen sehen dasselbe wie vorher. Einziger Nebeneffekt: Die Roblox-Kamera wird von unsichtbaren Wänden nicht mehr vorgeschoben (nur Darstellung).
+
+**Budget** je Ebene (`limits.maxInstancesPerLayer` 1400, Vorgabe 1500 samt Aufteilung), Rangfolge: Baumfelder, Dächer, Bodendeko (höchstens `maxFloorDecor`), Bäume auf Flächen, Unterholz, Streifen; knapp wird gleichmäßig ausgedünnt. Python-Nachbau (2026-12-22), zusätzliche Instanzen Ebene 1 bis 10: 697, 1397, 787, 143, 441, 1393, 604, 905, 153, 777; Welt zusammen rund 11 500. Der LevelBuilder meldet je Ebene `Deko Ebene n: … zusätzliche Instanzen (…)`.
+
+**Fehlerfall:** Ungültige `layerDecor.json` oder unbekanntes Material: Warnung, die Welt wird ohne Dekoration gebaut.
+
+## Gegner-Modelle und Animationen (T-0051d)
+
+Der Server rechnet weiter mit dem Wurzelteil (`HumanoidRootPart`, Größe aus `combat.json`): Bewegung, Reichweite, Treffer, Zielwahl. Mit Kit-Modell ist es unsichtbar, und **jeder Client** stellt das Modell darauf (D-0036).
+
+| Teil | Ort | Aufgabe |
+|---|---|---|
+| `monsterVisuals.json` | `data/world/` | je Gegner-Kennung `model`, `scale`, `clips` (`id`, `lengthSeconds`, `hitSeconds`, `studsPerSecond`); `settings` (Sichtweiten, Tempogrenzen, Haltezeit der Leiche, Aura) |
+| `MonsterVisualRules` (rein) | `src/shared/` | `load`, `detail`, `baseClip`, `walkRate`, `attackPlan`, `anticipate`, `atTick`, `yawFor`, `turn`, `corpseSeconds` |
+| `MonsterView` | `src/server/` | `attach`, `announce`, `announceCast`, `anticipateStrike`, `strike`, `cancelAttack`, `setTarget`, `toCorpse`; Zustand in `Monster.view` |
+| `MonsterViews` / `MonsterVisuals.client` | `src/client/` | Klon aus `Kit.enemies` in `Workspace.MonsterVisuals`, Lage je Bild (`BulkMoveTo`), Spuren, Aura |
+
+**Attribute am Gegner-Modell (Server → Client):** `Visual`, `VisualScale`, `HeadOffset` (Kopf über der Mitte des Wurzelteils), `AttackHitAt` (Serverzeit des Schadens, `GetServerTimeNow`), `Target` (UserId), `Hidden` (Hinterhalt), `Died` (Leiche); dazu wie bisher `Phase`, `Elite`, `Boss`.
+
+- **Fehlende Daten:** Ohne Eintrag oder Kit-Modell bleibt der Platzhalter (Test-Puppen). Ohne `id` bleibt der Clip aus; der Server warnt einmal beim Start. Neue IDs nur in `monsterVisuals.json` nachtragen.
+- **Trefferzeit:** Vorwarnung mit Tempo `hitSeconds / Vorwarnzeit` (begrenzt; ist sie zu lang, beginnt der Clip später). Fähigkeiten wirken im KI-Takt (0,25 s), deshalb zählt der erste Takt nach Ablauf. Der Basisschlag hat keine Vorwarnung: Er wird aus der laufenden Pause vorhergesagt. Nur der erste Schlag eines Kampfes beginnt direkt am Treffer. Der Schaden selbst ändert sich nicht.
+- **Blickrichtung:** Vorderseite +Z (D-0031) in Laufrichtung, im Stand zum `Target`. Nur Darstellung.
+- **Tod:** Der Gegner ist für alle Regeln sofort weg (`onDied`, Erfahrung, Respawn wie bisher). Das Server-Modell bleibt ohne `CombatId`, Kollision und Abfragen für Clip-Länge plus `corpseHoldSeconds` stehen; ohne Sterbe-Clip verschwindet es sofort.
+- **Kosten:** 1 Server-Part je Gegner wie bisher; je Client 1 MeshPart, höchstens 4 geladene Spuren (Boss 5), erst bei Bedarf. Modell bis 450 Studs, Animation bis 120 Studs (`art-style.md`). Schlafende Ebenen haben keine Gegner, also auch keine Modelle.
+- **Mausziel:** Das Client-Modell trägt `CombatId` und ist auf dem Client abfragbar; Reichweite und Sichtlinie prüft weiter der Server.
 
 ## Ebenen im selben Server (T-0053)
 
@@ -522,7 +572,7 @@ Der Client sendet nur die Absicht (`AttackIntent(targetId)`); der Server entsche
 | `Shared.CombatRules` (rein) | `load`, `attackRange`, `checkAttack` (Codes `ok`, `dead`, `noTarget`, `cooldown`, `outOfRange`, `blocked`), `resolveHit` (Würfe als Argument: Treffer/Streiftreffer/Krit, Schutz, Rundung), `playerAttacker`/`playerDefender`, `monsterAttacker`/`monsterDefender`, `monsterXp` |
 | `Shared.MonsterAI` (rein) | Zustandsautomat `idle → chase → attack`, `return → idle`; Eingabe Abstände und Zeit, Ausgabe Zustand und Aktion |
 | `Shared.CombatTargeting` (rein) | Zielhilfe: nächster Gegner im 60°-Kegel in Reichweite (nur Vorschlag des Clients) |
-| `Server.CombatService` | Handler `AttackIntent`, Platzhalter-Gegner (Humanoid, Server-Physik), Lebenspunkte-Abgleich des Spielers, `onEvent`-Hooks |
+| `Server.CombatService` | Handler `AttackIntent`, Gegner (Wurzelteil mit Humanoid, Server-Physik; Aussehen siehe „Gegner-Modelle und Animationen“), Lebenspunkte-Abgleich des Spielers, `onEvent`-Hooks |
 | `Client.CombatInput` / `CombatNumbers` | ContextActionService (Linksklick, RT, Touch-Knopf), Schadenszahlen |
 
 - Prüfung auf dem Server in dieser Reihenfolge: Charakter vorhanden, Figur lebt, Ziel existiert und lebt, Abklingzeit (Serverzeit, 0,1 s Toleranz), Reichweite (+4 Studs), Sichtlinie (Raycast gegen `Workspace.Level`). Abgelehnte Absichten ändern nichts; außer bei `cooldown` bekommt der Client `AttackRejected`.

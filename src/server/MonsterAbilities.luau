@@ -15,6 +15,7 @@ local DerivedStats = require(ReplicatedStorage.Shared.DerivedStats)
 local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
 local SkillGeometry = require(ReplicatedStorage.Shared.SkillGeometry)
 local MonsterTypes = require(script.Parent.MonsterTypes)
+local MonsterView = require(script.Parent.MonsterView)
 local Telegraph = require(script.Parent.Telegraph)
 
 type Monster = MonsterTypes.Monster
@@ -76,6 +77,7 @@ function MonsterAbilities.cancel(monster: Monster): ()
 	monster.cancelTelegraph = nil
 	monster.cast = nil
 	monster.castAbility = nil
+	MonsterView.cancelAttack(monster)
 end
 
 -- Unterbrechen (Fußtritt): nur Zauber normaler Gegner. Rückgabe: Id der unterbrochenen Fähigkeit oder nil.
@@ -470,6 +472,7 @@ local function startCast(
 		runReposition(host, monster, ability, ctx)
 		return
 	end
+	MonsterView.announceCast(monster, windup, host.combat.monster.thinkIntervalSeconds)
 	if windup > 0 then
 		showTelegraph(host, monster, ability, windup)
 	else
@@ -584,6 +587,7 @@ function MonsterAbilities.basicStrike(
 			monster.castPosition = monster.root.Position
 			monster.humanoid:MoveTo(monster.root.Position)
 			showTelegraph(host, monster, pseudo, windup)
+			MonsterView.announceCast(monster, windup, host.combat.monster.thinkIntervalSeconds)
 			return true
 		end
 	end
@@ -593,6 +597,7 @@ function MonsterAbilities.basicStrike(
 	then
 		return false
 	end
+	MonsterView.strike(monster, now, host.combat.monster.thinkIntervalSeconds)
 	local projectile = ForestRules.abilityOfKind(monster.def, "projectile")
 	if projectile then
 		fireProjectile(host, monster, projectile, ctx)

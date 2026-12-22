@@ -2,7 +2,7 @@
 
 Aufruf der Skripte (headless):
     blender -b --factory-startup -P tools/art/blender/<skript>.py -- [--only Name,Name] [--no-preview]
-                                                                      [--out <Ordner>]
+                                                                      [--out <Ordner>] [--clips idle,laufen]
 
 Konventionen (Details: design/art/forest-kit.md):
 - 1 Blender-Einheit = 1 Stud. Z ist oben. Die Figur blickt nach +Y, +X ist ihre rechte Seite.
@@ -114,11 +114,15 @@ class Args:
         self.only: set[str] | None = None
         self.preview = True
         self.out = DEFAULT_OUT
+        self.clips: set[str] | None = None  # nur diese Clip-FBX neu schreiben (Mesh, Vorschau, Manifest bleiben)
         i = 0
         while i < len(argv):
             a = argv[i]
             if a == "--only":
                 self.only = set(argv[i + 1].split(","))
+                i += 1
+            elif a == "--clips":
+                self.clips = set(argv[i + 1].split(","))
                 i += 1
             elif a == "--no-preview":
                 self.preview = False
@@ -507,21 +511,47 @@ def wave(
     loc_off=(0, 0, 0),
     steps: int = 8,
 ):
-    """Sinus-Schlüsselbilder (Schleife): Wert = Offset + Amplitude * sin(2*pi*(t*cycles + phase)).
-    Winkel in Grad um die Welt-Achsen der Ruhepose, Verschiebung in Studs."""
+    """Sinus-Schlüsselbilder: Wert = Offset + Amplitude * sin(2*pi*(t*cycles + phase)).
+    Winkel in Grad um die Welt-Achsen der Ruhepose, Verschiebung in Studs.
+
+    In Schleifen-Clips werden alle Wellen eines Knochens addiert und auf jedem Bild berechnet
+    (`resolve_keys`); `steps` gilt nur für Clips ohne Schleife."""
+    spec = (frames, cycles, tuple(rot), tuple(loc), phase, tuple(rot_off), tuple(loc_off))
     keys = []
     n = steps * cycles
     for i in range(n + 1):
-        t = i / n
-        s = math.sin(2 * math.pi * (t * cycles + phase))
-        keys.append(
-            (
-                bone,
-                round(t * frames),
-                tuple(rot_off[k] + rot[k] * s for k in range(3)),
-                tuple(loc_off[k] + loc[k] * s for k in range(3)),
-            )
-        )
+        frame = round(i / n * frames)
+        key = WaveKey((bone, frame, *_wave_value(spec, i / n)))
+        key.spec = spec
+        keys.append(key)
+    return keys
+
+
+class WaveKey(tuple):
+    """(Knochen, Bild, Drehung, Verschiebung) und zusätzlich die Parameter der Welle (`spec`)."""
+
+    spec: tuple
+
+
+def _wave_value(spec: tuple, t: float):
+    _frames, cycles, rot, loc, phase, rot_off, loc_off = spec
+    s = math.sin(2 * math.pi * (t * cycles + phase))
+    return (
+        tuple(rot_off[k] + rot[k] * s for k in range(3)),
+        tuple(loc_off[k] + loc[k] * s for k in range(3)),
+    )
+
+
+def spin(bone, frames_degrees):
+    """Gleichmäßige Drehung um die Hochachse: [(Bild, Grad)], dazwischen linear, ein Schlüssel je Bild.
+
+    Einzelne weit auseinander liegende Schlüssel reichen nicht: 360 Grad sind als Drehung dasselbe wie 0.
+    """
+    keys = []
+    for (f0, a0), (f1, a1) in zip(frames_degrees, frames_degrees[1:]):
+        for f in range(f0 if not keys else f0 + 1, f1 + 1):
+            angle = a0 + (a1 - a0) * (f - f0) / (f1 - f0)
+            keys.append((bone, f, (0, 0, angle), (0, 0, 0)))
     return keys
 
 
@@ -547,8 +577,48 @@ class Clip:
         self.loop = loop
 
 
-def apply_clip(rig_obj, clip: Clip) -> None:
-    """Legt eine Action für den Clip an und setzt sie auf das Rig."""
+def resolve_keys(clip: Clip) -> list:
+    """Schlüsselbilder je Knochen ohne widersprüchliche Einträge.
+
+    Jedes Schlüsselbild setzt Drehung und Verschiebung. Zwei Quellen auf demselben Knochen würden sich
+    daher gegenseitig überschreiben (Ruckeln). In Schleifen werden Wellen addiert, alles andere ist ein Fehler.
+    """
+    label = f"{clip.name}: Knochen"
+    specs: dict = {}
+    for k in clip.keys:
+        if isinstance(k, WaveKey):
+            specs.setdefault(k[0], {})[id(k.spec)] = k.spec
+    other = [k for k in clip.keys if not isinstance(k, WaveKey)]
+    if clip.loop:
+        keys = list(other)
+        for bone, waves in specs.items():
+            if any(k[0] == bone for k in other):
+                raise ValueError(f"{label} {bone} hat Welle und Einzelschlüssel")
+            if any(spec[0] != clip.frames for spec in waves.values()):
+                raise ValueError(f"{label} {bone}: Welle passt nicht zur Clip-Länge")
+            for f in range(clip.frames + 1):
+                values = [_wave_value(spec, f / clip.frames) for spec in waves.values()]
+                rot = tuple(sum(v[0][i] for v in values) for i in range(3))
+                loc = tuple(sum(v[1][i] for v in values) for i in range(3))
+                keys.append((bone, f, rot, loc))
+    else:
+        for bone, waves in specs.items():
+            if len(waves) > 1:
+                raise ValueError(f"{label} {bone} hat mehrere Wellen (nur in Schleifen addierbar)")
+        keys = list(clip.keys)
+    seen: dict = {}
+    for bone, frame, rot, loc in keys:
+        if seen.setdefault((bone, frame), (rot, loc)) != (rot, loc):
+            raise ValueError(f"{label} {bone}: Bild {frame} zweimal mit verschiedenen Werten")
+    return keys
+
+
+def apply_clip(rig_obj, clip: Clip, merge: bool = True) -> None:
+    """Legt eine Action für den Clip an und setzt sie auf das Rig.
+
+    `merge=False` setzt die Schlüssel ungeprüft in Listenreihenfolge (Stand vor dem T-0051a-Nachtrag);
+    das braucht nur check_anim_json.py für den Vergleich mit dem Studio-Auszug.
+    """
     rig_obj.animation_data_create()
     # Ruhepose
     for pb in rig_obj.pose.bones:
@@ -557,7 +627,8 @@ def apply_clip(rig_obj, clip: Clip) -> None:
         pb.location = (0, 0, 0)
     action = bpy.data.actions.new(f"{rig_obj.name}_{clip.name}")
     rig_obj.animation_data.action = action
-    for bone_name, frame, rot, loc in sorted(clip.keys, key=lambda k: (k[0], k[1])):
+    keys = resolve_keys(clip) if merge else clip.keys
+    for bone_name, frame, rot, loc in sorted(keys, key=lambda k: (k[0], k[1])):
         pb = rig_obj.pose.bones[bone_name]
         m3 = pb.bone.matrix_local.to_3x3()
         r_world = Euler([math.radians(a) for a in rot], "XYZ").to_matrix()
@@ -845,8 +916,11 @@ def run_creature(
     if errors:
         return f"{name}: " + "; ".join(errors)
     files = []
-    export_fbx(out / f"{name}.fbx", [rig_obj, mesh_obj])
-    files.append(f"{subdir}/{folder}/{name}.fbx")
+    if args.clips is None:
+        export_fbx(out / f"{name}.fbx", [rig_obj, mesh_obj])
+        files.append(f"{subdir}/{folder}/{name}.fbx")
+    else:
+        clips = [c for c in clips if c.name in args.clips]
     for clip in clips:
         apply_clip(rig_obj, clip)
         export_fbx(out / f"{name}_{clip.name}.fbx", [rig_obj, mesh_obj], anim=True)
@@ -856,6 +930,8 @@ def run_creature(
         errors += [f"{f}: {e}" for e in check_fbx.check(args.out / f, measured["sizeStuds"])]
     if errors:
         return f"{name}: " + "; ".join(errors)
+    if args.clips is not None:
+        return None
     clear_pose(rig_obj)
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)

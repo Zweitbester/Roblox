@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "source": "T-0051d (gameplay-programmer). Schlüssel = Gegner-Kennung aus forestMonsters.json bzw. bosses.json. IDs aus assets/models/anims/asset-ids.json, Längen und Trefferzeiten aus assets/models/anims/<Name>_<clip>.json.",
+  "note": "model = Name in ReplicatedStorage.Kit.enemies. scale = Größe des Modells; Elite kommt dazu (encounters.json, model.eliteScale). clips: ohne id bleibt der Clip aus (das Modell steht dann). studsPerSecond = Lauftempo, bei dem der Clip mit Tempo 1 läuft (Annahme: Grundtempo des Gegners).",
+  "settings": {
+    "showWithinStuds": 450,
+    "animateWithinStuds": 120,
+    "rangeHysteresisStuds": 10,
+    "moveStartStudsPerSecond": 1,
+    "moveStopStudsPerSecond": 0.4,
+    "maxMoveStudsPerSecond": 60,
+    "walkRateMin": 0.5,
+    "walkRateMax": 2,
+    "attackRateMin": 0.35,
+    "attackRateMax": 1.5,
+    "turnDegreesPerSecond": 540,
+    "fadeSeconds": 0.15,
+    "corpseHoldSeconds": 1.5,
+    "revealedTransparency": 0.5,
+    "auraColor": [180, 85, 255]
+  },
+  "monsters": {
+    "dornenhase": {
+      "model": "Dornenhase",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 107662353949043, "lengthSeconds": 2.0 },
+        "laufen": { "id": 136147507410975, "lengthSeconds": 0.8, "studsPerSecond": 14 },
+        "angreifen": { "id": 121977741269245, "lengthSeconds": 0.8, "hitSeconds": 0.3333 },
+        "sterben": { "id": 87934252153504, "lengthSeconds": 1.3333 }
+      }
+    },
+    "wurzelkriecher": {
+      "model": "Wurzelkriecher",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 86749515808130, "lengthSeconds": 2.0 },
+        "laufen": { "id": 86811770025948, "lengthSeconds": 0.6667, "studsPerSecond": 10 },
+        "angreifen": { "id": 107857931264444, "lengthSeconds": 0.7333, "hitSeconds": 0.3667 },
+        "sterben": { "id": 128447522480402, "lengthSeconds": 0.9333 }
+      }
+    },
+    "waldraeuber": {
+      "model": "Waldraeuber",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 83240595096466, "lengthSeconds": 2.0 },
+        "laufen": { "id": 85193726869466, "lengthSeconds": 0.8, "studsPerSecond": 13 },
+        "angreifen": { "id": 140079827098318, "lengthSeconds": 0.9333, "hitSeconds": 0.4667 },
+        "sterben": { "id": 129743962216088, "lengthSeconds": 1.4667 }
+      }
+    },
+    "grauwolf": {
+      "model": "Grauwolf",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 114597022343235, "lengthSeconds": 2.0 },
+        "laufen": { "id": 76271260393972, "lengthSeconds": 0.8, "studsPerSecond": 16 },
+        "angreifen": { "id": 105114088650557, "lengthSeconds": 0.8, "hitSeconds": 0.3333 },
+        "sterben": { "id": 77886367595319, "lengthSeconds": 1.3333 }
+      }
+    },
+    "sporling": {
+      "model": "Sporling",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 121168783514374, "lengthSeconds": 2.0 },
+        "laufen": { "id": 77188452287370, "lengthSeconds": 0.7333, "studsPerSecond": 11 },
+        "angreifen": { "id": 85521267293409, "lengthSeconds": 0.8667, "hitSeconds": 0.4 },
+        "sterben": { "id": 128977719754790, "lengthSeconds": 0.9333 }
+      }
+    },
+    "hornkeiler": {
+      "model": "Hornkeiler",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 121635546189082, "lengthSeconds": 2.0 },
+        "laufen": { "id": 124710060715023, "lengthSeconds": 0.8, "studsPerSecond": 12 },
+        "angreifen": { "id": 104794401402992, "lengthSeconds": 0.8, "hitSeconds": 0.3333 },
+        "sterben": { "id": 123485898413935, "lengthSeconds": 1.3333 }
+      }
+    },
+    "baumhexe": {
+      "model": "Baumhexe",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 127332067432728, "lengthSeconds": 2.0 },
+        "laufen": { "id": 135738321569508, "lengthSeconds": 0.9333, "studsPerSecond": 10 },
+        "angreifen": { "id": 115789358226893, "lengthSeconds": 1.0, "hitSeconds": 0.6 },
+        "sterben": { "id": 70604095152161, "lengthSeconds": 1.5333 }
+      }
+    },
+    "nachtkauz": {
+      "model": "Nachtkauz",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 133113013396965, "lengthSeconds": 1.3333 },
+        "laufen": { "id": 102246787355630, "lengthSeconds": 0.5333, "studsPerSecond": 18 },
+        "angreifen": { "id": 94243285722716, "lengthSeconds": 0.7333, "hitSeconds": 0.3667 },
+        "sterben": { "id": 74748805176646, "lengthSeconds": 1.2 }
+      }
+    },
+    "rindenwaechter": {
+      "model": "Rindenwaechter",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 83365312718883, "lengthSeconds": 2.0 },
+        "laufen": { "id": 120902026754447, "lengthSeconds": 0.8, "studsPerSecond": 8 },
+        "angreifen": { "id": 104596959735362, "lengthSeconds": 1.1333, "hitSeconds": 0.6667 },
+        "sterben": { "id": 76617610449009, "lengthSeconds": 1.4667 }
+      }
+    },
+    "gluehwisp": {
+      "model": "Gluehwisp",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 84904995842344, "lengthSeconds": 1.3333 },
+        "laufen": { "id": 101615982431572, "lengthSeconds": 0.6667, "studsPerSecond": 10 },
+        "angreifen": { "id": 109828556714544, "lengthSeconds": 0.7333, "hitSeconds": 0.4 },
+        "sterben": { "id": 71496472547208, "lengthSeconds": 1.0667 }
+      }
+    },
+    "knorrmahd": {
+      "model": "Knorrmahd",
+      "scale": 1,
+      "clips": {
+        "idle": { "id": 96936620730707, "lengthSeconds": 3.0 },
+        "laufen": { "id": 72513971349552, "lengthSeconds": 1.2, "studsPerSecond": 8 },
+        "angreifen": { "id": 106578626372542, "lengthSeconds": 2.3333, "hitSeconds": 1.2667 },
+        "sterben": { "id": 108989260591054, "lengthSeconds": 2.5 },
+        "phasenwechsel": { "id": 82406808649191, "lengthSeconds": 3.0 }
+      }
+    }
+  }
+}

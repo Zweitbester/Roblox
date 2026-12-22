@@ -3,7 +3,7 @@
 -- Regeln und Zahlen: Shared.BossRules (getestet) und data/balance/bosses.json (scaling, profiles.knorrmahd);
 -- technische Maße: data/balance/encounters.json (boss). Dieses Modul verbindet sie mit der Welt:
 --  * Arena aus den Teilen mit Tag `BossArena` (Zeichen B), Themen-Tor aus `ThemeGate` (Zeichen T);
---  * Boss als Gegner des CombatService (Platzhalter-Modell, Kit-Modell `knorrmahd` aus ReplicatedStorage.Kit);
+--  * Boss als Gegner des CombatService (Modell und Animationen: MonsterView, data/world/monsterVisuals.json);
 --  * 3 Phasen, 3 s Unverwundbarkeit beim Wechsel, Brutwelle (Wurzelkriecher), Wurzelruf, Stampfer, Wurzelhieb,
 --    Skalierung nach Teilnehmerzahl (höchstens 20), Siegel nach 60 s, Neuskalierung, Wut;
 --  * Sieg: Erfahrung und Klassenpunkte für berechtigte Teilnehmer, Themen-Tor öffnet, Respawn nach respawnHours.
@@ -218,6 +218,9 @@ local function cancelTelegraphs()
 		cancel()
 	end
 	activeTelegraphs = {}
+	if bossId then
+		CombatService.cancelAttack(bossId)
+	end
 end
 
 local function currentN(): number
@@ -408,6 +411,8 @@ local function startSummon(ability: BossRules.BossAbility)
 end
 
 local function runAbility(ability: BossRules.BossAbility, state: CombatService.MonsterState)
+	local isMelee = ability.kind == "singleHit" or ability.kind == "areaCircle"
+	CombatService.announceAttack(state.id, ability.telegraphSeconds, not isMelee)
 	if ability.kind == "singleHit" then
 		startSingleHit(ability, state)
 	elseif ability.kind == "areaCircle" then
@@ -524,6 +529,7 @@ local function brain(monsterId: number, now: number)
 	local present = livingInArena()
 
 	if fight == nil then
+		CombatService.setLookTarget(monsterId, nil)
 		if now < noAggroUntil then
 			return
 		end
@@ -592,6 +598,7 @@ local function brain(monsterId: number, now: number)
 	-- Fähigkeiten und Bewegung
 	local targetId = state.targetUserId
 	local target = if targetId then Players:GetPlayerByUserId(targetId) else nil
+	CombatService.setLookTarget(monsterId, if target then target.UserId else nil)
 	for _, ability in BossRules.nextActions(c, current, now, target ~= nil) do
 		runAbility(ability, state)
 	end

@@ -19,7 +19,7 @@
 -- auf Spieler und Gegner (applyPlayerStatus, applyMonsterStatus; StatusRules), tauntFor, hidePlayer,
 -- revealWithin, cleansePlayer – auch für Gegnerfähigkeiten nutzbar.
 -- Schnittstelle für Spawns und Boss: spawnMonster, despawn, monsterState, hurtPlayer,
--- playersWithin, applyPlayerSlow, setMaxHp, healMonster, setXpFilter.
+-- playersWithin, applyPlayerSlow, setMaxHp, healMonster, setXpFilter, announceAttack, cancelAttack, setLookTarget.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,6 +39,7 @@ local CharacterService = require(script.Parent.CharacterService)
 local LayerWorld = require(script.Parent.LayerWorld)
 local MonsterAbilities = require(script.Parent.MonsterAbilities)
 local MonsterTypes = require(script.Parent.MonsterTypes)
+local MonsterView = require(script.Parent.MonsterView)
 local RemoteGateway = require(script.Parent.RemoteGateway)
 
 type Monster = MonsterTypes.Monster
@@ -47,13 +48,12 @@ type Spawn = MonsterTypes.Spawn
 local LOG_PREFIX = "[CombatService]"
 local MONSTER_FOLDER_NAME = "Monsters"
 local LEVEL_FOLDER_NAME = "Level"
-local KIT_FOLDER_NAME = "Kit"
 local RAY_START_HEIGHT = 100
 local RAY_LENGTH = 300
 local ATTACK_RANGE_ATTRIBUTE = "AttackRange" -- am Player: Reichweite für die Zielhilfe des Clients
 local ID_ATTRIBUTE = "CombatId"
 local DEFAULT_HEALTH_SCRIPT = "Health" -- Standard-Heilskript von Roblox in der Spielerfigur
-local HIDDEN_ATTRIBUTE = "Hidden" -- am Player: verborgen (für Art und UI)
+local HIDDEN_ATTRIBUTE = "Hidden" -- am Player: verborgen; am Gegner-Modell: Hinterhalt (für Art und UI)
 local REVEAL_ATTRIBUTE = "RevealedUntil" -- am Gegner-Modell: Serverzeit (GetServerTimeNow), bis zu der er sichtbar ist
 local REVEAL_HIGHLIGHT_NAME = "RevealHighlight"
 local REVEAL_COLOR = Color3.fromRGB(255, 220, 90)
@@ -367,56 +367,34 @@ local function familyColor(def: ForestRules.MonsterDef): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- Kit-Modell nach Gegner-Id aus ReplicatedStorage.Kit (T-0026), falls vorhanden: (Modell, Wurzel, Humanoid).
-local function kitModel(def: ForestRules.MonsterDef): (Model?, BasePart?, Humanoid?)
-	local kit = ReplicatedStorage:FindFirstChild(KIT_FOLDER_NAME)
-	local template = if kit then kit:FindFirstChild(def.id) else nil
-	if template == nil or not template:IsA("Model") then
-		return nil, nil, nil
-	end
-	local model = template:Clone()
-	local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
-	if root == nil or not root:IsA("BasePart") then
-		model:Destroy()
-		return nil, nil, nil
-	end
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = false
-		end
-	end
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if humanoid == nil then
-		humanoid = Instance.new("Humanoid")
-		humanoid.Parent = model
-	end
-	root.Name = "HumanoidRootPart"
-	model.PrimaryPart = root
-	return model, root, humanoid
-end
-
-local function buildModel(spec: Spawn, id: number): (Model, BasePart, Humanoid, Frame)
+-- Wurzelteil (Bewegung, Treffer, Zielwahl) mit Humanoid und Lebensbalken. Gibt es ein Kit-Modell, ist das Teil
+-- unsichtbar und der Client stellt das Modell darauf (MonsterView); sonst ist es der sichtbare Platzhalter.
+local function buildModel(
+	spec: Spawn,
+	id: number
+): (Model, BasePart, Humanoid, Frame, MonsterTypes.View?)
 	local def = spec.def
 	local m = getCombat().monster
-	local scale = spec.scale or (if def.elite then encounters.model.eliteScale else 1)
+	local eliteScale: number = if def.elite then encounters.model.eliteScale else 1
+	local scale = spec.scale or eliteScale
 
-	local model, root, humanoid = kitModel(def)
-	if model == nil or root == nil or humanoid == nil then
-		model = Instance.new("Model")
-		root = Instance.new("Part")
-		root.Name = "HumanoidRootPart"
-		root.Size = Vector3.new(m.bodyWidth * scale, m.bodyHeight * scale, m.bodyWidth * scale)
-		root.Color = familyColor(def)
-		root.Material = Enum.Material.SmoothPlastic
-		root.TopSurface = Enum.SurfaceType.Smooth
-		root.BottomSurface = Enum.SurfaceType.Smooth
-		root.Parent = model
-		humanoid = Instance.new("Humanoid")
-		humanoid.RequiresNeck = false
-		humanoid.HipHeight = 0
-		humanoid.Parent = model
-		model.PrimaryPart = root
-	end
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(m.bodyWidth * scale, m.bodyHeight * scale, m.bodyWidth * scale)
+	root.Color = familyColor(def)
+	root.Material = Enum.Material.SmoothPlastic
+	root.TopSurface = Enum.SurfaceType.Smooth
+	root.BottomSurface = Enum.SurfaceType.Smooth
+	root.Parent = model
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RequiresNeck = false
+	humanoid.HipHeight = 0
+	humanoid.Parent = model
+	model.PrimaryPart = root
+	-- spec.scale (Boss) gilt nur dem Platzhalter: Das Boss-Modell hat schon seine Endgröße.
+	local view = MonsterView.attach(model, root, def.id, eliteScale)
+	local headOffset = if view then view.headOffset else root.Size.Y / 2
 	model.Name = string.format("%s_%d", def.id, id)
 	model:SetAttribute(ID_ATTRIBUTE, id)
 	model:SetAttribute("Level", spec.level)
@@ -432,7 +410,7 @@ local function buildModel(spec: Spawn, id: number): (Model, BasePart, Humanoid, 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "HealthBar"
 	gui.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT + LABEL_HEIGHT)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, root.Size.Y / 2 + BAR_SIZE.Y + 1, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, headOffset + BAR_SIZE.Y + 1, 0)
 	gui.AlwaysOnTop = true
 	gui.Adornee = root
 	-- Entwickler-Beschriftung (Platzhalter bis zur UI mit Lokalisierung über NameKey): Gegner-Id und Stufe.
@@ -458,15 +436,16 @@ local function buildModel(spec: Spawn, id: number): (Model, BasePart, Humanoid, 
 	fill.BorderSizePixel = 0
 	fill.Parent = back
 	gui.Parent = model
-	return model, root, humanoid, fill
+	return model, root, humanoid, fill, view
 end
 
 -- Unsichtbar (Hinterhalt) oder sichtbar.
 local function setHidden(monster: Monster, hidden: boolean)
 	monster.hidden = hidden
+	monster.model:SetAttribute(HIDDEN_ATTRIBUTE, hidden)
 	for _, part in monster.model:GetDescendants() do
 		if part:IsA("BasePart") then
-			part.Transparency = if hidden then HIDDEN_TRANSPARENCY else 0
+			part.Transparency = if hidden or monster.view ~= nil then HIDDEN_TRANSPARENCY else 0
 		elseif part:IsA("BillboardGui") then
 			part.Enabled = not hidden
 		end
@@ -773,7 +752,9 @@ local function killMonster(monster: Monster, killer: Player?)
 			end
 		end
 	end
-	monster.model:Destroy()
+	if not MonsterView.toCorpse(monster) then
+		monster.model:Destroy()
+	end
 	local onDied = monster.spec.onDied
 	if onDied then
 		onDied({
@@ -1413,7 +1394,7 @@ function CombatService.spawnMonster(spec: Spawn): number?
 	local combatRules = getCombat()
 	local id = nextId
 	nextId += 1
-	local model, root, humanoid, fill = buildModel(spec, id)
+	local model, root, humanoid, fill, view = buildModel(spec, id)
 	local home = Vector3.new(
 		spec.position.X,
 		groundHeight(spec.position.X, spec.position.Z) + root.Size.Y / 2,
@@ -1433,6 +1414,7 @@ function CombatService.spawnMonster(spec: Spawn): number?
 		root = root,
 		humanoid = humanoid,
 		barFill = fill,
+		view = view,
 		level = spec.level,
 		elite = def.elite,
 		boss = spec.boss ~= nil,
@@ -1573,6 +1555,30 @@ function CombatService.setModelAttribute(id: number, name: string, value: any): 
 	local monster = monstersById[id]
 	if monster then
 		monster.model:SetAttribute(name, value)
+	end
+end
+
+-- Boss-Fähigkeit trifft in `seconds` (nur Darstellung, MonsterView). onlyIfIdle: nicht, wenn schon ein Schlag läuft.
+function CombatService.announceAttack(id: number, seconds: number, onlyIfIdle: boolean): ()
+	local monster = monstersById[id]
+	if monster and not (onlyIfIdle and MonsterView.isAttacking(monster)) then
+		MonsterView.announce(monster, seconds)
+	end
+end
+
+-- Angekündigter Schlag des Bosses fällt aus (Phasenwechsel, Neustart).
+function CombatService.cancelAttack(id: number): ()
+	local monster = monstersById[id]
+	if monster then
+		MonsterView.cancelAttack(monster)
+	end
+end
+
+-- Wen der Boss ansieht (nur Darstellung); nil = niemanden.
+function CombatService.setLookTarget(id: number, userId: number?): ()
+	local monster = monstersById[id]
+	if monster then
+		MonsterView.setTarget(monster, userId)
 	end
 end
 
@@ -1740,6 +1746,7 @@ local function stepMonster(monster: Monster, now: number)
 	then
 		ctx = { target = target, targetRoot = targetRoot, distance = targetDistance }
 	end
+	MonsterView.setTarget(monster, if ctx then ctx.target.UserId else nil)
 	if ctx and MonsterAbilities.step(getHost(), monster, ctx, now) then
 		return
 	end
@@ -1755,6 +1762,9 @@ local function stepMonster(monster: Monster, now: number)
 			monster.lastStrikeAt = now
 		end
 	elseif ctx then
+		if output.state == "attack" then
+			MonsterView.anticipateStrike(monster, now, m.thinkIntervalSeconds)
+		end
 		local point = MonsterAbilities.desiredPoint(getHost(), monster, ctx)
 		if point then
 			monster.humanoid:MoveTo(point)
@@ -1903,6 +1913,7 @@ function CombatService.start(): ()
 	encounters = balanceModule("encounters")
 	bossSlowMultiplier = balanceModule("bosses").scaling.control.slowFactor
 	host = makeHost()
+	MonsterView.start()
 
 	RemoteGateway.on("AttackIntent", onAttackIntent)
 	-- Wer die Ebene wechselt, verschwindet aus allen Bedrohungstabellen.
