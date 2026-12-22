@@ -7,6 +7,8 @@
 -- Gruppen-Bauteile (Portal, Themen-Tor, T-0050): Liegt ein Kit-Modell vor, steht je zusammenhängender
 -- Gruppe genau eines in der Mitte, gleichmäßig vergrößert und zum Spielerstart gedreht. Am Themen-Tor
 -- kommt (mit und ohne Modell) eine unsichtbare Sperre über die ganze Gruppe dazu; sie trägt den Tag.
+-- Horte (T-0052): Liegt ein Kit-Modell vor, steht es nur auf einem Teil der Felder; die übrigen
+-- bekommen eine unsichtbare, getaggte Markierung (SpawnService braucht den Tag je Feld).
 -- Tests: tests/KitImporter.spec.luau. Details: design/tech/architecture.md, Abschnitt „Modular-Kit“.
 
 local CollectionService = game:GetService("CollectionService")
@@ -21,6 +23,7 @@ export type Stats = {
 	fromKit: number, -- davon aus dem Kit
 	placeholders: number, -- davon Platzhalter
 	barriers: number, -- davon unsichtbare Sperren (weder Kit noch Platzhalter)
+	markers: number, -- davon unsichtbare Feld-Markierungen (Horte ohne Nest)
 	kitNamesUsed: { [string]: number }, -- Bauteil-Name -> Anzahl aus dem Kit
 	placeholderNames: { [string]: number }, -- Bauteil-Name -> Anzahl Platzhalter
 	mergedAway: number, -- durch Zusammenfassen eingesparte Instanzen
@@ -221,6 +224,22 @@ local function makePlaceholder(
 	return part
 end
 
+-- Unsichtbare Markierung eines Feldes ohne Modell: nur Name, Lage und Tag zählen.
+local function makeMarker(
+	piece: KitMapping.Piece,
+	name: string,
+	x: number,
+	z: number,
+	edge: number
+): BasePart
+	local part = makePlaceholder(piece, name, x, z, edge, edge)
+	part.Transparency = HIDDEN
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	return part
+end
+
 -- Klon eines Kit-Modells: Pivot (Model) bzw. Unterkante (BasePart) auf die Bauteil-Unterkante.
 local function placeKitModel(
 	source: Instance,
@@ -277,7 +296,8 @@ local function placeGroupModel(
 	local clone = source:Clone()
 	clone.Name = name
 	anchorAll(clone)
-	local rotation = CFrame.Angles(0, math.rad(layout.yawDegrees), 0)
+	local turn = if groupModel.frontAwayFromSpawn then 180 else 0
+	local rotation = CFrame.Angles(0, math.rad(layout.yawDegrees + turn), 0)
 	if clone:IsA("Model") then
 		local width = clone:GetExtentsSize().X
 		local scale = KitMapping.groupScale(groupModel, layout.frontCells, cellSize, width)
@@ -348,6 +368,7 @@ function KitImporter.build(
 		fromKit = 0,
 		placeholders = 0,
 		barriers = 0,
+		markers = 0,
 		kitNamesUsed = {},
 		placeholderNames = {},
 		mergedAway = 0,
@@ -373,7 +394,7 @@ function KitImporter.build(
 	-- Zusammenzufassende Platzhalter: je Schlüssel ein Vorbild-Bauteil, dazu die Felder.
 	local mergeItems: { CellMerge.Item } = {}
 	local mergeTemplates: { [string]: KitMapping.Piece } = {}
-	-- Portal und Themen-Tor: Felder je Bauteil-Name, gesetzt wird nach der Schleife je Gruppe.
+	-- Gruppen-Bauteile und Horte mit Modell: Felder je Bauteil-Name, gesetzt wird nach der Schleife.
 	local grouped: { [string]: GroupCells } = {}
 
 	for _, cell in level.cells do
@@ -384,7 +405,8 @@ function KitImporter.build(
 			local kitModel = modelFor(piece.kitName)
 			local edge = config.cellSize * piece.footprint
 
-			if piece.grouped or piece.barrier then
+			local sparse = piece.sparse == true and kitModel ~= nil
+			if piece.grouped or piece.barrier or sparse then
 				local entry = grouped[piece.kitName]
 				if entry == nil then
 					entry = { piece = piece, cells = {} }
@@ -393,7 +415,7 @@ function KitImporter.build(
 				table.insert(entry.cells, cell)
 			end
 
-			if piece.grouped and kitModel ~= nil then
+			if (piece.grouped and kitModel ~= nil) or sparse then
 				continue
 			elseif merge and piece.mergeable and kitModel == nil then
 				local key = KitMapping.mergeKey(piece)
@@ -466,6 +488,31 @@ function KitImporter.build(
 		local piece = entry.piece
 		local kitModel = modelFor(kitName)
 		for _, cells in LevelParser.groups(entry.cells) do
+			if piece.sparse and kitModel ~= nil then
+				local nests: { [LevelParser.Cell]: boolean } = {}
+				for _, cell in KitMapping.spreadCells(cells, config.hortNestEveryCells) do
+					nests[cell] = true
+				end
+				for _, cell in cells do
+					local x = (cell.column - centerColumn) * config.cellSize
+					local z = (cell.row - centerRow) * config.cellSize
+					local name = areaName(piece.namePrefix, cell.column, cell.row, 1, 1)
+					local instance: Instance
+					if nests[cell] then
+						instance = placeKitModel(kitModel, name, x, piece.bottom, z)
+						stats.fromKit += 1
+						countUp(stats.kitNamesUsed, kitName)
+					else
+						local edge = config.cellSize * piece.footprint
+						instance = makeMarker(piece, name, x, z, edge)
+						stats.markers += 1
+					end
+					tagInstance(instance, piece.tag)
+					instance.Parent = folder
+					stats.parts += 1
+				end
+			end
+
 			if piece.grouped and kitModel ~= nil then
 				local layout = KitMapping.groupLayout(cells, level.spawn)
 				local name = areaName(
@@ -489,6 +536,7 @@ function KitImporter.build(
 				)
 				if piece.barrier then
 					disableCollision(instance)
+					instance:SetAttribute(KitMapping.GATE_MODEL_ATTRIBUTE, true)
 				end
 				tagInstance(instance, piece.tag)
 				instance.Parent = folder

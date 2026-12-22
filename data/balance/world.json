@@ -16,7 +16,10 @@
   "mergeMaxCells": 16,
   "groupModels": {
     "Portal": { "widthFill": 0.75, "maxScale": 2 },
-    "ThemeGate": { "widthFill": 1, "maxScale": 4 }
+    "ThemeGate": { "widthFill": 1, "maxScale": 4 },
+    "ExitDown": { "widthFill": 1, "maxScale": 1.25, "frontAwayFromSpawn": true },
+    "ExitUp": { "widthFill": 1, "maxScale": 1.25 }
   },
-  "gateBarrierHeight": 48
+  "gateBarrierHeight": 48,
+  "hortNestEveryCells": 6
 }

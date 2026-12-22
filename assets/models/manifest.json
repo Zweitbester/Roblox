@@ -833,7 +833,7 @@
     ]
   },
   "kit/ThemeGate": {
-    "tris": 332,
+    "tris": 356,
     "sizeStuds": [
       8.0,
       12.0,
@@ -844,6 +844,8 @@
     "budget": 1500,
     "parts": [
       "ThemeGate",
+      "ThemeGate_DoorL",
+      "ThemeGate_DoorR",
       "ThemeGate_Glow"
     ],
     "files": [

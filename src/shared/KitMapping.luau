@@ -7,7 +7,8 @@
 -- Der Importer setzt ihn auf die Unterkante des Bauteils (`bottom`, Bodenoberkante = Y 0).
 --
 -- Gruppen-Bauteile (T-0050, Portal und Themen-Tor): je zusammenhängender Feldgruppe steht ein Kit-Modell
--- in der Mitte; Ausrichtung und Maßstab rechnen groupLayout und groupScale.
+-- in der Mitte; Ausrichtung und Maßstab rechnen groupLayout und groupScale. Seit T-0052 auch die
+-- Ebenen-Ausgänge. Horte (T-0052) bekommen nur auf einem Teil der Felder ein Nest (spreadCells).
 
 local LevelParser = require(script.Parent.LevelParser)
 
@@ -15,6 +16,7 @@ local LevelParser = require(script.Parent.LevelParser)
 export type GroupModel = {
 	widthFill: number, -- Anteil der Gruppenbreite, den das Modell ausfüllt (bis 1)
 	maxScale: number, -- größter Vergrößerungsfaktor
+	frontAwayFromSpawn: boolean?, -- true: um 180° gedreht, Vorderseite weg vom Spielerstart
 }
 
 export type Config = {
@@ -33,6 +35,7 @@ export type Config = {
 	mergeMaxCells: number, -- größte Kantenlänge (in Feldern) eines zusammengefassten Bauteils
 	groupModels: { [string]: GroupModel }, -- Schlüssel: Bauteil-Name der Gruppen-Bauteile
 	gateBarrierHeight: number, -- Höhe der unsichtbaren Sperre am Themen-Tor
+	hortNestEveryCells: number, -- ein Nest-Modell je so viele Hort-Felder (aufgerundet)
 }
 
 -- Lage einer Feldgruppe: umschließendes Rechteck und Blickrichtung des Gruppen-Modells.
@@ -60,6 +63,7 @@ export type Piece = {
 	mergeable: boolean, -- benachbarte Felder gleicher Art dürfen zu einem Part werden
 	grouped: boolean?, -- true: ein Kit-Modell je zusammenhängender Gruppe statt je Feld
 	barrier: boolean?, -- true: unsichtbare Sperre über die ganze Gruppe
+	sparse: boolean?, -- true: Kit-Modell nur auf einem Teil der Felder, sonst unsichtbare Markierung
 }
 
 type MarkerInfo = {
@@ -72,6 +76,7 @@ type MarkerInfo = {
 	mergeable: boolean?, -- true: Felder werden zu einem Bereich zusammengefasst
 	grouped: boolean?, -- true: ein Kit-Modell je Gruppe
 	barrier: boolean?, -- true: Sperre über die ganze Gruppe
+	sparse: boolean?, -- true: Kit-Modell nur auf einem Teil der Felder
 }
 
 -- Zeichen mit Markierung: Boden plus ein Bauteil auf dem Boden.
@@ -89,9 +94,21 @@ local MARKERS: { [string]: MarkerInfo } = {
 		style = "monsterSpawn",
 		tag = "MonsterSpawn",
 	},
-	hort = { kitName = "Hort", prefix = "Hort", style = "hort", tag = "Hort" },
-	exitDown = { kitName = "ExitDown", prefix = "ExitDown", style = "exitDown", tag = "ExitDown" },
-	exitUp = { kitName = "ExitUp", prefix = "ExitUp", style = "exitUp", tag = "ExitUp" },
+	hort = { kitName = "Hort", prefix = "Hort", style = "hort", tag = "Hort", sparse = true },
+	exitDown = {
+		kitName = "ExitDown",
+		prefix = "ExitDown",
+		style = "exitDown",
+		tag = "ExitDown",
+		grouped = true,
+	},
+	exitUp = {
+		kitName = "ExitUp",
+		prefix = "ExitUp",
+		style = "exitUp",
+		tag = "ExitUp",
+		grouped = true,
+	},
 	portal = {
 		kitName = "Portal",
 		prefix = "Portal",
@@ -141,12 +158,17 @@ local CONFIG_KEYS: { string } = {
 	"gatherNodeFootprint",
 	"mergeMaxCells",
 	"gateBarrierHeight",
+	"hortNestEveryCells",
 }
-local GROUP_MODEL_NAMES: { string } = { "Portal", "ThemeGate" }
+local GROUP_MODEL_NAMES: { string } = { "Portal", "ThemeGate", "ExitDown", "ExitUp" }
 local MAX_FOOTPRINT = 1
 local MAX_BLOCK_STEPS = 9
 
 local KitMapping = {}
+
+-- Attribut (true) am Kit-Modell des Themen-Tors: Spielcode blendet nur seine Flügel und das Siegel
+-- aus und ein (GateView), Farbe und Kollision bleiben.
+KitMapping.GATE_MODEL_ATTRIBUTE = "GateModel"
 
 -- Attribut (true) an der Sperre des Themen-Tors: Spielcode schaltet nur ihre Kollision, nicht das Aussehen.
 KitMapping.BARRIER_ATTRIBUTE = "GateBarrier"
@@ -188,6 +210,13 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 				tostring(raw.mergeMaxCells)
 			)
 	end
+	if raw.hortNestEveryCells % 1 ~= 0 then
+		return nil,
+			string.format(
+				'data/balance/world.json: "hortNestEveryCells" muss eine ganze Zahl sein (ist %s).',
+				tostring(raw.hortNestEveryCells)
+			)
+	end
 	local drop = raw.waterSurfaceDrop
 	if type(drop) ~= "number" or drop ~= drop or drop < 0 or drop >= raw.waterDepth then
 		return nil,
@@ -211,6 +240,7 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 			or not isPositive(entry.widthFill)
 			or entry.widthFill > MAX_FOOTPRINT
 			or not isPositive(entry.maxScale)
+			or (entry.frontAwayFromSpawn ~= nil and type(entry.frontAwayFromSpawn) ~= "boolean")
 		then
 			return nil,
 				string.format(
@@ -218,7 +248,11 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 					name
 				)
 		end
-		groupModels[name] = { widthFill = entry.widthFill, maxScale = entry.maxScale }
+		groupModels[name] = {
+			widthFill = entry.widthFill,
+			maxScale = entry.maxScale,
+			frontAwayFromSpawn = entry.frontAwayFromSpawn,
+		}
 	end
 	return {
 		cellSize = raw.cellSize,
@@ -236,6 +270,7 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 		mergeMaxCells = raw.mergeMaxCells,
 		groupModels = groupModels,
 		gateBarrierHeight = raw.gateBarrierHeight,
+		hortNestEveryCells = raw.hortNestEveryCells,
 	},
 		nil
 end
@@ -374,6 +409,7 @@ function KitMapping.piecesFor(cell: LevelParser.Cell, config: Config): { Piece }
 				mergeable = info.mergeable == true,
 				grouped = info.grouped,
 				barrier = info.barrier,
+				sparse = info.sparse,
 			})
 		end
 	end
@@ -432,6 +468,57 @@ function KitMapping.groupScale(
 		return 1
 	end
 	return math.min(frontCells * cellSize * model.widthFill / modelWidth, model.maxScale)
+end
+
+-- Wählt aus einer Feldgruppe gleichmäßig verteilte Felder: eines je angefangene `every` Felder.
+-- Zuerst das Feld nächst der Mitte, dann jeweils das Feld mit dem größten Abstand zu allen gewählten;
+-- bei Gleichstand gewinnt die Lesereihenfolge. Gleiche Felder ergeben immer dieselbe Auswahl.
+function KitMapping.spreadCells(cells: { LevelParser.Cell }, every: number): { LevelParser.Cell }
+	if #cells == 0 then
+		return {}
+	end
+	local ordered = table.clone(cells)
+	table.sort(ordered, function(a: LevelParser.Cell, b: LevelParser.Cell): boolean
+		if a.row ~= b.row then
+			return a.row < b.row
+		end
+		return a.column < b.column
+	end)
+
+	local function distance(a: LevelParser.Cell, column: number, row: number): number
+		return (a.column - column) ^ 2 + (a.row - row) ^ 2
+	end
+
+	local columnSum, rowSum = 0, 0
+	for _, cell in ordered do
+		columnSum += cell.column
+		rowSum += cell.row
+	end
+	local first = ordered[1]
+	for _, cell in ordered do
+		local column, row = columnSum / #ordered, rowSum / #ordered
+		if distance(cell, column, row) < distance(first, column, row) then
+			first = cell
+		end
+	end
+
+	local chosen: { LevelParser.Cell } = {}
+	local nearest: { [LevelParser.Cell]: number } = {}
+	local nextCell = first
+	for _ = 1, math.ceil(#ordered / math.max(1, every)) do
+		table.insert(chosen, nextCell)
+		local column, row = nextCell.column, nextCell.row
+		local farthest = -1
+		for _, cell in ordered do
+			local best = math.min(nearest[cell] or math.huge, distance(cell, column, row))
+			nearest[cell] = best
+			if best > farthest then
+				farthest = best
+				nextCell = cell
+			end
+		end
+	end
+	return chosen
 end
 
 -- Schlüssel für das Zusammenfassen: gleiche Bauteile mit gleicher Höhenlage und Größe. Felder mit

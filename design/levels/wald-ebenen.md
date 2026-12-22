@@ -23,7 +23,7 @@ Alle Ebenen sind 64 x 64 Felder (512 x 512 Studs bei `cellSize` 8). Angaben "Spa
 | 7 | wald07_keilersuhle | normal | 553 | 5230 | 14 | 68 |
 | 8 | wald08_hexenhain | village | 417 | 5033 | 15 | 36 |
 | 9 | wald09_wipfelweg | normal | 142 | 7398 | 15 | 41 |
-| 10 | wald10_eichenthron | boss | 394 | 5278 | 8 | 0 |
+| 10 | wald10_eichenthron | boss | 370 | 5423 | 8 | 0 |
 
 (`M`- und `H`-Felder zählen je Feld einzeln und sind in den Instanzen enthalten.)
 
@@ -84,7 +84,7 @@ Alle Ebenen sind 64 x 64 Felder (512 x 512 Studs bei `cellSize` 8). Angaben "Spa
 - **Hinweis:** Es gibt kein Zeichen für "Abgrund". Wo Brücken enden, ist `#`. Ein Fallen vom Weg wäre ein Folge-Ticket (neues Zeichen).
 
 ## Ebene 10 - Eichenthron (Boss Urahn Knorrmahd)
-- **Aufbau:** Zugangsweg von `<` (Spalte 1, Reihe 53-56) nach Osten, dann Nordweg (6 breit) zum Rückkehrpunkt `R` (33/38). Eine Wurzelwand quer über die Karte (Reihe 36-37) lässt nur das Südtor (Spalte 31-35) offen. Dahinter die runde Arena (Radius 11 Felder = 88 Studs, `B` 358 Felder) mit sechs Wurzelhindernissen (2 x 2 `#`), Mittelpunkt Spalte 33/Reihe 23 (`layerMonsters.json` -> `arena`). Nordtor, Gang und Themen-Tor `T` (Spalte 31-34, Reihe 3-4) hinter der Arena; zum `T` führt nur der Weg durch die Arena. Kein `>`.
+- **Aufbau:** Zugangsweg von `<` (Spalte 1, Reihe 53-56) nach Osten, dann Nordweg (6 breit) zum Rückkehrpunkt `R` (33/38). Eine Wurzelwand quer über die Karte (Reihe 36-37) lässt nur das Südtor (Spalte 31-35) offen. Dahinter die runde Arena (Radius 11 Felder = 88 Studs, `B` 358 Felder) mit sechs Wurzelhindernissen (2 x 2 `#`), Mittelpunkt Spalte 33/Reihe 23 (`layerMonsters.json` -> `arena`). Nordtor, Gang und Themen-Tor `T` (Spalte 31-34, Reihe 3-4) hinter der Arena; zum `T` führt nur der Weg durch die Arena. Eine drei Felder tiefe Tor-Wand (Reihe 2-4) quer über den Nordrand fasst das Tor ein (T-0052): Nur durch `T` kommt man in die Nische dahinter (Spalte 31-34, Reihe 2), den Platz für den späteren Übergang ins nächste Thema. `check_levels.py` prüft das (`check_gate`). Kein `>`.
 - **Gefahren:** Zugang mit 3 Rindenwächtern und 3 Wurzelkriechern (Warm-up vor `R`), Glühwisps am Anfang. Boss in drei Phasen; Adds (Brutwelle) kommen über den Arenarand (Server).
 - **Unterschiede:** L runde Arena mit Wurzelhindernissen und Tor-Gang; Z Bosskampf, Rückkehrpunkt, Themen-Tor; U Wurzelstöße; G Adds (Rindenwächter, Wurzelkriecher, Glühwisp).
 

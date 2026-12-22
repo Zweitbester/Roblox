@@ -1,6 +1,6 @@
 # Wald-Kit, Gegner und Boss: Modelle und Import-Anleitung (T-0026, 3D-Teil)
 
-> Stand 2026-12-22 (T-0048: Maßstab und Textur) · Agent: 3d-artist · Grundlagen: `design/art-style.md`, `design/tech/architecture.md` (Modular-Kit), `src/shared/KitMapping.luau`, `design/world/bestiary.md`, `data/balance/forestMonsters.json`, `design/systems/boss-knorrmahd.md`
+> Stand 2026-12-22 (T-0048: Maßstab und Textur; T-0052b: Themen-Tor mit getrennten Flügeln) · Agent: 3d-artist · Grundlagen: `design/art-style.md`, `design/tech/architecture.md` (Modular-Kit), `src/shared/KitMapping.luau`, `design/world/bestiary.md`, `data/balance/forestMonsters.json`, `design/systems/boss-knorrmahd.md`
 > Alle Modelle entstehen per Skript (`tools/art/blender/`), Ergebnis in `assets/models/`. Messwerte je Modell: `assets/models/manifest.json`. Material-, Licht- und Kollisions-Feinschliff: technical-artist (folgt).
 
 ## 1. Regel für Boden und Wände (wichtig, T-0024)
@@ -13,7 +13,7 @@ Für Optik gibt es stattdessen zwei **Randstreifen**, die auf die zusammengefass
 - `FloorEdgeStrip` (8 x 1,4 Studs, 0,5 hoch): Gras-/Kieselrand an Übergängen Boden zu Wand oder Wasser, ebenfalls nur `Size.X` strecken.
 Beides sind Dekoration: `CanCollide = false`, `CanQuery = false`, `CanTouch = false`, `Anchored = true`. Der Importer erzeugt sie nicht selbst; der level-designer oder ein Folgeticket (Dekorationsregel im LevelBuilder) setzt sie. Sie gehören **nicht** nach `assets/kit/` mit Namen aus `KitMapping`; sie dürfen dort liegen, werden aber nur gebraucht, wenn der Builder sie anfordert (bis dahin ohne Wirkung).
 
-Markierungen und Requisiten sind normale Kit-Modelle (je Feld eine Instanz): ein Feld mit `R`, `W`, `M`, `H`, `<`, `>`, `P` kostet mit Modell 1 Instanz (Waystone, Portal, Themen-Tor: 1 Model + 2 MeshParts, kommen je Ebene nur in einer Gruppe vor). `M`-Felder sind zahlreich: Modell klein halten (128 Dreiecke) oder zur Laufzeit ausblenden, falls es nur Markierung ist.
+Markierungen und Requisiten sind normale Kit-Modelle (je Feld eine Instanz): ein Feld mit `R`, `W`, `M`, `H`, `<`, `>`, `P` kostet mit Modell 1 Instanz (Waystone und Portal: 1 Model + 2 MeshParts; Themen-Tor: 1 Model + 4 MeshParts; Portal und Themen-Tor kommen je Ebene nur in einer Gruppe vor). `M`-Felder sind zahlreich: Modell klein halten (128 Dreiecke) oder zur Laufzeit ausblenden, falls es nur Markierung ist.
 
 ## 2. Maßstab, Achsen, Pivot, Palette
 - **1 Blender-Einheit = 1 Stud.** Ein Feld = 8 x 8 Studs.
@@ -29,11 +29,11 @@ Markierungen und Requisiten sind normale Kit-Modelle (je Feld eine Instanz): ein
 - Import Only As Model: an für Kit (Requisiten, Markierungen); bei Gegnern **aus** (Rig/Knochen erhalten, Rig-Typ „Custom“ bzw. keine Humanoid-Zuordnung).
 - Insert in Workspace: an; Anchored: an für Kit; Gegner nicht verankert (Spielcode steuert).
 - Upload to Roblox: **aus** für die Prüfung; hochladen entscheidet der Mensch.
-- Scale: 1 (keine Umrechnung nötig; bietet der Importer eine Maßeinheit an, `Stud` wählen und in der Vorschau die Größe prüfen). Normals: Importer-Standard (Flat Shading kommt aus den harten Normalen der FBX). Merge Meshes: **aus** bei `Waystone`, `Portal`, `ThemeGate` (zwei Teile bleiben getrennt), sonst egal.
+- Scale: 1 (keine Umrechnung nötig; bietet der Importer eine Maßeinheit an, `Stud` wählen und in der Vorschau die Größe prüfen). Normals: Importer-Standard (Flat Shading kommt aus den harten Normalen der FBX). Merge Meshes: **aus** bei `Waystone`, `Portal` (zwei Teile) und `ThemeGate` (vier Teile), sonst egal.
 - `RenderFidelity` = Automatic. `CollisionFidelity`: Box bei allem Begehbaren/Hindernis (Bäume, Steine, Baumstumpf, Baumstamm, Wegstein, Themen-Tor), **kein** Hull/Precise. Dekoration ohne Kollision: Markierungen (`ReturnPoint`, `MonsterSpawn`, `Hort`, `ExitUp`, `ExitDown`, `PlayerSpawn`), Büsche, Gras, Pilze, Randstreifen, Portal-Leuchtfläche: `CanCollide = false`, `CanQuery = false`, `CanTouch = false`. `Portal`-Rahmen: Box-Kollision nur an den Pfosten ist nicht möglich (ein Teil); darum `CanCollide = false` oder per Hand zwei unsichtbare Collider (technical-artist).
 
 **Kit-Modell speichern (Name = Bauteil-Name aus `KitMapping`):**
-1. FBX importieren. Hat die Datei mehrere Teile (`Waystone`, `Portal`, `ThemeGate`), entsteht ein `Model` mit zwei MeshParts: Model in den Bauteil-Namen umbenennen, `PrimaryPart` auf das Hauptteil (ohne `_Glow`) setzen. Einzelteile (alle anderen) sind ein `MeshPart` mit dem Bauteil-Namen.
+1. FBX importieren. Hat die Datei mehrere Teile (`Waystone`, `Portal`, `ThemeGate`), entsteht ein `Model` mit mehreren MeshParts: Model in den Bauteil-Namen umbenennen, `PrimaryPart` auf das Hauptteil (ohne Zusatz wie `_Glow` oder `_DoorL`) setzen. Die Teilnamen müssen erhalten bleiben (siehe `ThemeGate` unten). Einzelteile (alle anderen) sind ein `MeshPart` mit dem Bauteil-Namen.
 2. **Pivot an die Unterkante** (Mitte der Grundfläche). Befehlsleiste, Modell bzw. MeshPart auswählen:
    ```lua
    local obj = game:GetService("Selection"):Get()[1]
@@ -68,7 +68,7 @@ Dreiecke gegen Budget (`art-style.md` Abschnitt 2); Maße in Studs (Breite x Hö
 | `ExitDown` | Kit | 56 | 6,0 x 0,4 x 6,0 | eingelassene Platte, Pfeil abwärts |
 | `PlayerSpawn` | Kit | 76 | 8,0 x 1,0 x 8,0 | Unterkante -1, Oberkante 0 (Boden); `SpawnLocation` bleibt unsichtbar |
 | `Portal` | Kit | 240 | 6,1 x 10,2 x 2,2 | Steinbogen; Teile `Portal` + `Portal_Glow` (Neon, Fläche in der Öffnung) |
-| `ThemeGate` | Kit | 332 | 8,0 x 12,0 x 2,9 | geschlossenes Holztor mit Dornenranken; Teile `ThemeGate` + `ThemeGate_Glow` (Siegel in Boss-Violett, beidseitig). Offen/zu: Spielcode blendet das Tor aus oder tweent es |
+| `ThemeGate` | Kit | 356 | 8,0 x 12,0 x 2,9 | Holztor mit Dornenranken; 4 Teile, siehe unter der Tabelle. Offen: Spielcode blendet Flügel und Siegel aus, keine Animation |
 | `TreeOak1` | Requisit | 196 | 6,3 x 9,0 x 6,0 | Eiche rund (Budget 400) |
 | `TreeOak2` | Requisit | 180 | 5,0 x 11,3 x 6,4 | Eiche schlank |
 | `TreePine` | Requisit | 88 | 5,9 x 8,9 x 5,8 | Fichte |
@@ -80,6 +80,17 @@ Dreiecke gegen Budget (`art-style.md` Abschnitt 2); Maße in Studs (Breite x Hö
 | `GrassTuft` | Requisit | 56 | 1,2 x 1,7 x 1,5 | Grasbüschel |
 | `WallMossStrip` | Randstreifen | 60 | 8,0 x 0,8 x 1,6 | nur `Size.X` strecken |
 | `FloorEdgeStrip` | Randstreifen | 60 | 8,0 x 0,5 x 1,4 | nur `Size.X` strecken |
+
+**Teile von `ThemeGate` (Namen verbindlich, der Code verlässt sich darauf):**
+
+| MeshPart | Inhalt | Dreiecke | Offenes Tor |
+|---|---|---|---|
+| `ThemeGate` | Rahmen: Pfosten, Sturz, Goldplättchen; geschlossene Körper, ohne Flügel vollständig | 84 | bleibt |
+| `ThemeGate_DoorL` | Flügel bei -X: Bohlen, Schlagleiste, Bänder, Dornenranke | 96 | ausblenden |
+| `ThemeGate_DoorR` | Flügel bei +X (rechts aus Sicht des Tors, von vorn gesehen links) | 96 | ausblenden |
+| `ThemeGate_Glow` | Siegel in Boss-Violett, beidseitig (`Material = Neon`) | 80 | ausblenden |
+
+Die Flügel stoßen in der Mitte ohne Spalt aneinander und reichen in Pfosten und Sturz hinein. Die Ranken gehören zu den Flügeln, weil sie quer vor der Öffnung liegen. Import: Merge Meshes **aus**, `PrimaryPart` = `ThemeGate`, `CollisionFidelity` = Box; den Durchgang sperrt im Spiel allein die Sperre des `KitImporter`. Vorschau: `assets/models/kit/ThemeGate.png` (geschlossen), `ThemeGate_offen.png` (nur Rahmen).
 
 Die Gesamtgröße aller Kit-Dateien liegt bei wenigen hundert KB; Requisiten sind mit gleicher `MeshId` instanzierbar.
 

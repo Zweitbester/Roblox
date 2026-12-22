@@ -40,8 +40,11 @@ local CONFIG: KitMapping.Config = {
 	groupModels = {
 		Portal = { widthFill = 0.75, maxScale = 2 },
 		ThemeGate = { widthFill = 1, maxScale = 4 },
+		ExitDown = { widthFill = 1, maxScale = 1.25 },
+		ExitUp = { widthFill = 1, maxScale = 1.25, frontAwayFromSpawn = true },
 	},
 	gateBarrierHeight = 48,
+	hortNestEveryCells = 6,
 }
 
 local function parseOk(text: string): LevelParser.Level
@@ -737,7 +740,7 @@ tests["Gruppe als Kit-Part: skaliert und auf dem Boden"] = function()
 	kit:Destroy()
 end
 
-tests["Lindenrast: genau ein Portal, die Ausgänge bleiben je Feld"] = function()
+tests["Lindenrast: genau ein Portal, ohne Ausgangs-Modell Platzhalter je Feld"] = function()
 	local kit = makeGroupKit()
 	local level = parseOk(readDataLevel("wald01_lindenrast"))
 	local folder, stats = KitImporter.build(level, CONFIG, { kit }, FOLDER_NAME, MERGE)
@@ -752,7 +755,7 @@ tests["Lindenrast: genau ein Portal, die Ausgänge bleiben je Feld"] = function(
 	kit:Destroy()
 end
 
-tests["Eichenthron: genau ein Themen-Tor und eine Sperre, die Ausgänge bleiben je Feld"] = function()
+tests["Eichenthron: genau ein Themen-Tor und eine Sperre, ohne Ausgangs-Modell Platzhalter"] = function()
 	local kit = makeGroupKit()
 	local level = parseOk(readDataLevel("wald10_eichenthron"))
 	local folder, stats = KitImporter.build(level, CONFIG, { kit }, FOLDER_NAME, MERGE)
@@ -764,6 +767,108 @@ tests["Eichenthron: genau ein Themen-Tor und eine Sperre, die Ausgänge bleiben 
 	expectNear(parts[1].Size, Vector3.new(32, 48, 16), "Sperre über 4 x 2 Felder")
 	local _, exits = tagged(folder, "ExitDown")
 	Expect.equal(#exits, 4, "Ausgang nach unten je Feld")
+	Expect.equal(
+		models[1]:GetAttribute(KitMapping.GATE_MODEL_ATTRIBUTE),
+		true,
+		"Tor-Modell ist markiert"
+	)
+	folder:Destroy()
+	kit:Destroy()
+end
+
+-- Kit mit den flachen Bodenplatten wie die echten Modelle: 6 x 6 Studs.
+local function makeFlatKit(): Folder
+	local kit = Instance.new("Folder")
+	kit.Name = "Kit"
+	for name, height in { ExitDown = 0.4, ExitUp = 1.4, Hort = 2 } do
+		local body = Instance.new("Part")
+		body.Name = name
+		body.Size = Vector3.new(6, height, 6)
+		body.CFrame = CFrame.new(0, height / 2, 0)
+		body.PivotOffset = CFrame.new(0, -height / 2, 0)
+		local model = Instance.new("Model")
+		model.Name = name
+		body.Parent = model
+		model.PrimaryPart = body
+		model.Parent = kit
+	end
+	return kit
+end
+
+tests["Ausgang mit Kit-Modell: ein Modell je Gruppe, bleibt in der schmalen Gruppe"] = function()
+	local kit = makeFlatKit()
+	-- je 1 x 4 am West- und Ostrand, Start in der Mitte; Raster 5 x 4
+	local folder, stats = buildMerged("<...>\n<.P.>\n<...>\n<...>", { kit })
+	for tag, expected in { ExitDown = -16, ExitUp = 16 } do
+		local models, parts = tagged(folder, tag)
+		Expect.equal(#models, 1, tag .. ": ein Modell")
+		Expect.equal(#parts, 0, tag .. ": keine Platzhalter")
+		local body = mainPart(models[1])
+		Expect.near(body.Size.X, 7.5, NEAR, tag .. ": Breite unter der Feldbreite")
+		Expect.near(body.Size.Z, 7.5, NEAR, tag .. ": Tiefe unter der Feldbreite")
+		expectNear(
+			models[1]:GetPivot().Position,
+			Vector3.new(expected, 0, 0),
+			tag .. ": Mitte der Gruppe"
+		)
+		Expect.equal(stats.kitNamesUsed[tag], 1, tag .. ": genutzt")
+	end
+	-- ExitDown (Pfeil nach hinten) schaut zum Start, ExitUp (Pfeil nach vorn) vom Start weg:
+	-- beide Pfeile zeigen aus der Karte.
+	local down = tagged(folder, "ExitDown")
+	local up = tagged(folder, "ExitUp")
+	expectNear(mainPart(down[1]).CFrame.LookVector, Vector3.new(1, 0, 0), "ExitDown nach Osten")
+	expectNear(mainPart(up[1]).CFrame.LookVector, Vector3.new(1, 0, 0), "ExitUp nach Osten")
+	Expect.equal(#folder:GetChildren(), stats.parts, "Stats.parts")
+	folder:Destroy()
+	kit:Destroy()
+end
+
+tests["Hort mit Kit-Modell: wenige Nester, jedes Feld bleibt getaggt"] = function()
+	local kit = makeFlatKit()
+	local text = "P......\n.HHHHHH\n.HHHHHH"
+	local folder, stats = buildMerged(text, { kit })
+	local models, markers = tagged(folder, "Hort")
+	Expect.equal(#models, 2, "12 Felder, ein Nest je 6")
+	Expect.equal(#markers, 10, "Rest als Markierung")
+	Expect.equal(stats.markers, 10, "Stats.markers")
+	Expect.equal(stats.kitNamesUsed.Hort, 2, "genutzt")
+	Expect.equal(stats.parts, stats.fromKit + stats.placeholders + stats.markers, "Summe")
+	Expect.equal(#folder:GetChildren(), stats.parts, "Stats.parts")
+	for _, marker in markers do
+		Expect.equal(marker.Transparency, 1, "unsichtbar")
+		Expect.equal(marker.CanCollide, false, "ohne Kollision")
+		Expect.equal(marker.CanQuery, false, "ohne Abfragen")
+	end
+	-- Je Feld genau eine Instanz mit dem Namen, den SpawnService liest.
+	for row = 2, 3 do
+		for column = 2, 7 do
+			local instance = child(folder, string.format("Hort_%d_%d", column, row))
+			Expect.truthy(CollectionService:HasTag(instance, "Hort"), "Tag")
+		end
+	end
+
+	local again = buildMerged(text, { kit })
+	for _, model in models do
+		Expect.truthy(
+			(again:FindFirstChild(model.Name) :: Instance):IsA("Model"),
+			"gleiches Nest beim erneuten Bauen"
+		)
+	end
+	again:Destroy()
+	folder:Destroy()
+	kit:Destroy()
+end
+
+tests["echte Ebenen: Ausgänge je Gruppe ein Modell, Hort-Felder vollzählig"] = function()
+	local kit = makeFlatKit()
+	local level = parseOk(readDataLevel("wald07_keilersuhle"))
+	local folder, stats = KitImporter.build(level, CONFIG, { kit }, FOLDER_NAME, MERGE)
+	Expect.equal(stats.kitNamesUsed.ExitDown, 1, "ein Ausgang nach unten")
+	Expect.equal(stats.kitNamesUsed.ExitUp, 1, "ein Ausgang nach oben")
+	local nests, markers = tagged(folder, "Hort")
+	Expect.equal(#nests + #markers, #level.hortCells, "Tag je Hort-Feld")
+	Expect.equal(#nests, math.ceil(#level.hortCells / CONFIG.hortNestEveryCells), "Nester")
 	folder:Destroy()
 	kit:Destroy()
 end

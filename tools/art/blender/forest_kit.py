@@ -142,6 +142,8 @@ def build_Portal():
 
 
 def build_ThemeGate():
+    """Rahmen, zwei Flügel, Siegel. Offen blendet der Spielcode Flügel und Siegel aus (keine Animation).
+    R/L aus Sicht des Tors (Vorderseite +Y): R liegt bei +X."""
     m = Mesher(21)
     g = Mesher(22)
     for sx in (-1, 1):
@@ -149,21 +151,36 @@ def build_ThemeGate():
         m.box((sx * 3.3, 1.25, 1.2), (1.0, 0.3, 1.0), "gold")
         m.box((sx * 3.3, 1.25, 10.6), (1.0, 0.3, 1.0), "gold")
     m.box((0, 0, 11.0), (8.0, 2.2, 2.0), "wood")
-    # Torflügel aus Bohlen (geschlossen)
-    for sx in (-1, 1):
+    # Torflügel: Bohlen stoßen ohne Fuge aneinander, reichen in Pfosten (ab |x| 2,6) und Sturz (ab z 10)
+    doors = {}
+    for side, sx, seed in (("L", -1, 23), ("R", 1, 24)):
+        d = Mesher(seed)
+        edge = 2.75  # Außenkante, im Pfosten verdeckt
+        height = 10.05
+        width = edge / 3
         for i in range(3):
-            x = sx * (0.5 + 0.95 * i + 0.45)
-            m.box((x, 0, 4.7 + 0.1 * ((i + (sx > 0)) % 2)), (0.9, 0.7, 9.1 - 0.2 * i), "woodLight" if i % 2 else "wood")
-        m.box((sx * 1.9, 0.5, 2.0), (3.0, 0.3, 0.45), "dark")
-        m.box((sx * 1.9, 0.5, 6.8), (3.0, 0.3, 0.45), "dark")
-    # Dornenranken über dem Tor
-    m.tube([(-3.6, 1.1, 0.5), (-2.0, 1.4, 4.0), (-0.5, 1.2, 7.0)], [0.35, 0.3, 0.08], "leafDark", sides=4)
-    m.tube([(3.6, 1.1, 0.5), (2.0, 1.4, 4.2), (0.7, 1.2, 8.0)], [0.35, 0.3, 0.08], "leafDark", sides=4)
+            d.box((sx * width * (i + 0.5), 0, height / 2), (width, 0.7, height), "woodLight" if i % 2 else "wood")
+        # Schlagleiste: zeigt die Teilung in zwei Flügel ohne Spalt
+        d.box((sx * 0.07, 0, height / 2), (0.14, 0.8, height), "woodDark")
+        for z in (2.0, 6.8):
+            d.box((sx * (0.4 + edge) / 2, 0.5, z), (edge - 0.4, 0.3, 0.45), "dark")
+        # Dornenranke: liegt quer vor der Öffnung und verschwindet deshalb mit dem Flügel
+        top = (-0.5, 1.2, 7.0) if sx < 0 else (0.7, 1.2, 8.0)
+        mid = (sx * 2.0, 1.4, 4.0 if sx < 0 else 4.2)
+        d.tube([(sx * 3.6, 1.1, 0.5), mid, top], [0.35, 0.3, 0.08], "leafDark", sides=4)
+        doors[f"ThemeGate_Door{side}"] = d
     # Siegel (Boss-Violett, beidseitig) als eigenes Teil
     for sy in (-1, 1):
         g.prism((0, sy * 0.45, 5.6), 1.2, 0.2, "signalBoss", sides=8, rot=(90, 0, 0), from_center=True)
         g.prism((0, sy * 0.58, 5.6), 0.5, 0.1, "white", sides=4, rot=(90, 0, 45), from_center=True)
-    return {"ThemeGate": m, "ThemeGate_Glow": g}, {"tris": BUDGET["landmark"], "max_xy": CELL, "max_h": 12.0}
+    limits = {
+        "tris": BUDGET["landmark"],
+        "max_xy": CELL,
+        "max_h": 12.0,
+        # zweites Vorschaubild `ThemeGate_offen.png` ohne diese Teile
+        "open_hides": [*doors, "ThemeGate_Glow"],
+    }
+    return {"ThemeGate": m, **doors, "ThemeGate_Glow": g}, limits
 
 
 # ----------------------------------------------------------------------------- Requisiten

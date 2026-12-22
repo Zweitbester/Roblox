@@ -338,7 +338,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: 3d-artist, technical-artist
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: 8 von 9 Kit-Modellen in Studio aufbereitet und im Test bestätigt (2026-12-22); offen: PlayerSpawn importieren, Rojo-Sync (T-0049), Requisiten, Gegner und Boss einbauen, Art-Style-Nachtrag
+- Status: alle 9 Kit-Modelle in assets/kit und per Rojo im Spiel (2026-12-22); offen: Requisiten, Gegner und Boss (T-0051), Art-Style-Nachtrag
 - Abhängig von: T-0024 (Bauteil-Namen), T-0023 (Gegnerliste)
 - Kontext lesen: `design/art-style.md`, `design/tech/architecture.md` Abschnitt „Modular-Kit“, `src/shared/KitMapping.luau`, `design/world/bestiary.md`
 - Ziel: Wald-Modular-Kit (alle Bauteil-Namen aus KitMapping), 10 Gegner und Boss als Low-Poly-Modelle mit Rig und Grundanimationen; Export FBX/glTF nach `assets/models/`; Import-Anleitung für den Menschen
@@ -555,7 +555,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: systems-programmer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 771 bestanden, je ein Portal und Tor im Bild geprüft (2026-12-22); CI offen, Toröffnung nach Bosssieg im Playtest prüfen
+- Status: erledigt (CI grün für 4fdc60e, Studio: 771 bestanden); Toröffnung nach Bosssieg im Abnahme-Playtest prüfen
 - Abhängig von: –
 - Kontext lesen: `src/server/KitImporter.luau`, `src/shared/KitMapping.luau`, `design/levels/legend.md`
 - Ziel: Der Importer setzt je Feld ein Modell: In Lindenrast stehen deshalb 4 Portale (2 x 2 Felder), am Eichenthron 8 Themen-Tore (4 x 2 Felder). Zusammenhängende Felder `O` bzw. `T` sollen ein Modell in der Mitte ergeben (Größe und Ausrichtung mit dem 3d-artist klären). Prüfen, ob mehrere `ExitUp`/`ExitDown`/`Hort` nebeneinander gewollt sind
@@ -575,8 +575,18 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: level-designer (Einfassung), 3d-artist und gameplay-programmer (Torflügel)
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: offen
+- Status: Studio: 781 bestanden, Tor offen/zu, Ausgänge und Horte im Bild geprüft (2026-12-22); CI offen. Umgesetzt auch: ein Modell je Ausgang, ein Nest je 6 Hort-Felder
 - Abhängig von: T-0050
 - Kontext lesen: `production/handoffs/T-0050.md`, `design/levels/legend.md`, `tools/level/make_waldebenen.py`
 - Ziel: a) Das Tor in `wald10_eichenthron` steht frei, man kann seitlich daran vorbeilaufen: mit Wand `#` einfassen, sodass nur das Tor hindurchführt. b) Beim offenen Tor läuft man durch sichtbar geschlossene Torflügel: Flügel als eigenes Teil, das bei offenem Tor aufschwingt oder verschwindet
 - Akzeptanzkriterien: kein Weg am geschlossenen Tor vorbei (Prüfskript), offen und zu sind klar unterscheidbar, Studio-Tests und CI grün
+
+### T-0053 – Ebenenwechsel: Ausgänge, Portal und Themen-Tor benutzbar machen
+- Agent: systems-programmer (Architektur, Server), gameplay-programmer (Auslöser), level-designer (Rand)
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: T-0052
+- Kontext lesen: `design/world/world-plan.md`, `design/tech/architecture.md`, `data/world/places.json`, `src/server/LevelBuilder.server.luau`
+- Ziel: Kein Code liest heute `ExitUp`/`ExitDown`, und der Server baut immer nur eine Ebene (`buildLayer`). An den Ausgängen ist der Rand offen, man fällt aus der Welt. Festlegen und umsetzen, wie Spieler zwischen den 10 Wald-Ebenen wechseln (Server prüft Freischaltung), Rand gegen Herunterfallen sichern
+- Akzeptanzkriterien: Wechsel n nach n+1 und zurück, kein Herausfallen, Studio-Tests und CI grün

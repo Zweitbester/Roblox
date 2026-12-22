@@ -11,7 +11,7 @@ Wasser watbar), jedes M und H, R, W, O, T, B, < und > muss erreichbar sein; Inst
 (gleiches Greedy-Verfahren wie CellMerge.merge, Kantenlaenge hoechstens mergeMaxCells).
 T-0037: NPC-Felder aus data/world/layerNpcs.json (Boden, erreichbar, nicht in Wand oder Boss-Arena, Abstand zu Start,
 Gegnern und Ausgaengen, versperren keinen Weg; nur in Hauptstadt/Dorf; Ids gegen vendors.json und craftingMvp.json),
-dev.testwelt, und gleich grosse, sich ueberlappende Zonen (layerMonsters.json, layerGather.json) sind Fehler.
+dev.testwelt, Themen-Tor der Boss-Ebene (T-0052, check_gate: kein Weg am geschlossenen Tor vorbei), und gleich grosse, sich ueberlappende Zonen (layerMonsters.json, layerGather.json) sind Fehler.
 """
 
 import json
@@ -241,6 +241,73 @@ def check_gather(by: dict[str, set[tuple[int, int]]], zones: list[dict], lines: 
     return problems
 
 
+JUMP_HEIGHT = 7.2  # Studs, Roblox-Standardsprung (legend.md, Abschnitt "Hoehen")
+AROUND = NEIGHBOURS + ((1, 1), (1, -1), (-1, 1), (-1, -1))
+
+
+def check_gate(grid: list[str], world: dict) -> list[str]:
+    """Themen-Tor (T-0052): Der Streifen direkt hinter dem Tor (Seite abgewandt von P, Torbreite) ist Boden, bei offenem
+    Tor erreichbar und bei geschlossenem nicht.
+
+    Geschlossen wird absichtlich grosszuegig gerechnet: T ist gesperrt, sonst zaehlt jede Flaeche mit ihrer echten Hoehe,
+    auch Wandkronen (wallHeight); hinauf geht alles bis JUMP_HEIGHT (zwei Stufen, so kaeme man ueber einen Block neben
+    der Wand auf die Wand), hinunter beliebig tief, diagonal auch zwischen zwei Ecken. Offen wird streng gerechnet:
+    gehen ueber Kanten, hoechstens eine Stufe, keine Waende."""
+    cells = {(x, y): ch for y, line in enumerate(grid) for x, ch in enumerate(line) if ch != " "}
+    start = next(c for c, ch in cells.items() if ch == "P")
+    gate = [c for c, ch in cells.items() if ch == "T"]
+    if not gate:
+        return []
+    x0, x1 = min(x for x, _ in gate), max(x for x, _ in gate)
+    y0, y1 = min(y for _, y in gate), max(y for _, y in gate)
+    dx, dy = start[0] - (x0 + x1) / 2, start[1] - (y0 + y1) / 2
+    # quer zur laengeren Seite, bei Quadraten quer zur Richtung, in der P weiter weg liegt (wie KitImporter)
+    if x1 - x0 > y1 - y0 or (x1 - x0 == y1 - y0 and abs(dy) >= abs(dx)):
+        row = y0 - 1 if dy > 0 else y1 + 1
+        strip = [(x, row) for x in range(x0, x1 + 1)]
+    else:
+        column = x0 - 1 if dx > 0 else x1 + 1
+        strip = [(column, y) for y in range(y0, y1 + 1)]
+    if any(cells.get(c) != "." for c in strip):
+        return ["hinter dem Themen-Tor fehlt eine Bodenreihe in Torbreite"]
+
+    def surface(ch: str) -> float:
+        if ch == "#":
+            return world["wallHeight"]
+        if ch == "~":
+            return -world["waterDepth"]
+        return int(ch) * world["stepHeight"] if ch.isdigit() else 0
+
+    def flood(closed: bool) -> set[tuple[int, int]]:
+        seen = {start}
+        stack = [start]
+        while stack:
+            x, y = stack.pop()
+            here = surface(cells[(x, y)])
+            for ox, oy in AROUND if closed else NEIGHBOURS:
+                n = (x + ox, y + oy)
+                ch = cells.get(n)
+                if ch is None or n in seen:
+                    continue
+                if closed:
+                    if ch == "T" or surface(ch) - here > JUMP_HEIGHT:
+                        continue
+                elif ch == "#" or abs(surface(ch) - here) > world["stepHeight"]:
+                    continue
+                seen.add(n)
+                stack.append(n)
+        return seen
+
+    problems: list[str] = []
+    bypass = flood(True) & set(strip)
+    if bypass:
+        x, y = min(bypass)
+        problems.append(f"Themen-Tor umgehbar: {len(bypass)} Felder dahinter auch bei geschlossenem T erreichbar (z. B. Spalte {x + 1}, Reihe {y + 1})")
+    if not set(strip) <= flood(False):
+        problems.append("Feld hinter dem Themen-Tor auch bei offenem T nicht erreichbar")
+    return problems
+
+
 def check(
     name: str,
     kind: str,
@@ -251,6 +318,7 @@ def check(
     npcs: dict | None = None,
     ids: tuple[set[str], set[str]] = (set(), set()),
     dev: bool = False,
+    world: dict | None = None,
 ) -> tuple[list[str], str]:
     problems: list[str] = []
     text = (ROOT / "data" / "levels" / f"{name}.txt").read_text(encoding="utf-8")
@@ -337,6 +405,8 @@ def check(
             problems.append("R nur ueber die Arena erreichbar")
         if by["T"] & seen2:
             problems.append("T ist an der Arena vorbei erreichbar")
+        if world is not None:
+            problems += check_gate(grid, world)
     unmerged, merged = count_instances(grid, max_span)
     if merged >= BUDGET:
         problems.append(f"Instanzbudget: {merged} >= {BUDGET}")
@@ -380,6 +450,7 @@ def main() -> int:
             monsters["layers"].get(str(entry["layer"])),
             npc_data["layers"].get(str(entry["layer"]), {}),
             (vendor_ids, station_ids),
+            world=world,
         )
         problems += more
         status = "OK " if not problems else "FEHLER"

@@ -734,6 +734,7 @@ def render_preview(path: Path, objs, size: int = 384, view=(1.0, 1.5, 0.8)) -> N
     sc.render.filepath = str(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(ground)  # sonst läge beim nächsten Bild eine zweite Platte deckungsgleich
 
 
 def update_manifest(out_dir: Path, key: str, entry: dict) -> None:
@@ -804,6 +805,10 @@ def run_kit_asset(args: Args, name: str, parts: dict, limits: dict, subdir: str 
         return f"{name}: " + "; ".join(errors)
     if args.preview:
         render_preview(out / f"{name}.png", objs, 320)
+        if limits.get("open_hides"):
+            for o in objs:
+                o.hide_render = o.name in limits["open_hides"]
+            render_preview(out / f"{name}_offen.png", objs, 320)
     update_manifest(
         args.out,
         f"{subdir}/{name}",

@@ -20,13 +20,13 @@ local Workspace = game:GetService("Workspace")
 
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
-local KitMapping = require(ReplicatedStorage.Shared.KitMapping)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local SkillGeometry = require(ReplicatedStorage.Shared.SkillGeometry)
 local CharacterService = require(script.Parent.CharacterService)
 local ClassService = require(script.Parent.ClassService)
 local CombatService = require(script.Parent.CombatService)
 local DeathService = require(script.Parent.DeathService)
+local GateView = require(script.Parent.GateView)
 local MonsterTypes = require(script.Parent.MonsterTypes)
 local Telegraph = require(script.Parent.Telegraph)
 local WorldLayer = require(script.Parent.WorldLayer)
@@ -36,7 +36,7 @@ local BOSS_ID = "knorrmahd"
 local LEVEL_FOLDER_NAME = "Level"
 local TAG_ARENA = "BossArena"
 local TAG_GATE = "ThemeGate"
-local GATE_ATTRIBUTE = "GateState"
+local GATE_ATTRIBUTE = GateView.STATE_ATTRIBUTE
 local SECONDS_PER_HOUR = 3600
 local SECONDS_PER_MINUTE = 60
 
@@ -84,7 +84,7 @@ local generation = 0 -- zählt hoch bei Phasenwechsel und Neustart: ältere Vorw
 local activeTelegraphs: { () -> () } = {}
 local adds: { [number]: boolean } = {}
 local winAt: number? = nil
-local gateParts: { BasePart } = {}
+local gateParts: { Instance } = {}
 local gateState: BossRules.GateState = "closed"
 
 local function getConfig(): BossRules.Config
@@ -178,18 +178,14 @@ end
 local function applyGate(state: BossRules.GateState)
 	local changed = state ~= gateState
 	gateState = state
-	local closed = state == "closed"
 	local color: { number } = encounters.boss.gateColor
-	for _, part in gateParts do
-		part.CanCollide = closed
-		-- Die Sperre über der Torgruppe (KitImporter) bleibt unsichtbar.
-		if part:GetAttribute(KitMapping.BARRIER_ATTRIBUTE) ~= true then
-			part.Transparency = if closed
-				then encounters.boss.gateClosedTransparency
-				else encounters.boss.gateOpenTransparency
-			part.Color = Color3.fromRGB(color[1], color[2], color[3])
-		end
-		part:SetAttribute(GATE_ATTRIBUTE, state)
+	local look: GateView.Look = {
+		closedTransparency = encounters.boss.gateClosedTransparency,
+		openTransparency = encounters.boss.gateOpenTransparency,
+		color = Color3.fromRGB(color[1], color[2], color[3]),
+	}
+	for _, instance in gateParts do
+		GateView.apply(instance, state, look)
 	end
 	Workspace:SetAttribute(GATE_ATTRIBUTE .. getConfig().themeIndex, state)
 	if changed then
@@ -829,7 +825,8 @@ function BossService.start(): ()
 			return
 		end
 		for _, instance in CollectionService:GetTagged(TAG_GATE) do
-			if instance:IsA("BasePart") and instance:IsDescendantOf(Workspace) then
+			-- Sperre und Platzhalter sind Parts, das Kit-Modell ist in der Regel ein Model.
+			if instance:IsDescendantOf(Workspace) then
 				table.insert(gateParts, instance)
 			end
 		end

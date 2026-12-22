@@ -26,8 +26,11 @@ local CONFIG: KitMapping.Config = {
 	groupModels = {
 		Portal = { widthFill = 0.75, maxScale = 2 },
 		ThemeGate = { widthFill = 1, maxScale = 4 },
+		ExitDown = { widthFill = 1, maxScale = 1.25 },
+		ExitUp = { widthFill = 1, maxScale = 1.25, frontAwayFromSpawn = true },
 	},
 	gateBarrierHeight = 48,
+	hortNestEveryCells = 6,
 }
 
 local function cellOf(kind: LevelParser.CellKind, steps: number?): LevelParser.Cell
@@ -330,17 +333,79 @@ tests["readConfig: groupModels und Höhe der Sperre werden geprüft"] = function
 	Expect.contains(lowErr, "gateBarrierHeight", "Meldung")
 end
 
-tests["nur Portal und Themen-Tor sind Gruppen-Bauteile, nur das Tor sperrt"] = function()
+tests["Portal, Tor und Ausgänge sind Gruppen-Bauteile, nur das Tor sperrt"] = function()
 	local portal = KitMapping.piecesFor(cellOf("portal"), CONFIG)[2]
 	Expect.equal(portal.grouped, true, "Portal: Gruppe")
 	Expect.truthy(not portal.barrier, "Portal: keine Sperre")
 	local gate = KitMapping.piecesFor(cellOf("themeGate"), CONFIG)[2]
 	Expect.equal(gate.grouped, true, "Tor: Gruppe")
 	Expect.equal(gate.barrier, true, "Tor: Sperre")
-	for _, kind in { "exitUp", "exitDown", "hort", "monsterSpawn", "waystone", "bossArena" } do
+	for _, kind in { "exitUp", "exitDown" } do
+		local piece = KitMapping.piecesFor(cellOf(kind :: LevelParser.CellKind), CONFIG)[2]
+		Expect.equal(piece.grouped, true, kind .. ": Gruppe")
+		Expect.truthy(not piece.barrier, kind .. ": keine Sperre")
+	end
+	for _, kind in { "hort", "monsterSpawn", "waystone", "bossArena" } do
 		local piece = KitMapping.piecesFor(cellOf(kind :: LevelParser.CellKind), CONFIG)[2]
 		Expect.truthy(not piece.grouped and not piece.barrier, kind .. " bleibt je Feld")
+		Expect.equal(piece.sparse == true, kind == "hort", kind .. ": ausgedünnt")
 	end
+end
+
+local function keys(cells: { LevelParser.Cell }): { string }
+	local result: { string } = {}
+	for _, cell in cells do
+		table.insert(result, cell.column .. "," .. cell.row)
+	end
+	return result
+end
+
+tests["spreadCells: ein Feld je angefangene every, ohne Doppelte, unabhängig von der Reihenfolge"] = function()
+	local cells: { LevelParser.Cell } = {}
+	for row = 1, 6 do
+		for column = 1, 6 do
+			table.insert(cells, { column = column, row = row, kind = "hort", steps = 0 })
+		end
+	end
+	local chosen = KitMapping.spreadCells(cells, 6)
+	Expect.equal(#chosen, 6, "36 Felder, je 6")
+	local seen: { [string]: boolean } = {}
+	for _, key in keys(chosen) do
+		Expect.isNil(seen[key], "doppelt: " .. key)
+		seen[key] = true
+	end
+	-- Gleichmäßig: keine zwei Nester auf benachbarten Feldern.
+	for index, cell in chosen do
+		for other = index + 1, #chosen do
+			local dx = cell.column - chosen[other].column
+			local dz = cell.row - chosen[other].row
+			Expect.truthy(dx * dx + dz * dz > 2, "Nester nicht nebeneinander")
+		end
+	end
+
+	local reversed: { LevelParser.Cell } = {}
+	for index = #cells, 1, -1 do
+		table.insert(reversed, cells[index])
+	end
+	Expect.deepEqual(keys(KitMapping.spreadCells(reversed, 6)), keys(chosen), "deterministisch")
+
+	Expect.equal(#KitMapping.spreadCells(cells, 7), 6, "aufgerundet")
+	Expect.equal(#KitMapping.spreadCells(cells, 1), 36, "every 1: alle")
+	Expect.equal(#KitMapping.spreadCells({ cells[1] }, 6), 1, "mindestens eines")
+	Expect.equal(#KitMapping.spreadCells({}, 6), 0, "leer")
+end
+
+tests["readConfig: hortNestEveryCells und frontAwayFromSpawn werden geprüft"] = function()
+	for _, value in { 0, 2.5 } do
+		local config, err = KitMapping.readConfig(configWith("hortNestEveryCells", value))
+		Expect.isNil(config, "Wert " .. value)
+		Expect.contains(err, "hortNestEveryCells", "Meldung")
+	end
+	local models: any = table.clone(CONFIG.groupModels)
+	models.ExitUp = { widthFill = 1, maxScale = 1.25, frontAwayFromSpawn = "ja" }
+	local config, err = KitMapping.readConfig(configWith("groupModels", models))
+	Expect.isNil(config, "Text statt Wahrheitswert")
+	Expect.contains(err, "groupModels", "Meldung")
 end
 
 tests["groupLayout: Rechteck, Breite und Vorderseite zum Spielerstart"] = function()

@@ -112,7 +112,7 @@ if loaded.layer ~= nil and loaded.kind ~= nil then
 	layerInfo = string.format(" (Ebene %d, Typ %s)", loaded.layer, loaded.kind)
 end
 local summary = string.format(
-	"%s Level %q%s gebaut: %d x %d Felder, %d Bauteile (%d aus dem Kit, %d Platzhalter, %d durch Zusammenfassen gespart), %d Sammelstellen.",
+	"%s Level %q%s gebaut: %d x %d Felder, %d Bauteile (%d aus dem Kit, %d Platzhalter, %d unsichtbare Markierungen, %d durch Zusammenfassen gespart), %d Sammelstellen.",
 	LOG_PREFIX,
 	loaded.levelName,
 	layerInfo,
@@ -121,6 +121,7 @@ local summary = string.format(
 	stats.parts,
 	stats.fromKit,
 	stats.placeholders,
+	stats.markers,
 	stats.mergedAway,
 	gather.assigned
 )

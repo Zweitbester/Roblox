@@ -741,12 +741,15 @@ def layer10() -> Layer:
     L.rect(30, 34, 34, 34, "B")  # Arenaeingang
     L.rect(30, 33, 8, 10, ".")  # Nordtor
     L.rect(30, 33, 4, 9, ".")
-    L.rect(29, 34, 2, 3, ".")
     for k in range(6):  # Wurzelhindernisse (2 x 2) in der Arena
         ang = math.radians(30 + 60 * k)
         x = round(cx + 6.5 * math.cos(ang))
         y = round(cy + 6.5 * math.sin(ang))
         L.rect(x, x + 1, y, y + 1, "#")
+    # Tor-Wand quer ueber den Nordrand (T-0052): nur durch T kommt man in die Nische dahinter (Reihe 1,
+    # Platz fuer den spaeteren Uebergang ins naechste Thema). Ohne die Wand laeuft man am Tor vorbei.
+    L.rect(1, S - 2, 1, 3, "#")
+    L.rect(30, 33, 1, 1, ".")
     L.rect(30, 33, 2, 3, "T")
     L.set(32, 37, "R")
     L.exit_west(52, 55)
