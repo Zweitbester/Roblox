@@ -1,14 +1,13 @@
 --!strict
 -- DeathService: Todesregeln (D-0021, T-0027). Regeln: Shared.DeathRules (getestet), Werte: combat.json -> death.
---  * Ebenen 1 bis freeUntilLayer: keine Strafe. Wiedererscheinen am Rückkehrpunkt (Tag `ReturnPoint`, Zeichen R)
---    der Ebene; ohne Rückkehrpunkt (Test-Level) am normalen Startpunkt.
+--  * Ebenen 1 bis freeUntilLayer: keine Strafe.
+--  * Wiedererscheinen immer in der Ebene des Todes: am Rückkehrpunkt (Zeichen R), ohne ihn am Start der Ebene
+--    (LayerWorld.setRespawn, T-0053).
 --  * Ab der nächsten Ebene: Erfahrungsschuld (Profilfeld xpDebt), die bei jedem Erfahrungsgewinn teilweise
 --    abgearbeitet wird (Filter auf die Kill-Erfahrung). Nie Stufenverlust.
 -- Die Schuld steht im Profil (data.xpDebt, Standard 0, T-0030 Profilversion 5) und als Attribut `XpDebt` am
 -- Spieler (für die UI). Hook: DeathService.onEvent(listener) meldet DebtChanged { player, debt }.
 
-local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CharacterRules = require(ReplicatedStorage.Shared.CharacterRules)
@@ -16,23 +15,19 @@ local DeathRules = require(ReplicatedStorage.Shared.DeathRules)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local CharacterService = require(script.Parent.CharacterService)
 local CombatService = require(script.Parent.CombatService)
+local LayerWorld = require(script.Parent.LayerWorld)
 local PlayerData = require(script.Parent.PlayerData)
-local WorldLayer = require(script.Parent.WorldLayer)
 
 local LOG_PREFIX = "[DeathService]"
-local TAG_RETURN = "ReturnPoint"
 local DEBT_ATTRIBUTE = "XpDebt"
-local ROOT_WAIT_SECONDS = 10
 
 type Listener = (eventName: string, data: { [string]: any }) -> ()
 
 local DeathService = {}
 
 local config: DeathRules.Config? = nil
-local encounters: any = nil
 local started = false
 local listeners: { Listener } = {}
-local diedAt: { [Player]: Vector3 } = {}
 
 local function getConfig(): DeathRules.Config
 	return assert(config, "DeathService.start wurde nicht aufgerufen")
@@ -92,13 +87,8 @@ local function levelXpOf(character: CharacterRules.CharacterData): number
 end
 
 local function onDied(player: Player)
-	local avatar = player.Character
-	local part = if avatar then avatar:FindFirstChild("HumanoidRootPart") else nil
-	local root = if part and part:IsA("BasePart") then part else nil
-	if root then
-		diedAt[player] = root.Position
-	end
-	local layer = WorldLayer.current()
+	LayerWorld.setRespawn(player, "returnPoint")
+	local layer = LayerWorld.layerOfPlayer(player)
 	if not DeathRules.penaltyApplies(getConfig(), layer) then
 		return
 	end
@@ -113,58 +103,12 @@ local function onDied(player: Player)
 	end
 end
 
--- Rückkehrpunkt, der dem Ort des Todes am nächsten liegt; nil, wenn die Ebene keinen hat.
-local function returnPointNear(position: Vector3?): BasePart?
-	local best: BasePart? = nil
-	local bestDistance = math.huge
-	for _, instance in CollectionService:GetTagged(TAG_RETURN) do
-		if instance:IsA("BasePart") and instance:IsDescendantOf(game) then
-			local distance = if position then (instance.Position - position).Magnitude else 0
-			if distance < bestDistance then
-				best = instance
-				bestDistance = distance
-			end
-		end
-	end
-	return best
-end
-
-local function onCharacterAdded(player: Player, avatar: Model)
-	local death = diedAt[player]
-	if death == nil then
-		return -- erster Start in diesem Server: normaler Startpunkt
-	end
-	diedAt[player] = nil
-	local point = returnPointNear(death)
-	if point == nil then
-		return
-	end
-	local root = avatar:WaitForChild("HumanoidRootPart", ROOT_WAIT_SECONDS)
-	if root and root:IsA("BasePart") then
-		avatar:PivotTo(
-			CFrame.new(
-				point.Position
-					+ Vector3.new(0, point.Size.Y / 2 + encounters.player.returnLiftStuds, 0)
-			)
-		)
-	end
-end
-
-local function watchPlayer(player: Player)
-	player.CharacterAdded:Connect(function(avatar: Model)
-		onCharacterAdded(player, avatar)
-	end)
-end
-
 -- Einmal aus Bootstrap aufrufen, nach CombatService.start.
 function DeathService.start(): ()
 	assert(not started, "DeathService.start wurde zweimal aufgerufen")
 	started = true
 	local combatRaw: any = require(
 		ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("combat") :: ModuleScript
-	)
-	encounters = require(
-		ReplicatedStorage:WaitForChild("Data"):WaitForChild("balance"):WaitForChild("encounters") :: ModuleScript
 	)
 	local loaded, err = DeathRules.load(combatRaw.death)
 	if loaded == nil then
@@ -180,13 +124,6 @@ function DeathService.start(): ()
 	end)
 	PlayerData.onLoaded(function(player: Player)
 		player:SetAttribute(DEBT_ATTRIBUTE, DeathService.getDebt(player))
-	end)
-	Players.PlayerAdded:Connect(watchPlayer)
-	for _, player in Players:GetPlayers() do
-		watchPlayer(player)
-	end
-	Players.PlayerRemoving:Connect(function(player: Player)
-		diedAt[player] = nil
 	end)
 end
 

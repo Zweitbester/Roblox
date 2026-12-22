@@ -12,6 +12,8 @@ Wasser watbar), jedes M und H, R, W, O, T, B, < und > muss erreichbar sein; Inst
 T-0037: NPC-Felder aus data/world/layerNpcs.json (Boden, erreichbar, nicht in Wand oder Boss-Arena, Abstand zu Start,
 Gegnern und Ausgaengen, versperren keinen Weg; nur in Hauptstadt/Dorf; Ids gegen vendors.json und craftingMvp.json),
 dev.testwelt, Themen-Tor der Boss-Ebene (T-0052, check_gate: kein Weg am geschlossenen Tor vorbei), und gleich grosse, sich ueberlappende Zonen (layerMonsters.json, layerGather.json) sind Fehler.
+T-0053: Ankunftsfelder neben < und > (Nachbau von src/shared/LayerArrival.luau) halten zu jedem M und H mindestens
+safe_arrival_cells() Abstand, damit niemand beim Ebenenwechsel sofort angegriffen wird.
 """
 
 import json
@@ -245,6 +247,86 @@ JUMP_HEIGHT = 7.2  # Studs, Roblox-Standardsprung (legend.md, Abschnitt "Hoehen"
 AROUND = NEIGHBOURS + ((1, 1), (1, -1), (-1, 1), (-1, -1))
 
 
+# Ankunft beim Ebenenwechsel (T-0053). Zeichen wie in LayerArrival.luau: PASSABLE bzw. STANDABLE.
+ARRIVAL_PASSABLE = set(".PRWMH<>OB")
+ARRIVAL_STANDABLE = set(".PRW")
+# Puffer ueber die Wahrnehmung hinaus: 2 Felder = 16 Studs, rund 1 s Laufweg (Standard 16 Studs/s) zum Umsehen.
+ARRIVAL_BUFFER_CELLS = 2
+
+
+def arrival_reach_studs() -> float:
+    """Groesster Abstand Feldmitte zu Feldmitte, aus dem ein Wald-Gegner eine Figur bemerkt. CombatService misst
+    Abstand minus monster.bodyRadius <= aggroRange; Gruppenmitglieder stehen bis groupScatterStuds neben dem Feld."""
+    def balance(name: str) -> dict:
+        return json.loads((ROOT / "data" / "balance" / f"{name}.json").read_text(encoding="utf-8"))
+
+    forest = balance("forestMonsters")
+    default = forest["defaults"]["aggroRange"]
+    aggro = max(m.get("aggroRange", default) for m in forest["monsters"].values())
+    return aggro + balance("combat")["monster"]["bodyRadius"] + balance("encounters")["spawn"]["groupScatterStuds"]
+
+
+def safe_arrival_cells(cell_size: float) -> float:
+    """Mindestabstand (Luftlinie in Feldern, Waende zaehlen nicht: die Aggro prueft keine Sicht) Ankunft zu M/H."""
+    return arrival_reach_studs() / cell_size + ARRIVAL_BUFFER_CELLS
+
+
+def arrival_cell(grid, exit_char: str, min_cells: int) -> tuple[int, int] | None:
+    """Wie LayerArrival.besideExit: Breitensuche ab den Ausgangsfeldern; erstes Ankunftsfeld ab min_cells Schritten,
+    sonst das weiteste. Unter gleich weiten das naechst der Ausgangsmitte, dann Lesereihenfolge. 0-basiert (x, y)."""
+    exits = [(x, y) for y, line in enumerate(grid) for x, ch in enumerate(line) if ch == exit_char]
+    if not exits:
+        return None
+    cx = sum(x for x, _ in exits) / len(exits)
+    cy = sum(y for _, y in exits) / len(exits)
+    seen = set(exits)
+    frontier = exits
+    distance = 0
+    fallback = None
+    while frontier:
+        distance += 1
+        following: list[tuple[int, int]] = []
+        for x, y in frontier:
+            for dx, dy in NEIGHBOURS:
+                n = (x + dx, y + dy)
+                if not (0 <= n[1] < len(grid) and 0 <= n[0] < len(grid[n[1]])):
+                    continue
+                if n in seen or grid[n[1]][n[0]] not in ARRIVAL_PASSABLE:
+                    continue
+                seen.add(n)
+                following.append(n)
+        standable = [(x, y) for x, y in following if grid[y][x] in ARRIVAL_STANDABLE]
+        if standable:
+            fallback = min(standable, key=lambda c: ((c[0] - cx) ** 2 + (c[1] - cy) ** 2, c[1], c[0]))
+            if distance >= min_cells:
+                return fallback
+        frontier = following
+    return fallback
+
+
+def check_arrivals(grid: list[str], by: dict[str, set[tuple[int, int]]], world: dict) -> list[str]:
+    """Kein M oder H naeher als safe_arrival_cells() an einer Ankunftsstelle."""
+    problems: list[str] = []
+    need = safe_arrival_cells(world["cellSize"])
+    for exit_char in "<>":
+        if not by.get(exit_char):
+            continue
+        cell = arrival_cell(grid, exit_char, world["arrivalDistanceCells"])
+        if cell is None:
+            problems.append(f"kein Ankunftsfeld neben {exit_char}")
+            continue
+        enemies = by.get("M", set()) | by.get("H", set())
+        near = sorted((((x - cell[0]) ** 2 + (y - cell[1]) ** 2) ** 0.5, x, y) for x, y in enemies)
+        near = [n for n in near if n[0] < need]
+        if near:
+            d, x, y = near[0]
+            problems.append(
+                f"Ankunft am {exit_char} (Spalte {cell[0] + 1}, Reihe {cell[1] + 1}): {len(near)} M/H-Felder naeher als "
+                f"{need:.2f} Felder (naechstes {grid[y][x]} in Spalte {x + 1}, Reihe {y + 1}, {d:.1f} Felder)"
+            )
+    return problems
+
+
 def check_gate(grid: list[str], world: dict) -> list[str]:
     """Themen-Tor (T-0052): Der Streifen direkt hinter dem Tor (Seite abgewandt von P, Torbreite) ist Boden, bei offenem
     Tor erreichbar und bei geschlossenem nicht.
@@ -384,6 +466,8 @@ def check(
         if not dev and kind == "capital" and not (npcs.get("vendors") and len(npcs.get("stations", [])) >= 2):
             problems.append("Hauptstadt ohne Haendlerin oder ohne beide Werkbaenke in layerNpcs.json")
         problems += check_npcs(grid, by, seen, npcs, ids[0], ids[1], 2 if dev else NPC_MIN_START, "dev " + name if dev else "NPC", 1 if dev else NPC_MIN_APART)
+    if world is not None:
+        problems += check_arrivals(grid, by, world)
     # Regel: R vor der Arena, nicht in der Arena; T hinter der Arena (nur ueber die Arena erreichbar)
     if kind == "boss":
         blocked = set(by.get("B", set()))

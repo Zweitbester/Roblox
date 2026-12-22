@@ -127,8 +127,15 @@ local function labelProcess(prompt: ProximityPrompt)
 end
 
 local function watch(folderName: string, promptName: string, label: (ProximityPrompt) -> ())
+	-- Ein Prompt kann mit Streaming erneut im Ordner erscheinen: nur einmal verbinden.
+	local bound: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 	local function consider(instance: Instance)
-		if instance:IsA("ProximityPrompt") and instance.Name == promptName then
+		if
+			instance:IsA("ProximityPrompt")
+			and instance.Name == promptName
+			and not bound[instance]
+		then
+			bound[instance] = true
 			label(instance)
 		end
 	end

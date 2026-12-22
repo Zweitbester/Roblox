@@ -31,6 +31,8 @@ local CharacterService = require(script.Parent.CharacterService)
 local ClassEffects = require(script.Parent.ClassEffects)
 local ClassService = require(script.Parent.ClassService)
 local CombatService = require(script.Parent.CombatService)
+local EdgeWalls = require(script.Parent.EdgeWalls)
+local LayerWorld = require(script.Parent.LayerWorld)
 local PlayerData = require(script.Parent.PlayerData)
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
 local RemoteGateway = require(script.Parent.RemoteGateway)
@@ -824,6 +826,11 @@ end
 local function moveAvatar(root: BasePart, direction: Vector3, wanted: number): number
 	local clearance = getConfig().cast.wallClearanceStuds
 	local wall = CombatService.wallDistance(root.Position, direction, wanted + clearance)
+	-- Die Randwände sieht wallDistance nicht (T-0053): an der Kartenkante ebenfalls kürzen.
+	local edge = EdgeWalls.distance(root.Position, direction)
+	if edge and (wall == nil or edge < wall) then
+		wall = edge
+	end
 	local travel = SkillGeometry.travel(wanted, wall, clearance)
 	if travel > 0 then
 		root.CFrame = root.CFrame + direction * travel
@@ -1636,8 +1643,19 @@ local function attempt(
 			{ player = player, slot = slot, skillId = skillId, seconds = plan.chargeSeconds }
 		)
 		feedback(player, "Charging", slot, skillId, plan.chargeSeconds, "")
+		local castLayer = LayerWorld.layerOfPlayer(player)
 		task.delay(plan.chargeSeconds, function()
 			if player.Parent == nil then
+				return
+			end
+			-- Ebene gewechselt (T-0053): das Aufladen verfällt ohne Kosten.
+			if LayerWorld.layerOfPlayer(player) ~= castLayer then
+				session.casting = false
+				emit(
+					"SkillCancelled",
+					{ player = player, slot = slot, skillId = skillId, code = "noTarget" }
+				)
+				feedback(player, "Cancelled", slot, skillId, 0, "noTarget")
 				return
 			end
 			attempt(player, slot, targetId, position, "finish")

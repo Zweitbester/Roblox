@@ -1,11 +1,13 @@
 --!strict
--- LevelBuilder: baut beim Serverstart aus dem ASCII-Level eine Welt aus verankerten Parts.
--- Quelle: Ebenenliste data/world/layers.json (Ebene -> Typ -> Level), Auswahl, Parsen und Regelprüfung: LevelLoader;
+-- LevelBuilder: baut beim Serverstart aus den ASCII-Levels die Welt aus verankerten Parts.
+-- Was gebaut wird, entscheidet LayerWorld.plan (T-0053): alle Ebenen eines Themas nebeneinander, eine einzelne
+-- Ebene oder das Entwicklungs-Level (data/world/layers.json bzw. Thema des Places, places.json).
 -- Level-Text: ReplicatedStorage.Data.levels.<Name> (StringValue aus data/levels/<name>.txt)
 -- Maße: ReplicatedStorage.Data.balance.world (aus data/balance/world.json)
--- Koordinaten: Levelmitte = Weltursprung, Bodenoberkante bei Y = 0, Reihe nach unten = +Z.
+-- Koordinaten: Levelmitte = Versatz der Ebene (bei nur einer Ebene der Weltursprung), Bodenoberkante bei
+-- Y = 0, Reihe nach unten = +Z. Je Ebene ein Ordner Workspace.Level.Layer_NN und GatherNodes.Layer_NN.
 -- Zeichen -> Bauteile: KitMapping; Bauen (Kit-Modell oder Platzhalter, mit Zusammenfassen): KitImporter.
--- Details: design/tech/architecture.md, Abschnitte „Level-Format und Aufbau“ und „Modular-Kit“.
+-- Details: design/tech/architecture.md, Abschnitte „Level-Format und Aufbau“, „Ebenen im selben Server“.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -13,7 +15,7 @@ local Workspace = game:GetService("Workspace")
 local KitMapping = require(ReplicatedStorage.Shared.KitMapping)
 local GatherNodeBuilder = require(script.Parent.GatherNodeBuilder)
 local KitImporter = require(script.Parent.KitImporter)
-local LevelLoader = require(script.Parent.LevelLoader)
+local LayerWorld = require(script.Parent.LayerWorld)
 
 local LEVEL_FOLDER_NAME = "Level"
 local LOG_PREFIX = "[LevelBuilder]"
@@ -31,71 +33,114 @@ local function findChildOfClass(parent: Instance, name: string, className: strin
 	return child
 end
 
+local function readData(folderName: string, name: string): any
+	local data = findChildOfClass(ReplicatedStorage, "Data", "Folder")
+	local folder = findChildOfClass(data, folderName, "Folder")
+	return require(findChildOfClass(folder, name, "ModuleScript") :: ModuleScript)
+end
+
 local function readWorldConfig(): KitMapping.Config
-	local raw: any = require(ReplicatedStorage.Data.balance.world)
-	local config, err = KitMapping.readConfig(raw)
+	local config, err = KitMapping.readConfig(readData("balance", "world"))
 	if config == nil then
 		error(failure(err or "data/balance/world.json ist ungültig."), 0)
 	end
 	return config
 end
 
--- Welches Level gebaut wird, steht in data/world/layers.json (devLevel oder buildLayer).
-local function loadLevel(): LevelLoader.Loaded
-	local data = findChildOfClass(ReplicatedStorage, "Data", "Folder")
-	local levels = findChildOfClass(data, "levels", "Folder")
-	local worldData = findChildOfClass(data, "world", "Folder")
-	local function readModule(name: string): any
-		return require(findChildOfClass(worldData, name, "ModuleScript") :: ModuleScript)
-	end
-	local loaded, err = LevelLoader.load({
-		layersRaw = readModule("layers"),
-		settlementsRaw = readModule("settlements"),
-		placesRaw = readModule("places"),
-		levels = levels,
-	})
-	if loaded == nil then
+local function readPlan(): LayerWorld.Plan
+	local plan, err = LayerWorld.plan()
+	if plan == nil then
 		error(failure(err or "unbekannter Fehler"), 0)
 	end
-	return loaded
+	return plan
 end
 
 -- Erst alles prüfen und vollständig aufbauen, dann in einem Schritt einhängen:
 -- Bei einem Fehler entsteht keine halbe Welt.
+local startedAt = os.clock()
+local plan = readPlan()
 local world = readWorldConfig()
-local loaded = loadLevel()
-local level = loaded.level
-local folder, stats =
-	KitImporter.build(level, world, KitImporter.defaultRoots(), LEVEL_FOLDER_NAME, { merge = true })
+local roots = KitImporter.defaultRoots()
+local gatherInputs = {
+	gatherRaw = readData("world", "layerGather"),
+	materialsRaw = readData("items", "materials"),
+	placesRaw = readData("world", "places"),
+}
 
--- Sammelstellen (Zeichen G): Linie und Stufe zuordnen und in Workspace.GatherNodes sammeln (T-0036).
-local function buildGatherNodes(): GatherNodeBuilder.Result
-	local data = findChildOfClass(ReplicatedStorage, "Data", "Folder")
-	local worldData = findChildOfClass(data, "world", "Folder")
-	local itemData = findChildOfClass(data, "items", "Folder")
-	local function readModule(parent: Instance, name: string): any
-		return require(findChildOfClass(parent, name, "ModuleScript") :: ModuleScript)
+local levelRoot = Instance.new("Folder")
+levelRoot.Name = LEVEL_FOLDER_NAME
+local gatherRoot = Instance.new("Folder")
+gatherRoot.Name = GatherNodeBuilder.folderName
+local layerFolders: { [number]: Folder } = {}
+local totalParts, totalSlices = 0, 1
+local sliceStartedAt = os.clock()
+
+for index, number in plan.order do
+	local info = plan.layers[number]
+	local level = info.level
+	local folderName = LayerWorld.folderName(number)
+	local folder, stats =
+		KitImporter.build(level, world, roots, folderName, { merge = true, origin = info.offset })
+
+	-- Sammelstellen (Zeichen G): Linie und Stufe zuordnen (T-0036).
+	local gather, gatherError =
+		GatherNodeBuilder.build(folder, level, info.entryLayer, info.levelName, gatherInputs)
+	if gather == nil then
+		error(failure("Sammelstellen: " .. (gatherError or "unbekannter Fehler")), 0)
 	end
-	local result, err = GatherNodeBuilder.build(folder, level, loaded.layer, loaded.levelName, {
-		gatherRaw = readModule(worldData, "layerGather"),
-		materialsRaw = readModule(itemData, "materials"),
-		placesRaw = readModule(worldData, "places"),
-	})
-	if result == nil then
-		error(failure("Sammelstellen: " .. (err or "unbekannter Fehler")), 0)
+	for _, cell in gather.unassigned do
+		warn(
+			string.format(
+				"%s Sammelstelle in Ebene %d, Spalte %d, Reihe %d liegt in keiner Zone von data/world/layerGather.json und wurde nicht gebaut.",
+				LOG_PREFIX,
+				number,
+				cell.column,
+				cell.row
+			)
+		)
 	end
-	return result
-end
-local gather = buildGatherNodes()
-for _, cell in gather.unassigned do
-	warn(
+	gather.folder.Name = folderName
+	gather.folder.Parent = gatherRoot
+	folder.Parent = levelRoot
+	layerFolders[number] = folder
+	totalParts += stats.parts
+
+	local kind = if info.kind ~= nil then string.format(", Typ %s", info.kind) else ""
+	print(
 		string.format(
-			"%s Sammelstelle in Spalte %d, Reihe %d liegt in keiner Zone von data/world/layerGather.json und wurde nicht gebaut.",
+			"%s Level %q (Ebene %d%s) gebaut: %d x %d Felder, %d Bauteile (%d aus dem Kit, %d Platzhalter, %d unsichtbare Markierungen, %d durch Zusammenfassen gespart), %d Sammelstellen.",
 			LOG_PREFIX,
-			cell.column,
-			cell.row
+			info.levelName,
+			number,
+			kind,
+			level.width,
+			level.height,
+			stats.parts,
+			stats.fromKit,
+			stats.placeholders,
+			stats.markers,
+			stats.mergedAway,
+			gather.assigned
 		)
 	)
+
+	-- Aufbau über mehrere Frames verteilen.
+	if index < #plan.order and os.clock() - sliceStartedAt >= plan.config.buildSliceSeconds then
+		task.wait()
+		totalSlices += 1
+		sliceStartedAt = os.clock()
+	end
+end
+
+-- Neue Figuren erscheinen nur am Start der untersten Ebene; alle anderen SpawnLocations sind aus (sonst wählte
+-- Roblox zufällig eine davon). Andere Ebenen erreicht man über LayerWorld.
+for number, folder in layerFolders do
+	-- Auch SpawnLocations, die ein Kit-Modell mitbringen.
+	for _, instance in folder:GetDescendants() do
+		if instance:IsA("SpawnLocation") then
+			instance.Enabled = number == plan.startLayer
+		end
+	end
 end
 
 for _, oldName in { LEVEL_FOLDER_NAME, GatherNodeBuilder.folderName } do
@@ -104,25 +149,23 @@ for _, oldName in { LEVEL_FOLDER_NAME, GatherNodeBuilder.folderName } do
 		old:Destroy()
 	end
 end
-folder.Parent = Workspace
-gather.folder.Parent = Workspace
+levelRoot.Parent = Workspace
+gatherRoot.Parent = Workspace
+LayerWorld.publish(layerFolders)
 
-local layerInfo = ""
-if loaded.layer ~= nil and loaded.kind ~= nil then
-	layerInfo = string.format(" (Ebene %d, Typ %s)", loaded.layer, loaded.kind)
-end
-local summary = string.format(
-	"%s Level %q%s gebaut: %d x %d Felder, %d Bauteile (%d aus dem Kit, %d Platzhalter, %d unsichtbare Markierungen, %d durch Zusammenfassen gespart), %d Sammelstellen.",
-	LOG_PREFIX,
-	loaded.levelName,
-	layerInfo,
-	level.width,
-	level.height,
-	stats.parts,
-	stats.fromKit,
-	stats.placeholders,
-	stats.markers,
-	stats.mergedAway,
-	gather.assigned
+local modeName = if plan.mode == "theme"
+	then string.format("Thema %d", plan.theme or 0)
+	elseif plan.mode == "layer" then "Einzelebene"
+	else "Entwicklungs-Level"
+print(
+	string.format(
+		"%s Welt steht (%s): %d Ebenen, %d Bauteile, %d Instanzen, %.2f s Bauzeit über %d Frames.",
+		LOG_PREFIX,
+		modeName,
+		#plan.order,
+		totalParts,
+		#levelRoot:GetDescendants() + #gatherRoot:GetDescendants(),
+		os.clock() - startedAt,
+		totalSlices
+	)
 )
-print(summary)

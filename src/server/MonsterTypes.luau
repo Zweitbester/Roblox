@@ -46,6 +46,7 @@ export type Spawn = {
 export type Monster = {
 	id: number,
 	spec: Spawn,
+	layer: number, -- Ebene, in der der Gegner erschienen ist (T-0053)
 	def: ForestRules.MonsterDef,
 	model: Model,
 	root: BasePart,

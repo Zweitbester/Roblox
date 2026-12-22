@@ -34,13 +34,37 @@ local function layersRaw(buildLayer: number, layers: { any }): any
 	return { version = 1, devLevel = "testwelt", buildLayer = buildLayer, layers = layers }
 end
 
-local function runLoader(raw: any, levels: Folder): (LevelLoader.Loaded?, string?)
-	return LevelLoader.load({
+local function loadWorld(
+	raw: any,
+	levels: Instance,
+	placeTheme: number?
+): (LevelLoader.World?, string?)
+	return LevelLoader.loadWorld({
 		layersRaw = raw,
 		settlementsRaw = realWorldData("settlements"),
 		placesRaw = realWorldData("places"),
 		levels = levels,
-	})
+	}, placeTheme or 0)
+end
+
+-- Entwicklungs-Level oder einzelne Ebene: das eine geladene Level.
+local function runLoader(raw: any, levels: Folder): (LevelLoader.Loaded?, string?)
+	local world, err = loadWorld(raw, levels)
+	return if world then world.layers[1] else nil, err
+end
+
+local function realLevels(): Instance
+	local folder = ReplicatedStorage.Data:FindFirstChild("levels")
+	assert(folder, "data/levels fehlt")
+	return folder
+end
+
+-- layers.json mit anderer Bauwahl (die Datei selbst darf der Mensch umstellen).
+local function realLayers(buildTheme: number, buildLayer: number): any
+	local raw = table.clone(realWorldData("layers"))
+	raw.buildTheme = buildTheme
+	raw.buildLayer = buildLayer
+	return raw
 end
 
 tests["ohne buildLayer wird das Entwicklungs-Level geladen, ohne Ebenenregeln"] = function()
@@ -105,17 +129,61 @@ tests["ungültige Ebenenliste wird gemeldet"] = function()
 end
 
 tests["die echten Daten (layers.json, Levels) laden"] = function()
-	local levelsFolder = ReplicatedStorage.Data:FindFirstChild("levels")
-	assert(levelsFolder, "data/levels fehlt")
-	local loaded, err = LevelLoader.load({
-		layersRaw = realWorldData("layers"),
-		settlementsRaw = realWorldData("settlements"),
-		placesRaw = realWorldData("places"),
-		levels = levelsFolder,
-	})
+	local world, err = loadWorld(realWorldData("layers"), realLevels())
 	Expect.isNil(err, "Fehler")
-	assert(loaded, "Ergebnis fehlt")
-	Expect.truthy(#loaded.level.cells > 0, "Felder gelesen")
+	assert(world, "Ergebnis fehlt")
+	for _, loaded in world.layers do
+		Expect.truthy(#loaded.level.cells > 0, "Felder gelesen: " .. loaded.levelName)
+	end
+end
+
+tests["Themen-Modus: alle zehn Ebenen der Wälder, nach Ebene sortiert"] = function()
+	local world, err = loadWorld(realLayers(1, 0), realLevels())
+	Expect.isNil(err, "Fehler")
+	assert(world, "Ergebnis fehlt")
+	Expect.equal(world.mode, "theme", "Modus")
+	Expect.equal(world.theme, 1, "Thema")
+	Expect.equal(#world.layers, 10, "Ebenen")
+	for index, loaded in world.layers do
+		Expect.equal(loaded.layer, index, "Ebene " .. index)
+	end
+	Expect.equal(world.layers[1].kind, "capital", "Start ist die Hauptstadt")
+	Expect.equal(world.layers[10].kind, "boss", "Ende ist die Boss-Ebene")
+end
+
+tests["ein Themen-Place baut sein Thema, auch wenn layers.json etwas anderes wählt"] = function()
+	local world, err = loadWorld(realLayers(0, 4), realLevels(), 1)
+	Expect.isNil(err, "Fehler")
+	assert(world, "Ergebnis fehlt")
+	Expect.equal(world.mode, "theme", "Modus")
+	Expect.equal(#world.layers, 10, "Ebenen")
+end
+
+tests["Testwelt und Einzelebene bleiben wählbar"] = function()
+	local dev = loadWorld(realLayers(0, 0), realLevels())
+	assert(dev, "Testwelt fehlt")
+	Expect.equal(dev.mode, "dev", "Modus Testwelt")
+	Expect.equal(#dev.layers, 1, "eine Ebene")
+	Expect.isNil(dev.layers[1].layer, "ohne Ebenennummer")
+
+	local single = loadWorld(realLayers(0, 7), realLevels())
+	assert(single, "Ebene 7 fehlt")
+	Expect.equal(single.mode, "layer", "Modus Einzelebene")
+	Expect.equal(#single.layers, 1, "eine Ebene")
+	Expect.equal(single.layers[1].layer, 7, "Ebene 7")
+end
+
+tests["ein unvollständiges Thema wird abgelehnt und nennt die fehlenden Ebenen"] = function()
+	local levels = makeLevels({ lindenrast = "#PWO>#" })
+	local world, err = loadWorld(
+		layersRaw(0, { { layer = 1, kind = "capital", level = "lindenrast" } }),
+		levels,
+		1
+	)
+	Expect.isNil(world, "kein Ergebnis")
+	Expect.contains(err, "Thema 1", "Thema genannt")
+	Expect.contains(err, "2, 3", "fehlende Ebenen")
+	levels:Destroy()
 end
 
 return tests

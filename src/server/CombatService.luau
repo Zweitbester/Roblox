@@ -36,10 +36,10 @@ local RegenRules = require(ReplicatedStorage.Shared.RegenRules)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local ThreatTable = require(ReplicatedStorage.Shared.ThreatTable)
 local CharacterService = require(script.Parent.CharacterService)
+local LayerWorld = require(script.Parent.LayerWorld)
 local MonsterAbilities = require(script.Parent.MonsterAbilities)
 local MonsterTypes = require(script.Parent.MonsterTypes)
 local RemoteGateway = require(script.Parent.RemoteGateway)
-local WorldLayer = require(script.Parent.WorldLayer)
 
 type Monster = MonsterTypes.Monster
 type Spawn = MonsterTypes.Spawn
@@ -760,7 +760,7 @@ local function killMonster(monster: Monster, killer: Player?)
 				monster.level,
 				monster.elite,
 				monster.def.xpFactor,
-				WorldLayer.current()
+				monster.layer
 			)
 			local filter = xpFilter
 			if filter then
@@ -1385,11 +1385,12 @@ function CombatService.revealWithin(
 	return list
 end
 
--- Heilung eines Spielers auf einen Verbündeten erzeugt Bedrohung (perHealing) bei allen Gegnern, die
--- schon im Kampf sind (Heilung auf sich selbst zählt nicht: das prüft der Aufrufer).
+-- Heilung eines Spielers auf einen Verbündeten erzeugt Bedrohung (perHealing) bei allen Gegnern seiner Ebene,
+-- die schon im Kampf sind (Heilung auf sich selbst zählt nicht: das prüft der Aufrufer).
 function CombatService.addHealingThreat(healer: Player, amount: number): ()
+	local layer = LayerWorld.layerOfPlayer(healer)
 	for _, monster in monstersById do
-		if monster.alive and not ThreatTable.isEmpty(monster.threat) then
+		if monster.alive and monster.layer == layer and not ThreatTable.isEmpty(monster.threat) then
 			ThreatTable.addHealing(monster.threat, getThreat(), healer.UserId, amount)
 		end
 	end
@@ -1426,6 +1427,7 @@ function CombatService.spawnMonster(spec: Spawn): number?
 	local monster: Monster = {
 		id = id,
 		spec = spec,
+		layer = LayerWorld.layerAt(home) or LayerWorld.startLayer(),
 		def = def,
 		model = model,
 		root = root,
@@ -1775,8 +1777,11 @@ local function thinkLoop()
 				warn(string.format("%s Spieler-Takt: %s", LOG_PREFIX, tostring(err)))
 			end
 		end
+		-- Gegner-KI nur in Ebenen mit Spielern (T-0053). Bosse laufen immer: Ihr Kampf muss auch dann scheitern und
+		-- zurückgesetzt werden, wenn alle die Ebene verlassen haben.
+		local occupied = LayerWorld.occupied()
 		for _, monster in monstersById do
-			if monster.alive then
+			if monster.alive and (monster.boss or occupied[monster.layer]) then
 				local ok, err = pcall(stepMonster, monster, now)
 				if not ok then
 					warn(string.format("%s Gegner %d: %s", LOG_PREFIX, monster.id, tostring(err)))
@@ -1900,6 +1905,10 @@ function CombatService.start(): ()
 	host = makeHost()
 
 	RemoteGateway.on("AttackIntent", onAttackIntent)
+	-- Wer die Ebene wechselt, verschwindet aus allen Bedrohungstabellen.
+	LayerWorld.onLayerChanged(function(player: Player)
+		forgetPlayer(player)
+	end)
 
 	local folder = Instance.new("Folder")
 	folder.Name = MONSTER_FOLDER_NAME

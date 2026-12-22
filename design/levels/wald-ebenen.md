@@ -7,6 +7,7 @@ Alle Ebenen sind 64 x 64 Felder (512 x 512 Studs bei `cellSize` 8). Angaben "Spa
 ## Gemeinsame Absicht
 - **Einführung, Übung, Variation, Test** über die zehn Ebenen: 1 Bewegen/Kampf/Sammeln, 2 erstes Rudel und erster Hort, 3 Gift und erstes Dorf, 4 Fernkampf und Höhe, 5 Orientierung (Labyrinth) mit Wegstein, 6 Sicht und Licht, 7 Elite-Rotte, 8 Fluchzonen-Ringe und zweites Dorf, 9 Vertikalität, 10 Boss.
 - **Spannungskurve:** ruhig (1) - anziehend (2) - Pause im Dorf (3) - Spitze (4) - Verschnaufen am Wegstein (5) - Spitze (6, 7) - Pause im Dorf (8) - Spitze (9) - Höhepunkt (10). Auf jeder Dorf- und Wegstein-Ebene ist der Start sicher; Gegner stehen mindestens 12 Felder (96 Studs) vom Start, 10 vom Rückkehrpunkt.
+- **Sichere Ankunft (T-0053):** Beim Ebenenwechsel erscheint man 3 Felder innerhalb von `<` bzw. `>` (`LayerArrival`). Um dieses Feld liegt in Luftlinie mindestens 6,63 Felder (53 Studs) kein `M` und kein `H`: größte Wahrnehmung 30 Studs (Nachtkauz, `forestMonsters.json`) + Körperradius 2 (`combat.json`, `monster.bodyRadius`) + Gruppenstreuung 5 (`encounters.json`, `spawn.groupScatterStuds`) + 16 Studs Puffer (2 Felder, rund 1 s Laufweg zum Umsehen). Wände zählen nicht, weil die Aggro keine Sicht prüft. Die Grenze gilt einheitlich für alle Arten, damit ein Artenwechsel in einer Zone sie nicht bricht; `check_levels.py` rechnet sie aus den Balance-Daten und prüft alle Ebenen.
 - **Metriken:** Stufe = Ebenennummer (Server). Höhenunterschiede sind nie größer als eine Stufe (3 Studs) je Schritt, Treppen immer 1-2-3; keine Sprünge über Lücken (Handy-tauglich). Die Erreichbarkeit prüft `check_levels.py` (Gehen mit höchstens 1 Stufe Höhenunterschied, Wasser watbar).
 - **Hort-Regel:** `M` im Hort ersetzt `H`; der Hort bleibt auch ohne die `M`-Felder ein zusammenhängender Bereich (Ring bzw. Rand).
 - **Gegnerarten je Zone** stehen in `data/world/layerMonsters.json` (Rechtecke mit Arten); das Level selbst trägt nur `M`.
@@ -32,19 +33,19 @@ Alle Ebenen sind 64 x 64 Felder (512 x 512 Studs bei `cellSize` 8). Angaben "Spa
 ## Ebene 1 - Lindenrast-Lichtung (Hauptstadt, Tutorial)
 - **Aufbau:** Holzpalisade (Spalte 17-48, Reihe 7-33) mit drei Toren. In der Stadt: Marktplatz mit Portal `O` (Spalte 32-33, Reihe 12-13), Wegstein `W` (29/16), Häuser für Gilde (NW), Händlerin Tilda (NO), Handwerksplätze (SW), Handelskontor (SO). Spielerstart `P` (32/30) innen am Südtor. Kein `<` (Hauptstadt, Zugang über Portal), Ausgang `>` am Ostrand (Spalte 64, Reihe 19-22).
 - **Weg:** Süd durch das Tor zur Übungswiese; Ost zum Ausgang; West in den Sammelwald (Sackgasse mit Holz und Heilkraut).
-- **Gefahren:** In der Stadt keine. Die drei Dornenhasen für die Tutorial-Schritte "Ziel" und "Angriff" stehen direkt hinter dem Südtor (Spalte 29/38, 35/39, 31/43), etwa 8 bis 13 Felder vom Start und in Sichtweite. Wurzelkriecher am Wiesenrand, 2 Grauwölfe am Weg zum Ausgang.
+- **Gefahren:** In der Stadt keine. Die drei Dornenhasen für die Tutorial-Schritte "Ziel" und "Angriff" stehen direkt hinter dem Südtor (Spalte 29/38, 35/39, 31/43), etwa 8 bis 13 Felder vom Start und in Sichtweite. Wurzelkriecher am Wiesenrand, 2 Grauwölfe am Weg zum Ausgang (Spalte 52/19 und 54/22: 4 Felder östlich des Osttors und außer Reichweite der Ankunft am `>`).
 - **Unterschiede:** L offene Lichtung mit drei kurzen Pfaden; W heller Tag; Z Tutorial und Stadt (Dienste, Portal, Wegstein); G nur Einsteigergegner. Übungshügel (Stufe 1 und 2, Spalte 36-41, Reihe 40-45) für den Sprungschritt.
 
 ## Ebene 2 - Birkenallee (Hort Wolfsbau)
 - **Aufbau:** Lange, gerade Allee (Reihe 29-36, über die ganze Breite) mit Birkenstämmen am Rand, dichter Wald dahinter. Vier Abzweige: zwei nach Norden (Birkenhain, Rudel-Lichtung), zwei nach Süden (Kräuterlichtung, Wolfsbau).
 - **Weg:** `<` (Spalte 1, Reihe 31-34) nach `>` (Spalte 64) einfach geradeaus; die Abzweige sind optional.
-- **Gefahren:** Dornenhasen in der Allee, erstes Grauwolf-Rudel (2 bis 3) in den Lichtungen. Hort Wolfsbau (Spalte 28-33, Reihe 53-56, klein, 22 Felder) am Ende des Südabzweigs, von Felsen umringt (zwei Zugänge).
+- **Gefahren:** Dornenhasen und Wurzelkriecher in der Allee, erstes Grauwolf-Rudel (2 bis 3) in den Lichtungen und in der Allee. Die letzten rund 10 Felder vor `>` sind frei (Ankunft). Hort Wolfsbau (Spalte 28-33, Reihe 53-56, klein, 22 Felder) am Ende des Südabzweigs, von Felsen umringt (zwei Zugänge).
 - **Unterschiede:** L lineare Allee mit Abzweigen; W Morgennebel (Sichtweite mittel, Wetter-System); G erstes Rudel; Z Hort Wolfsbau.
 
 ## Ebene 3 - Pilzgrund (Dorf Moosbruck)
 - **Aufbau:** Krater um die Mitte: Becken (Radius 14 Felder) mit Dorf, umgeben von einem Randwall aus Blöcken 1-2-3-2-1 (begehbar). Außen Wald mit Pilzkappen (2 x 2, Stufe 1). Dorf mit 9 Häusern, Marktplatz; östlicher Dorfplatz (Spalte 38-43, Reihe 30-35) ist die Hort-Zone `H` (Sporenmutter Ilzwe nach Eroberung).
 - **Weg:** `<` (Spalte 1) und Start (4/32), Rückkehrpunkt `R` (7/35) am Eingang, durch den Wald über den Randwall ins Becken; `>` im Osten.
-- **Gefahren:** Nur außerhalb des Walls: Sporlinge (Giftwolken, Heilen), Wurzelkriecher, Waldräuber. Im Dorf keine `M`.
+- **Gefahren:** Nur außerhalb des Walls: Sporlinge (Giftwolken, Heilen), Wurzelkriecher, Waldräuber. Im Dorf keine `M`. Die zwei Sporling-Spawns am Ostweg (Spalte 57/26 und 59/39) liegen seitlich des Wegs, damit die Ankunft am `>` frei bleibt.
 - **Unterschiede:** L tiefe Senke mit Ringwall (Höhenstufen); U Sporenwolken, Sichtminderung; R Leuchtpilze, Sporenstaub; Dorf mit Gilden-Aushang und Kräuterhändler.
 
 ## Ebene 4 - Räuberschlucht (Hort Räuberlager)

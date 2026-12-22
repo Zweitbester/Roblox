@@ -512,6 +512,14 @@ check(gath["nodes"]["reachStuds"] >= gath["nodes"]["promptDistanceStuds"] and ga
 check(gath["processing"]["stationFolder"] == mvp["service"]["stationFolder"], "gathering.json: Stationsordner != craftingMvp.json")
 check(mats["processing"]["ratio"] == 1, "materials.json: Veredeln nicht 1 : 1 (GatherActionRules rechnet 1 : 1)")
 
+# Ebenen im selben Server (T-0053): Abstand gegen Streaming-Reichweite (default.project.json)
+_project = json.loads((ROOT / "default.project.json").read_text(encoding="utf-8"))
+_stream = _project["tree"]["Workspace"]["$properties"]
+_extent = world_["mapGridSize"] * world_["cellSize"]
+check(world_["layerSpacingStuds"] - _extent >= _stream["StreamingTargetRadius"] + 128, "world.json: Luecke zwischen den Ebenen kleiner als StreamingTargetRadius + 128")
+check(_stream["StreamingTargetRadius"] >= _extent, "default.project.json: StreamingTargetRadius kleiner als eine Ebene")
+check(_stream["StreamOutBehavior"] == "Opportunistic", "default.project.json: ohne StreamOutBehavior Opportunistic bleiben Nachbarebenen beim Client geladen")
+
 # Simulationen: Ziele aus forest_balance.py und explore_time.py
 with contextlib.redirect_stdout(io.StringIO()):
     fb.main()

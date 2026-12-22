@@ -14,5 +14,9 @@
   "hud.exp.debt": {
     "de": "Schuld {debt}",
     "en": "Debt {debt}"
+  },
+  "hud.travel.notOpen": {
+    "de": "Dieser Weg ist noch nicht offen.",
+    "en": "This way is not open yet."
   }
 }

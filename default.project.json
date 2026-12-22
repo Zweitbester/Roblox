@@ -5,7 +5,10 @@
     "Workspace": {
       "$className": "Workspace",
       "$properties": {
-        "StreamingEnabled": true
+        "StreamingEnabled": true,
+        "StreamingTargetRadius": 768,
+        "StreamOutBehavior": "Opportunistic",
+        "StreamingIntegrityMode": "MinimumRadiusPause"
       }
     },
     "ReplicatedStorage": {

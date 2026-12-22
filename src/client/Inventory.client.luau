@@ -31,6 +31,11 @@ local BUTTON_DISPLAY_ORDER = 4
 local inventory = InventoryWindowView.new()
 local vendor = VendorWindowView.new()
 
+-- Ebenenwechsel (T-0053): Der Händler bleibt zurück.
+Players.LocalPlayer:GetAttributeChangedSignal("Layer"):Connect(function()
+	vendor.hide()
+end)
+
 local function toggleInventory()
 	if vendor.isShown() then
 		vendor.hide()
@@ -68,8 +73,14 @@ ContextActionService:BindActionAtPriority(
 	GAMEPAD_KEY
 )
 
+-- Ein Prompt kann mit Streaming erneut im Ordner erscheinen: nur einmal verbinden.
+local bound: { [ProximityPrompt]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 -- Händlerfiguren: Prompt beschriften und den Dialog öffnen.
 local function bindPrompt(prompt: ProximityPrompt)
+	if bound[prompt] then
+		return
+	end
 	local model = prompt:FindFirstAncestorOfClass("Model")
 	if model == nil then
 		return
@@ -78,6 +89,7 @@ local function bindPrompt(prompt: ProximityPrompt)
 	if type(vendorId) ~= "string" then
 		return
 	end
+	bound[prompt] = true
 	prompt.ActionText = UiText.get("vendor.prompt")
 	local nameKey = model:GetAttribute(NAME_KEY_ATTRIBUTE)
 	if type(nameKey) == "string" then

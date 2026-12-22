@@ -31,6 +31,7 @@ export type Stats = {
 
 export type BuildOptions = {
 	merge: boolean?, -- true: Platzhalter benachbarter Felder zusammenfassen (Standard: aus)
+	origin: Vector3?, -- Versatz der Ebene (nur X/Z, T-0053); Standard: Mitte im Weltursprung
 }
 
 type PartStyle = {
@@ -348,7 +349,7 @@ local function makeBarrier(
 end
 
 -- Baut das ganze Level in einen neuen, noch nicht eingehängten Ordner.
--- Mitte des Rasters = Weltursprung, Bodenoberkante bei Y = 0, Reihe nach unten = +Z.
+-- Mitte des Rasters = options.origin (Standard Weltursprung), Bodenoberkante bei Y = 0, Reihe nach unten = +Z.
 -- Zusammengefasste Platzhalter heißen "<Name>_<Spalte>_<Reihe>_<Breite>x<Tiefe>" (linke obere Ecke);
 -- ein einzelnes Feld behält den Namen "<Name>_<Spalte>_<Reihe>". Gruppen-Modelle und Sperren
 -- ("<Name>Barrier_...") heißen nach demselben Muster.
@@ -390,6 +391,14 @@ function KitImporter.build(
 
 	local centerColumn = (level.width + 1) / 2
 	local centerRow = (level.height + 1) / 2
+	local origin = if options ~= nil and options.origin ~= nil then options.origin else Vector3.zero
+	-- Welt-Koordinate zu Spalte bzw. Reihe (auch halbe Werte für die Mitte eines Rechtecks).
+	local function worldX(column: number): number
+		return origin.X + (column - centerColumn) * config.cellSize
+	end
+	local function worldZ(row: number): number
+		return origin.Z + (row - centerRow) * config.cellSize
+	end
 
 	-- Zusammenzufassende Platzhalter: je Schlüssel ein Vorbild-Bauteil, dazu die Felder.
 	local mergeItems: { CellMerge.Item } = {}
@@ -398,8 +407,8 @@ function KitImporter.build(
 	local grouped: { [string]: GroupCells } = {}
 
 	for _, cell in level.cells do
-		local x = (cell.column - centerColumn) * config.cellSize
-		local z = (cell.row - centerRow) * config.cellSize
+		local x = worldX(cell.column)
+		local z = worldZ(cell.row)
 
 		for _, piece in KitMapping.piecesFor(cell, config) do
 			local kitModel = modelFor(piece.kitName)
@@ -469,8 +478,8 @@ function KitImporter.build(
 		local piece = mergeTemplates[rect.key] :: KitMapping.Piece
 		local name = areaName(piece.namePrefix, rect.column, rect.row, rect.width, rect.depth)
 		-- Mitte des Rechtecks; ein Feld ist (1 - footprint) Randstreifen schmaler als sein Raster.
-		local x = (rect.column + (rect.width - 1) / 2 - centerColumn) * config.cellSize
-		local z = (rect.row + (rect.depth - 1) / 2 - centerRow) * config.cellSize
+		local x = worldX(rect.column + (rect.width - 1) / 2)
+		local z = worldZ(rect.row + (rect.depth - 1) / 2)
 		local margin = 1 - piece.footprint
 		local sizeX = (rect.width - margin) * config.cellSize
 		local sizeZ = (rect.depth - margin) * config.cellSize
@@ -494,8 +503,8 @@ function KitImporter.build(
 					nests[cell] = true
 				end
 				for _, cell in cells do
-					local x = (cell.column - centerColumn) * config.cellSize
-					local z = (cell.row - centerRow) * config.cellSize
+					local x = worldX(cell.column)
+					local z = worldZ(cell.row)
 					local name = areaName(piece.namePrefix, cell.column, cell.row, 1, 1)
 					local instance: Instance
 					if nests[cell] then
@@ -522,8 +531,8 @@ function KitImporter.build(
 					layout.width,
 					layout.depth
 				)
-				local x = (layout.column + (layout.width - 1) / 2 - centerColumn) * config.cellSize
-				local z = (layout.row + (layout.depth - 1) / 2 - centerRow) * config.cellSize
+				local x = worldX(layout.column + (layout.width - 1) / 2)
+				local z = worldZ(layout.row + (layout.depth - 1) / 2)
 				local instance = placeGroupModel(
 					kitModel,
 					name,
@@ -560,9 +569,9 @@ function KitImporter.build(
 							rect.width,
 							rect.depth
 						),
-						(rect.column + (rect.width - 1) / 2 - centerColumn) * config.cellSize,
+						worldX(rect.column + (rect.width - 1) / 2),
 						piece.bottom,
-						(rect.row + (rect.depth - 1) / 2 - centerRow) * config.cellSize,
+						worldZ(rect.row + (rect.depth - 1) / 2),
 						Vector3.new(
 							rect.width * config.cellSize,
 							config.gateBarrierHeight,

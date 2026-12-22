@@ -1,7 +1,8 @@
 --!strict
--- LevelLoader: wählt das zu bauende Level (Ebenenliste), liest den Text, parst ihn und prüft die
--- Ebenenregeln (LevelParser.checkRules), wenn das Level zu einer Ebene gehört (T-0024).
+-- LevelLoader: wählt die zu bauenden Levels (Ebenenliste), liest die Texte, parst sie und prüft die
+-- Ebenenregeln (LevelParser.checkRules), wenn ein Level zu einer Ebene gehört (T-0024).
 -- Nimmt rohe Daten und einen Ordner mit StringValues entgegen, damit Tests ohne die echten Daten laufen.
+-- loadWorld lädt alles, was ein Server baut (T-0053): ein ganzes Thema, eine Ebene oder das Entwicklungs-Level.
 -- Tests: tests/LevelLoader.spec.luau. Details: design/tech/architecture.md, Abschnitt „Ebenenliste“.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,8 +27,18 @@ export type Loaded = {
 
 local LevelLoader = {}
 
--- Fehler: (nil, Meldung ohne Präfix).
-function LevelLoader.load(inputs: Inputs): (Loaded?, string?)
+export type World = {
+	mode: LayerPlan.Mode,
+	theme: number?, -- nur bei "theme"
+	layers: { Loaded }, -- nach Ebene sortiert
+}
+
+type Context = {
+	plan: LayerPlan.Plan,
+	layersPerTheme: number,
+}
+
+local function readPlan(inputs: Inputs): (Context?, string?)
 	local placeTable, placeError = PlaceRules.load(inputs.placesRaw)
 	if placeTable == nil then
 		return nil, placeError or "places.json ist ungültig"
@@ -44,15 +55,22 @@ function LevelLoader.load(inputs: Inputs): (Loaded?, string?)
 	if plan == nil then
 		return nil, planError or "layers.json ist ungültig"
 	end
+	return { plan = plan, layersPerTheme = placeTable.levelsPerTheme }, nil
+end
 
-	local levelName, entry = LayerPlan.selectBuild(plan)
-	local source = inputs.levels:FindFirstChild(levelName)
+-- Liest, parst und prüft ein Level; entry = nil: Entwicklungs-Level ohne Ebenenregeln.
+local function loadOne(
+	levels: Instance,
+	levelName: string,
+	entry: LayerPlan.Entry?
+): (Loaded?, string?)
+	local source = levels:FindFirstChild(levelName)
 	if source == nil or not source:IsA("StringValue") then
 		return nil,
 			string.format(
 				"Level-Datei data/levels/%s.txt fehlt (StringValue %s.%s)",
 				levelName,
-				inputs.levels:GetFullName(),
+				levels:GetFullName(),
 				levelName
 			)
 	end
@@ -87,6 +105,36 @@ function LevelLoader.load(inputs: Inputs): (Loaded?, string?)
 		level = level,
 	},
 		nil
+end
+
+-- Alles, was dieser Server baut. placeTheme: Thema des Places, 0 bei Entwicklung und Hub.
+-- Ein Fehler in einem Level verwirft alle (keine halbe Welt). Fehler: (nil, Meldung ohne Präfix).
+function LevelLoader.loadWorld(inputs: Inputs, placeTheme: number): (World?, string?)
+	local context, contextError = readPlan(inputs)
+	if context == nil then
+		return nil, contextError
+	end
+	local selection, selectionError =
+		LayerPlan.selectWorld(context.plan, placeTheme, context.layersPerTheme)
+	if selection == nil then
+		return nil, selectionError
+	end
+	local layers: { Loaded } = {}
+	if selection.mode == "dev" then
+		local loaded, err = loadOne(inputs.levels, context.plan.devLevel, nil)
+		if loaded == nil then
+			return nil, err
+		end
+		table.insert(layers, loaded)
+	end
+	for _, entry in selection.entries do
+		local loaded, err = loadOne(inputs.levels, entry.level, entry)
+		if loaded == nil then
+			return nil, err
+		end
+		table.insert(layers, loaded)
+	end
+	return { mode = selection.mode, theme = selection.theme, layers = layers }, nil
 end
 
 return LevelLoader

@@ -22,6 +22,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local RemoteGateway = require(script.Parent.RemoteGateway)
 local UniqueItems = require(script.Parent.UniqueItems)
 local VendorShelf = require(script.Parent.VendorShelf)
+local LayerWorld = require(script.Parent.LayerWorld)
 local NpcWorld = require(script.Parent.NpcWorld)
 local VendorTrade = require(script.Parent.VendorTrade)
 
@@ -135,8 +136,8 @@ local function rootPosition(player: Player): Vector3?
 	return nil
 end
 
--- Weltpositionen der Händler dieses Servers (data/world/layerNpcs.json, T-0037); ohne Eintrag kein Händler.
-local vendorPositions: { [string]: Vector3 } = {}
+-- Plätze der Händler dieses Servers (data/world/layerNpcs.json, T-0037), je Ebene einer; ohne Eintrag kein Händler.
+local vendorSpots: { NpcWorld.Spot } = {}
 
 -- Prüfung für alle Händler-Remotes: Charakter da, Händler bekannt, Nähe (der Server prüft immer selbst).
 local function vendorFor(player: Player, vendorId: string): (MerchantRules.Vendor?, string)
@@ -144,12 +145,24 @@ local function vendorFor(player: Player, vendorId: string): (MerchantRules.Vendo
 		return nil, "noCharacter"
 	end
 	local vendor = getMerchants().vendors[vendorId]
-	local vendorAt = vendorPositions[vendorId]
-	if vendor == nil or vendorAt == nil then
+	local position = rootPosition(player)
+	local placed, near = false, false
+	for _, spot in vendorSpots do
+		if spot.id == vendorId then
+			placed = true
+			if
+				position ~= nil
+				and (position - spot.position).Magnitude <= getMerchants().interactStuds
+			then
+				near = true
+				break
+			end
+		end
+	end
+	if vendor == nil or not placed then
 		return nil, "noVendor"
 	end
-	local position = rootPosition(player)
-	if position == nil or (position - vendorAt).Magnitude > getMerchants().interactStuds then
+	if not near then
 		return nil, "tooFar"
 	end
 	return vendor, "ok"
@@ -537,8 +550,15 @@ local function buildVendors()
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = VENDOR_FOLDER_NAME
-	for vendorId, at in vendorPositions do
-		buildVendorNpc(getMerchants().vendors[vendorId], at, folder)
+	for _, spot in vendorSpots do
+		local layerName = LayerWorld.folderName(spot.layer)
+		local layerFolder = folder:FindFirstChild(layerName)
+		if layerFolder == nil then
+			layerFolder = Instance.new("Folder")
+			layerFolder.Name = layerName
+			layerFolder.Parent = folder
+		end
+		buildVendorNpc(getMerchants().vendors[spot.id], spot.position, layerFolder :: Folder)
 	end
 	folder.Parent = Workspace
 end
@@ -683,7 +703,7 @@ function InventoryService.start(): ()
 	for vendorId in merchants.vendors do
 		knownVendors[vendorId] = true
 	end
-	vendorPositions = NpcWorld.positions(knownVendors, nil).vendors
+	vendorSpots = NpcWorld.positions(knownVendors, nil).vendors
 	buildVendors()
 	bindClasses()
 end

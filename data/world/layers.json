@@ -1,7 +1,8 @@
 {
   "version": 1,
-  "source": "T-0024/T-0025; Typen folgen dem Weltplan (design/world/world-plan.md), Ebenen mit Dorf aus settlements.json. Die Level-Dateien liegen in data/levels/<level>.txt (erzeugt von tools/level/make_waldebenen.py). buildLayer 0 = devLevel bauen (ohne Ebenenregeln), sonst die Ebene aus layers.",
+  "source": "T-0024/T-0025; Typen folgen dem Weltplan (design/world/world-plan.md), Ebenen mit Dorf aus settlements.json. Die Level-Dateien liegen in data/levels/<level>.txt (erzeugt von tools/level/make_waldebenen.py). Was ein Server baut (T-0053): Themen-Places immer ihr Thema (places.json); Entwicklung und Hub nach diesen Werten: buildTheme > 0 = alle 10 Ebenen dieses Themas, sonst buildLayer > 0 = nur diese Ebene, sonst devLevel (ohne Ebenenregeln). Zur Testwelt: buildTheme und buildLayer auf 0.",
   "devLevel": "testwelt",
+  "buildTheme": 1,
   "buildLayer": 0,
   "layers": [
     { "layer": 1, "kind": "capital", "level": "wald01_lindenrast" },

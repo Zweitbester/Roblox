@@ -873,4 +873,32 @@ tests["echte Ebenen: Ausgänge je Gruppe ein Modell, Hort-Felder vollzählig"] =
 	kit:Destroy()
 end
 
+tests["Versatz (origin) verschiebt jede Instanz um denselben Betrag, ohne die Höhe zu ändern"] = function()
+	local kit = makeFlatKit()
+	local level = parseOk(readDataLevel("wald07_keilersuhle"))
+	local offset = Vector3.new(1536, 0, -768)
+	local base = KitImporter.build(level, CONFIG, { kit }, FOLDER_NAME, MERGE)
+	local moved = KitImporter.build(
+		level,
+		CONFIG,
+		{ kit },
+		FOLDER_NAME,
+		{ merge = true, origin = offset }
+	)
+	local function positionOf(instance: Instance): Vector3
+		if instance:IsA("Model") then
+			return instance:GetPivot().Position
+		end
+		return (instance :: BasePart).Position
+	end
+	Expect.equal(#moved:GetChildren(), #base:GetChildren(), "gleich viele Instanzen")
+	for _, instance in base:GetChildren() do
+		local twin = child(moved, instance.Name)
+		expectNear(positionOf(twin), positionOf(instance) + offset, instance.Name)
+	end
+	base:Destroy()
+	moved:Destroy()
+	kit:Destroy()
+end
+
 return tests

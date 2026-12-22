@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local ClassSkillCast = require(ReplicatedStorage.Shared.ClassSkillCast)
 local SkillGeometry = require(ReplicatedStorage.Shared.SkillGeometry)
 local CombatService = require(script.Parent.CombatService)
+local LayerWorld = require(script.Parent.LayerWorld)
 
 local LOG_PREFIX = "[ClassEffects]"
 local FOLDER_NAME = "ClassEffects"
@@ -347,6 +348,11 @@ function ClassEffects.clearPlayer(owner: Player): ()
 end
 
 Players.PlayerRemoving:Connect(function(player: Player)
+	ClassEffects.clearPlayer(player)
+end)
+
+-- Diener und Fallen wechseln nicht mit in eine andere Ebene (T-0053).
+LayerWorld.onLayerChanged(function(player: Player)
 	ClassEffects.clearPlayer(player)
 end)
 

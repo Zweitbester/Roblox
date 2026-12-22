@@ -27,13 +27,12 @@ local ClassService = require(script.Parent.ClassService)
 local CombatService = require(script.Parent.CombatService)
 local DeathService = require(script.Parent.DeathService)
 local GateView = require(script.Parent.GateView)
+local LayerWorld = require(script.Parent.LayerWorld)
 local MonsterTypes = require(script.Parent.MonsterTypes)
 local Telegraph = require(script.Parent.Telegraph)
-local WorldLayer = require(script.Parent.WorldLayer)
 
 local LOG_PREFIX = "[BossService]"
 local BOSS_ID = "knorrmahd"
-local LEVEL_FOLDER_NAME = "Level"
 local TAG_ARENA = "BossArena"
 local TAG_GATE = "ThemeGate"
 local GATE_ATTRIBUTE = GateView.STATE_ATTRIBUTE
@@ -145,11 +144,11 @@ local function livingInArena(): { Player }
 	return list
 end
 
-local function findArena(): boolean
+local function findArena(layerFolder: Instance): boolean
 	arenaParts = {}
 	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
 	for _, instance in CollectionService:GetTagged(TAG_ARENA) do
-		if instance:IsA("BasePart") and instance:IsDescendantOf(Workspace) then
+		if instance:IsA("BasePart") and instance:IsDescendantOf(layerFolder) then
 			table.insert(arenaParts, instance)
 			minX = math.min(minX, instance.Position.X - instance.Size.X / 2)
 			maxX = math.max(maxX, instance.Position.X + instance.Size.X / 2)
@@ -794,9 +793,9 @@ local function buildBossDef(c: BossRules.Config): ForestRules.MonsterDef
 	}
 end
 
--- Lädt bosses.json, wartet auf das Level, findet Arena und Tor und setzt den Boss. Einmal aus Bootstrap
--- aufrufen, nach CombatService.start, DeathService.start und ClassService.start. Auf Ebenen ohne Arena
--- passiert nichts (Testwelt).
+-- Lädt bosses.json, wartet auf die Welt, findet Arena und Tor in der Boss-Ebene und setzt den Boss. Einmal aus
+-- Bootstrap aufrufen, nach CombatService.start, DeathService.start und ClassService.start. Baut der Server die
+-- Boss-Ebene nicht oder hat das Level keine Arena, passiert nichts.
 function BossService.start(): ()
 	assert(not started, "BossService.start wurde zweimal aufgerufen")
 	started = true
@@ -817,16 +816,18 @@ function BossService.start(): ()
 	bossDef = buildBossDef(loaded)
 
 	task.spawn(function()
-		Workspace:WaitForChild(LEVEL_FOLDER_NAME, encounters.spawn.levelWaitSeconds)
-		if not findArena() then
-			return
-		end
-		if not WorldLayer.isDevelopment() and WorldLayer.current() ~= loaded.bossLayer then
+		LayerWorld.awaitBuilt()
+		-- Entwicklungs-Level: dort zählt jede Arena. Sonst nur die der Boss-Ebene.
+		local bossLayer = if LayerWorld.isDevelopment()
+			then LayerWorld.startLayer()
+			else loaded.bossLayer
+		local layerFolder = LayerWorld.folderOf(bossLayer)
+		if layerFolder == nil or not findArena(layerFolder) then
 			return
 		end
 		for _, instance in CollectionService:GetTagged(TAG_GATE) do
 			-- Sperre und Platzhalter sind Parts, das Kit-Modell ist in der Regel ein Model.
-			if instance:IsDescendantOf(Workspace) then
+			if instance:IsDescendantOf(layerFolder) then
 				table.insert(gateParts, instance)
 			end
 		end

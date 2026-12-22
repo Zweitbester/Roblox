@@ -12,6 +12,29 @@
 - Folgen:
 ```
 
+### D-0034 – Ebenenwechsel zu Fuß ist innerhalb eines Themas immer frei
+- Datum: 2026-12-22
+- Entschieden von: Teamlead (T-0053)
+- Kontext: Laut Weltplan gelten Freischaltungen nur für die Wegstein-Schnellreise und den Themenwechsel.
+- Entscheidung: Die Ausgänge `<` und `>` sind ohne Freischaltung, Stufen- oder Kampfsperre benutzbar; Betreten genügt. Portal und Themen-Tor zeigen nur einen Hinweis, bis die Ziel-Places veröffentlicht sind.
+- Verworfene Alternativen: Ebene n+1 erst nach Ziel in Ebene n freischalten (steht nicht im Weltplan).
+- Folgen: Keine gespeicherte Freischaltung, Profilformat unverändert. Wegstein-Schnellreise und Themenwechsel brauchen später eine eigene Freischaltprüfung auf dem Server.
+
+### D-0033 – Alle Ebenen eines Themas in einem Server: Raster um den Ursprung, Ebene je Spieler als Serverwahrheit
+- Datum: 2026-12-22
+- Entschieden von: systems-programmer (T-0053a); Werte sind Startwerte, der Mensch prüft sie im Playtest
+- Kontext: D-0008 Punkt 15 (ein Place je Thema), bisher baute der Server genau eine Ebene um den Ursprung, und alle Dienste lasen „die“ Ebene.
+- Entscheidung:
+  1. Ein Themen-Place baut sein Thema; Entwicklung und Hub wählen in `layers.json` (`buildTheme` vor `buildLayer` vor `devLevel`). Stand: `buildTheme` 1.
+  2. Ebenen liegen in X/Z versetzt in einem Raster um den Ursprung (4 Spalten, Abstand 1536 Studs), Höhe überall gleich.
+  3. Die Ebene eines Spielers ändert nur der Server über `LayerWorld.travel`; die Position ist kein Beweis, eine Figur außerhalb ihrer Ebene wird zurückversetzt.
+  4. Nur die SpawnLocation der untersten Ebene ist aktiv.
+  5. Gegner und KI nur in Ebenen mit Spielern (30 s Nachlauf); Bosse rechnen immer.
+  6. Streaming: Zielradius 768, `Opportunistic`, `MinimumRadiusPause`.
+  7. Kein Profilfeld für die aktuelle Ebene: Nach einem Neubeitritt Start in Ebene 1 (Wegsteine bringen später die Schnellreise).
+- Verworfene Alternativen: Ebenen übereinander (Sicht durch Lücken, Raycasts von oben träfen die Ebene darüber); ein Server je Ebene mit Teleport (widerspricht D-0008, lange Wechsel); Ebene aus der Position ableiten (ein manipulierter Client könnte Freischaltungen umgehen); Ebenen erst beim Betreten bauen (bei wenigen Tausend Instanzen unnötig).
+- Folgen: `design/tech/architecture.md`, Abschnitt „Ebenen im selben Server“; `WorldLayer` entfällt. Teil b) baut Auslöser, Freischaltung und Rand auf `LayerWorld.travel`.
+
 ### D-0032 – Portal und Themen-Tor: ein Modell je Feldgruppe, unsichtbare Sperre am Tor
 - Datum: 2026-12-22
 - Entscheider: systems-programmer (T-0050); Maße sind Startwerte, der Mensch prüft sie im Playtest

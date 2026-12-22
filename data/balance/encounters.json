@@ -2,9 +2,15 @@
   "version": 1,
   "source": "T-0027 (gameplay-programmer): technische Parameter der Begegnungen, die combat.md, forestMonsters.json und bosses.json nicht festlegen. Alle Werte sind Annahmen (Startwerte) und vom game-designer zu bestätigen; im Playtest prüfen.",
   "devLayer": 1,
+  "layers": {
+    "activityPollSeconds": 0.5,
+    "idleDespawnSeconds": 30,
+    "spawnGroupsPerFrame": 6,
+    "guardSeconds": 1,
+    "streamTimeoutSeconds": 5
+  },
   "playerBodyRadius": 1.5,
   "spawn": {
-    "levelWaitSeconds": 10,
     "groupScatterStuds": 5,
     "aggroThreat": 1,
     "hortSpawnEveryCells": 12

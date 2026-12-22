@@ -1,6 +1,6 @@
 # Architektur
 
-> Verantwortlich: systems-programmer. Wird mit jedem Kernsystem ergänzt. Stand T-0020: Testwelt (T-0002), gemeinsame Bausteine (Spielerprofil, Remotes, Item-Registry, Regionen-Raster, Places) Level-Pipeline mit Modular-Kit und Charakter-Regeln (T-0017).
+> Verantwortlich: systems-programmer. Wird mit jedem Kernsystem ergänzt. Stand T-0020: Testwelt (T-0002), gemeinsame Bausteine (Spielerprofil, Remotes, Item-Registry, Regionen-Raster, Places) Level-Pipeline mit Modular-Kit und Charakter-Regeln (T-0017). Ergänzt T-0053a: alle Ebenen eines Themas in einem Server.
 
 ## Überblick
 
@@ -16,13 +16,15 @@ Grundsätze: Server ist Autorität. Logik ohne Roblox-Dienste liegt in reinen Mo
 
 Remotes: zentrale Liste mit Prüfregeln (Abschnitt „Remotes“): Charakter, Kampf, Skills. DataStores: `PlayerData` (über ProfileStore, Abschnitt „Spielerprofil“), `UniqueItems` (Abschnitt „Item-Registry“).
 
-Startreihenfolge auf dem Server: `Bootstrap.server.luau` bestimmt die Place-Rolle, legt die Remotes an und startet PlayerData. `LevelBuilder.server.luau` baut die Testwelt, `TestRunner.server.luau` läuft nur in Studio.
+Startreihenfolge auf dem Server: `Bootstrap.server.luau` bestimmt die Place-Rolle, legt die Remotes an und startet PlayerData. `LevelBuilder.server.luau` baut die Welt (ein Thema, eine Ebene oder die Testwelt), `TestRunner.server.luau` läuft nur in Studio. Die Reihenfolge der beiden Skripte ist offen: Beide holen den Bauplan aus `LayerWorld.plan()`; wer die gebauten Instanzen braucht, wartet mit `LayerWorld.awaitBuilt()`.
 
 | Modul | Ort | Rein (testbar) | Test |
 |---|---|---|---|
 | `ProfileMigrations` | `src/shared/` | ja | `ProfileMigrations.spec` |
 | `RemoteValidator`, `RateLimiter`, `RemoteDefinitions` | `src/shared/` | ja | `RemoteValidator.spec`, `RateLimiter.spec` |
 | `LevelParser`, `KitMapping`, `CellMerge`, `LayerPlan` | `src/shared/` | ja | `LevelParser.spec`, `KitMapping.spec`, `CellMerge.spec`, `LayerPlan.spec` |
+| `LayerSpace`, `LayerArrival`, `LayerActivity` | `src/shared/` | ja | `LayerSpace.spec`, `LayerArrival.spec`, `LayerActivity.spec` |
+| `LayerWorld` | `src/server/` | nein (Regeln sind rein; Versetzen im Playtest) | – |
 | `KitImporter`, `LevelLoader` | `src/server/` | Instanzen ohne Welt (Studio) | `KitImporter.spec`, `LevelLoader.spec` |
 | `GateView` | `src/server/` | Instanzen ohne Welt (Studio) | `GateView.spec` |
 | `RegionGrid` | `src/shared/` | ja | `RegionGrid.spec` |
@@ -118,26 +120,35 @@ Fehlerfälle von `parse` (jeweils mit Reihe und Spalte): unbekanntes Zeichen (er
 Ebene -> Typ -> Level-Datei als Daten; rein geprüft von `ReplicatedStorage.Shared.LayerPlan`, geladen von `ServerScriptService.Server.LevelLoader`.
 
 ```json
-{ "version": 1, "devLevel": "testwelt", "buildLayer": 0,
+{ "version": 1, "devLevel": "testwelt", "buildTheme": 1, "buildLayer": 0,
   "layers": [ { "layer": 1, "kind": "capital", "level": "lindenrast" } ] }
 ```
 - `layers`: je Eintrag `layer` (ganze Zahl 1 bis Themen x 10), `kind` (`normal`, `waystone`, `village`, `capital`, `boss`), `level` (Dateiname in `data/levels/` ohne `.txt`; Buchstaben, Ziffern, `_`, `-`). Jede Ebene und jede Level-Datei höchstens einmal.
 - Der Typ wird beim Laden gegen den Weltplan geprüft (`LayerPlan.expectedKind`): Stellung 1 im Thema = `capital`, letzte (10) = `boss`, 5 = `waystone`, Ebenen mit `type: "village"` in `settlements.json` = `village`, sonst `normal`. Ein falscher Typ bricht mit Meldung ab.
-- `buildLayer`: 0 = der LevelBuilder baut `devLevel` ohne Ebenenregeln (Entwicklung, Testwelt); sonst baut er die Ebene aus der Liste und prüft das Level mit `LevelParser.checkRules(level, kind)`. Ein Eintrag für `buildLayer` ist Pflicht.
-- `LevelLoader.load({ layersRaw, settlementsRaw, placesRaw, levels }): (Loaded?, string?)` liefert `levelName`, `layer`, `kind`, `level` oder die Fehlermeldung (Ebenenliste, fehlende Datei, Parserfehler, Regelverstoß). Es bleibt ein Spieler-Server-Aufbau je Start; Ebenenwechsel zur Laufzeit gibt es noch nicht.
-- Eine Ebene eintragen (level-designer): `.txt` nach `data/levels/`, Zeile in `layers`, `buildLayer` zum Ansehen auf die Nummer setzen; die Studio-Tests (`LayerPlan.spec`, `LevelLoader.spec`) prüfen die echten Daten.
+- **Was ein Server baut (`LayerPlan.selectWorld`, T-0053):** Ein Themen-Place (`places.json`, PlaceId) baut immer sein Thema. Entwicklung (Studio, PlaceId 0) und Hub wählen per Datenwert, in dieser Reihenfolge:
+
+| `buildTheme` | `buildLayer` | Ergebnis |
+|---|---|---|
+| 1–10 | beliebig | alle 10 Ebenen dieses Themas nebeneinander (**Stand heute: 1, die Wälder**) |
+| 0 (oder fehlt) | 1–100 | nur diese Ebene um den Ursprung, mit Ebenenregeln |
+| 0 (oder fehlt) | 0 | `devLevel` ohne Ebenenregeln (**Testwelt**) |
+
+  **Zurück zur Testwelt:** in `data/world/layers.json` `buildTheme` und `buildLayer` auf 0 setzen und „Play“ neu starten.
+  Ein Thema muss vollständig in `layers` stehen, sonst wird nichts gebaut (Meldung nennt die fehlenden Ebenen).
+- `LevelLoader.loadWorld({ layersRaw, settlementsRaw, placesRaw, levels }, placeTheme): (World?, string?)` liefert `mode` (`theme`, `layer`, `dev`), `theme` und je Ebene `levelName`, `layer`, `kind`, `level`; oder die Fehlermeldung (Ebenenliste, fehlende Datei, Parserfehler, Regelverstoß). Ein fehlerhaftes Level verwirft alle.
+- Eine Ebene eintragen (level-designer): `.txt` nach `data/levels/`, Zeile in `layers`, zum Ansehen `buildTheme` 0 und `buildLayer` auf die Nummer setzen; die Studio-Tests (`LayerPlan.spec`, `LevelLoader.spec`) prüfen die echten Daten.
 
 ### Aufbau: `ServerScriptService.Server.LevelBuilder` (`src/server/LevelBuilder.server.luau`)
-- Läuft einmal beim Serverstart. Welches Level gebaut wird, bestimmt `data/world/layers.json` (`devLevel` oder `buildLayer`, siehe Ebenenliste); gelesen werden `ReplicatedStorage.Data.levels.<Name>`, `Data.world.layers/settlements/places` und `Data.balance.world`.
-- Erst alles prüfen und komplett in einem nicht eingehängten Ordner bauen, dann als `Workspace.Level` einhängen (ein vorhandener alter Ordner wird ersetzt). Bei jedem Fehler: rote Meldung `[LevelBuilder] … Die Welt wurde nicht gebaut.` im Output, keine halbe Welt.
-- Koordinaten: Mitte des Rasters = Weltursprung (X/Z). Spalte nach rechts = +X, Reihe nach unten = +Z. Oberkante des Bodens bei Y = 0.
-- Die Bauteile je Feld bestimmt `KitMapping`, gebaut werden sie vom `KitImporter` (nächster Abschnitt). Der Importer fasst Platzhalter zusammen (`{ merge = true }`). Der Output meldet `Level "…" [(Ebene n, Typ t)] gebaut: B x H Felder, N Bauteile (K aus dem Kit, P Platzhalter, G durch Zusammenfassen gespart), S Sammelstellen.` Danach hängt er `Workspace.GatherNodes` ein (Abschnitt „Sammelstellen“).
+- Läuft einmal beim Serverstart. Was gebaut wird, bestimmt `LayerWorld.plan()` (siehe Ebenenliste und „Ebenen im selben Server“).
+- Erst alles prüfen und komplett in nicht eingehängten Ordnern bauen, dann in einem Schritt als `Workspace.Level` und `Workspace.GatherNodes` einhängen (vorhandene alte Ordner werden ersetzt), je Ebene ein Unterordner `Layer_NN`. Bei jedem Fehler: rote Meldung `[LevelBuilder] … Die Welt wurde nicht gebaut.` im Output, keine halbe Welt. Nach `buildSliceSeconds` Rechenzeit gibt der Aufbau einen Frame ab.
+- Koordinaten: Mitte des Rasters = Versatz der Ebene (X/Z; bei nur einer Ebene der Weltursprung). Spalte nach rechts = +X, Reihe nach unten = +Z. Oberkante des Bodens bei Y = 0.
+- Die Bauteile je Feld bestimmt `KitMapping`, gebaut werden sie vom `KitImporter` (nächster Abschnitt). Der Importer fasst Platzhalter zusammen (`{ merge = true }`). Der Output meldet je Ebene `Level "…" (Ebene n, Typ t) gebaut: B x H Felder, N Bauteile (K aus dem Kit, P Platzhalter, G durch Zusammenfassen gespart), S Sammelstellen.` und am Ende `Welt steht (…): E Ebenen, N Bauteile, I Instanzen, T s Bauzeit über F Frames.`
 - Steuerung der Figur: Roblox-Standard (keine eigene Steuerung).
 
 ### Modular-Kit (T-0020)
 **Zuordnung (`ReplicatedStorage.Shared.KitMapping`, rein):** `KitMapping.piecesFor(cell, config)` liefert je Feld die Bauteile von unten nach oben als `Piece`: `kitName` (Name im Kit), `partName` (Name der Instanz, z. B. `Wall_3_4`), `role` (`floor`, `structure`, `water`, `marker`, `spawn`), `style` (Platzhalter-Aussehen), `tag` (CollectionService-Tag, nur Markierungen), `bottom` (Y der Unterkante, Bodenoberkante = 0), `height`, `footprint` (Anteil der Feldkante), `namePrefix` (Namensanfang), `mergeable` (darf mit Nachbarfeldern zusammengefasst werden), `grouped` (ein Kit-Modell je zusammenhängender Gruppe: Portal, Themen-Tor), `barrier` (Sperre über die Gruppe: Themen-Tor), `sparse` (Kit-Modell nur auf einem Teil der Felder: Hort). `grouped` sind auch die Ausgänge `ExitDown`/`ExitUp` (T-0052). `KitMapping.mergeKey(piece)` ist der Schlüssel fürs Zusammenfassen (Bauteil, Stil, Höhenlage, Größe). `KitMapping.kitNames()` liefert alle 24 Bauteil-Namen sortiert (Bestellliste für den 3d-artist): `Floor`, `Wall`, `Block1` bis `Block9`, `PlayerSpawn`, `Water`, `WaterBed`, `ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`, `Portal`, `ThemeGate`, `BossArena`, `GatherNode`. Zeichen-zu-Bauteil-Tabelle: `design/levels/legend.md`.
 
-**Bauen (`ServerScriptService.Server.KitImporter`):** `KitImporter.build(level, config, roots, folderName, options?): (Folder, Stats)` (`options = { merge = true }` schaltet das Zusammenfassen ein, Standard aus; der LevelBuilder schaltet es ein) baut in einen nicht eingehängten Ordner. `KitImporter.defaultRoots()` = `ReplicatedStorage.Kit` (falls vorhanden, Vorrang), dann `ReplicatedStorage` selbst. `KitImporter.findKitModel(roots, kitName)` nimmt je Wurzel das erste Kind mit dem Namen, das ein `Model` oder `BasePart` ist (Ordner, Skripte usw. zählen nicht). Gibt es ein Modell, wird es geklont, auf `Anchored = true` gesetzt und platziert; sonst entsteht ein Platzhalter-`Part` mit der Größe des Bauteils (Farben nur zur Unterscheidung, Signalfarben aus `design/art-style.md` Abschnitt 6 für Markierungen). `Stats` zählt `parts`, `fromKit`, `placeholders`, `barriers` (unsichtbare Sperren), `markers` (unsichtbare Hort-Markierungen), `mergedAway` (durch Zusammenfassen gesparte Instanzen) und je Bauteil-Name `kitNamesUsed` bzw. `placeholderNames`.
+**Bauen (`ServerScriptService.Server.KitImporter`):** `KitImporter.build(level, config, roots, folderName, options?): (Folder, Stats)` (`options = { merge = true, origin = Vector3 }`: `merge` schaltet das Zusammenfassen ein, Standard aus; `origin` verschiebt die Ebene in X/Z; der LevelBuilder setzt beides) baut in einen nicht eingehängten Ordner. `KitImporter.defaultRoots()` = `ReplicatedStorage.Kit` (falls vorhanden, Vorrang), dann `ReplicatedStorage` selbst. `KitImporter.findKitModel(roots, kitName)` nimmt je Wurzel das erste Kind mit dem Namen, das ein `Model` oder `BasePart` ist (Ordner, Skripte usw. zählen nicht). Gibt es ein Modell, wird es geklont, auf `Anchored = true` gesetzt und platziert; sonst entsteht ein Platzhalter-`Part` mit der Größe des Bauteils (Farben nur zur Unterscheidung, Signalfarben aus `design/art-style.md` Abschnitt 6 für Markierungen). `Stats` zählt `parts`, `fromKit`, `placeholders`, `barriers` (unsichtbare Sperren), `markers` (unsichtbare Hort-Markierungen), `mergedAway` (durch Zusammenfassen gesparte Instanzen) und je Bauteil-Name `kitNamesUsed` bzw. `placeholderNames`.
 
 **Zusammenfassen (T-0024, `ReplicatedStorage.Shared.CellMerge`, rein):** Mit `merge = true` werden Platzhalter benachbarter Felder mit gleichem `mergeKey` zu einem Part. Zusammenfassbar sind `Floor`, `WaterBed`, `Water`, `Wall`, `Block1` bis `Block9` und `BossArena`; Markierungen (`R`, `W`, `M`, `H`, `<`, `>`, `O`, `T`, `G`) und der Spielerstart bleiben je Feld ein Part (Spielcode findet sie über Tags; Ausnahme Kit-Modelle für `O`, `T`, `<`, `>`, siehe Gruppen-Bauteile). `CellMerge.merge(items, maxSpan)` ist ein Greedy-Verfahren (Lesereihenfolge, erst nach rechts, dann nach unten) mit höchstens `mergeMaxCells` Feldern je Kante; jedes Feld liegt in genau einem Rechteck, die Reihenfolge ist fest. Namen: ein Feld behält `Name_Spalte_Reihe`, ein größeres Rechteck heißt `Name_Spalte_Reihe_BreitexTiefe` (linke obere Ecke, z. B. `Floor_1_3_2x3`). Liegt für einen Bauteil-Namen ein Kit-Modell vor, bleibt dieses Bauteil je Feld einzeln (Kit-Modelle werden nicht zusammengefasst). `BossArena` ist ein Bereich: ein Part je Rechteck mit Tag `BossArena`, ohne Rand und ohne Kollision (Spielcode prüft damit „Spieler in der Arena“).
 
@@ -150,7 +161,7 @@ Am Themen-Tor (`barrier`) entsteht mit und ohne Kit-Modell eine unsichtbare Sper
 
 **Aussehen des Tors (T-0052, `ServerScriptService.Server.GateView`):** `GateView.apply(instance, state, look)` wird von `BossService` für jede Instanz mit Tag `ThemeGate` (Model oder Part) aufgerufen. Am Kit-Modell (`GateModel`) werden bei offenem Tor die Teile `ThemeGate_DoorL`, `ThemeGate_DoorR`, `ThemeGate_Glow` ausgeblendet (`Transparency` 1) und bei geschlossenem wiederhergestellt; Farbe und Kollision bleiben, ein Modell ohne diese Teile bleibt unverändert. Sperre: nur `CanCollide`. Platzhalter-Platte: `CanCollide`, Durchsicht, Farbe. Alle bekommen `GateState`. Test: `GateView.spec`.
 
-**Ausgänge (T-0052):** `groupModels.ExitDown`/`ExitUp` mit `maxScale` 1,25 (6 Studs ergeben 7,5, unter `cellSize` 8). `frontAwayFromSpawn` (optional) dreht ein Gruppen-Modell um 180 Grad; bei `ExitDown` gesetzt, weil sein Pfeil zur Vorderseite zeigt, der von `ExitUp` nach hinten (in Studio geprüft, 2026-12-22). Kein Spielcode liest heute `ExitUp`/`ExitDown`.
+**Ausgänge (T-0052):** `groupModels.ExitDown`/`ExitUp` mit `maxScale` 1,25 (6 Studs ergeben 7,5, unter `cellSize` 8). `frontAwayFromSpawn` (optional) dreht ein Gruppen-Modell um 180 Grad; bei `ExitDown` gesetzt, weil sein Pfeil zur Vorderseite zeigt, der von `ExitUp` nach hinten (in Studio geprüft, 2026-12-22). Kein Spielcode sucht die Ausgangs-Instanzen: Die Auslösebereiche kommen aus dem Level (T-0053, Abschnitt „Ausgänge, Rand und Hinweise“).
 
 **Hort-Nester (T-0052):** `KitMapping.spreadCells(cells, every)` (rein) wählt je Gruppe `ceil(Felder / every)` Felder: zuerst das nächst der Mitte, dann jeweils das am weitesten von allen gewählten entfernte, bei Gleichstand in Lesereihenfolge. `every` = `hortNestEveryCells` in `data/balance/world.json`. Nur mit Kit-Modell; ohne Modell bleibt je Feld eine Platzhalter-Platte. Felder ohne Nest: unsichtbarer Part (`CanCollide`, `CanQuery`, `CanTouch` aus) mit Name `Hort_<Spalte>_<Reihe>` und Tag `Hort`.
 
@@ -166,13 +177,107 @@ Am Themen-Tor (`barrier`) entsteht mit und ohne Kit-Modell eine unsichtbare Sper
 Zeichen `G` (`gatherNode`, Bauteil `GatherNode`, Tag `GatherNode`, je Feld ein Part). Zuordnung zu Linie und Stufe in zwei Schritten:
 - **Rein, `ReplicatedStorage.Shared.GatherRules`** (nicht zu verwechseln mit `GatherActionRules`, den Sammel-Regeln des GatherService): `GatherRules.load(raw, materialsRaw)` prüft `data/world/layerGather.json` (Zonen mit `c0`, `r0`, `c1`, `r1`, `line`; `layers` je Ebenennummer, `dev` je Levelname mit fester `tier`; Linien und Stufenbereich aus `materials.json`). `tierForLayer(config, placeTable, layer)` = Themenstufe (`PlaceRules.themeOfLevel`), `zonesFor(config, placeTable, layer?, levelName)` wählt Zonen und Stufe (Ebene oder Entwicklungs-Level, fehlender Eintrag = keine Zonen), `lineFor(zones, column, row)` = Linie der kleinsten Zone, `assign(cells, zones, tier)` = (zugeordnete Felder mit `line`/`tier`, Felder ohne Zone).
 - **Server, `ServerScriptService.Server.GatherNodeBuilder`:** `build(levelFolder, level, layer?, levelName, { gatherRaw, materialsRaw, placesRaw }): (Result?, string?)` nimmt die vom KitImporter gebauten `GatherNode_<Spalte>_<Reihe>`-Instanzen aus dem Level-Ordner, setzt die Attribute `Line` (string) und `Tier` (number) und legt sie in einen neuen Ordner `GatherNodes`; Felder ohne Zone werden entfernt und im Ergebnis (`unassigned`) gemeldet. Der LevelBuilder hängt `Workspace.GatherNodes` zusammen mit `Workspace.Level` ein (der Ordner existiert immer, ein Fehler bricht den ganzen Aufbau ab).
-- **Vertrag mit dem GatherService:** Kinder von `Workspace.GatherNodes` sind Part (Platzhalter) oder Model (Kit-Modell) mit den Attributen `Line` und `Tier` an der Wurzel-Instanz; Lage über `Position` bzw. `GetPivot()`. Sonst nichts lesen.
+- **Vertrag mit dem GatherService:** Die Sammelstellen (Kinder von `Workspace.GatherNodes.Layer_NN`) sind Part (Platzhalter) oder Model (Kit-Modell) mit den Attributen `Line` und `Tier` an der Wurzel-Instanz; Lage über `Position` bzw. `GetPivot()`. Sonst nichts lesen.
 - Tests: `GatherRules.spec`, `GatherNodeBuilder.spec`, dazu Fälle in `LevelParser.spec`, `KitMapping.spec`, `KitImporter.spec`.
 
 ### Grenzen und Ausbau
 - Instanzbudget (`design/art-style.md` Abschnitt 8: Ziel 5000, Grenze 8000): Einzeln gebaut kostet ein Feld bis zu zwei Instanzen (Boden plus Aufbau, Wasser: Bett plus Fläche); eine volle 64 × 64-Ebene käme auf rund 5000. Mit Zusammenfassen kosten Böden nur wenige Parts (je höchstens 16 × 16 Felder). Schlechtester Fall ohne Wasser: ein Part je Feld mit Aufbau plus wenige Böden, also unter 4200; jedes Wasserfeld kostet bis zu zwei Instanzen, wenn es nicht an Nachbarwasser grenzt. Gemessen (Python-Nachbau, gleiches Verfahren): `data/levels/probeebene.txt` (64 × 64, Wald mit 10 % Bäumen, Teichen, Hügeln, Hort) 4991 Instanzen einzeln, 402 zusammengefasst. Die Studio-Tests `KitImporter.spec` prüfen die Grenze (unter 5000) für diese Ebene und eine Zufallsebene.
 - Mit **Kit-Modellen** zählt wieder jedes Feld einzeln (Modelle werden nicht zusammengefasst): Der 3d-artist liefert für große Flächen bei Bedarf Mehrfeld-Module (z. B. `Floor` über mehrere Felder ist heute nicht vorgesehen) oder der Importer bekommt eine Regel dafür. Bis dahin: Bauteile, die als Kit-Modell vorliegen, auf wenige Typen beschränken (Wand, Block) und `Floor` als Platzhalter lassen, oder Modelle erst nach Messung im Playtest einführen. Offener Punkt, Messung durch den Menschen.
 - Das Level wird nur beim Serverstart gebaut, nicht bei Rojo-Live-Sync neu.
+
+## Ebenen im selben Server (T-0053)
+
+Ein Place je Thema: alle 10 Ebenen laufen im selben Server, jede um einen eigenen Versatz verschoben. Entscheidung: D-0033.
+
+### Raster und reine Funktionen
+`data/balance/world.json`: `layerSpacingStuds` 1536 (Abstand der Ebenen-Mitten; Lücke 1024 Studs zwischen 512 Studs großen Ebenen), `layerGridColumns` 4, `arrivalDistanceCells` 3, `buildSliceSeconds` 0.03. Die 10 Ebenen liegen in 4 Spalten × 3 Reihen um den Ursprung (Ebene 1–4, 5–8, 9–10); größte Koordinate 2560 Studs, die Gleitkomma-Genauigkeit reicht dort bei weitem.
+
+```lua
+-- Shared.LayerSpace (rein)
+LayerSpace.layerAt(space, position: Vector3): number?   -- Position -> Ebene; nil zwischen den Ebenen; Höhe zählt nicht
+LayerSpace.offsetOf(space, layer: number): Vector3?     -- Ebene -> Versatz (X/Z)
+LayerSpace.single(layer) / LayerSpace.grid(layers, config) / LayerSpace.readConfig(world)
+-- Shared.LayerArrival (rein)
+LayerArrival.find(level, destination, minCells): ({ column, row, lookColumn, lookRow }?, string?)
+-- Shared.LayerActivity (rein)
+LayerActivity.update(state, occupied, now, idleSeconds): (wake: { number }, sleep: { number })
+```
+Bei nur einer Ebene (Einzelebene, Testwelt) liegt sie im Ursprung und gilt für jede Position. Wer das Regionen-Raster (`RegionGrid`, rechnet um den Ursprung) nutzt, zieht vorher den Versatz ab.
+
+### Server: `ServerScriptService.Server.LayerWorld` (ersetzt `WorldLayer`)
+```lua
+LayerWorld.plan(): (Plan?, string?)          -- mode, theme, order, layers[n] = { layer, entryLayer?, levelName, kind?, level, offset }, startLayer
+LayerWorld.layers(): { number }              -- LayerWorld.startLayer(), LayerWorld.isDevelopment()
+LayerWorld.folderOf(layer): Folder?          -- Workspace.Level.Layer_NN (nach dem Aufbau)
+LayerWorld.folderName(layer): string
+LayerWorld.offsetOf(layer): Vector3?         -- LayerWorld.layerAt(position): number?
+LayerWorld.cellPosition(layer, column, row): Vector3?   -- Feldmitte auf Bodenhöhe
+LayerWorld.arrival(layer, destination): (CFrame?, string?)
+LayerWorld.layerOfPlayer(player): number     -- Serverwahrheit; LayerWorld.occupied(): { [Ebene] = true }
+LayerWorld.onLayerChanged(listener(player, layer, previous))   -- listener darf nicht yielden
+LayerWorld.travel(player, layer, destination): (boolean, string)   -- yield
+LayerWorld.setRespawn(player, destination)   -- nächste Figur in der aktuellen Ebene
+LayerWorld.isBuilt() / awaitBuilt() / publish(folders) / start() / activityConfig()
+```
+- **Ebene je Spieler:** beim Beitritt die unterste Ebene (Wälder: 1). Sie ändert sich nur durch `travel`; die Position zählt nicht als Beweis. Steht eine lebende Figur nicht in ihrer Ebene (Manipulation, Ausbruch), versetzt der Server sie alle `guardSeconds` an deren Start zurück. Kein Profilfeld: Nach einem Neubeitritt beginnt man wieder in Ebene 1.
+- **Client:** Attribut `Layer` (Zahl) am Player.
+- **SpawnLocations:** nur die der untersten Ebene ist `Enabled`; alle anderen sind aus, sonst wählte Roblox zufällig eine. Wiedereinstieg in höheren Ebenen: Roblox setzt die Figur an den Start, `LayerWorld` versetzt sie sofort an ihr Ziel.
+- **Tod:** `DeathService` ruft `setRespawn(player, "returnPoint")`; ohne `R` in der Ebene deren Start.
+
+### Schnittstelle für die Übergänge (T-0053 Teil b)
+`LayerWorld.travel(player, layer, destination)`, nur Server:
+
+| `destination` | Ankunft | Verwendung |
+|---|---|---|
+| `"exitDown"` | neben `<` der Zielebene, Blick in die Ebene | Aufstieg n → n+1 |
+| `"exitUp"` | neben `>` der Zielebene | Abstieg n → n−1 |
+| `"returnPoint"` | auf `R`, ohne `R` der Start | Wiedereinstieg, Dorfrand |
+| `"start"` | auf `P` | Start, Notfall |
+
+Neben einem Ausgang heißt: erstes freies Bodenfeld mindestens `arrivalDistanceCells` (3) Schritte vom Ausgang, nie auf `M`, `H`, Wasser oder Block. Ein Auslöser am Ausgang darf also höchstens rund 2 Felder weit reichen.
+Ablauf: Ziel bestimmen, `RequestStreamAroundAsync` (höchstens `streamTimeoutSeconds`), dann Ebene setzen und Figur versetzen. Codes: `ok`, `notBuilt`, `unknownLayer`, `noDestination` (z. B. kein `<` in Ebene 1), `noCharacter` (tot, ohne Figur), `busy` (läuft schon), `superseded` (neue Figur dazwischen).
+**Der Aufrufer prüft** Freischaltung, Nähe zum Ausgang, Kampf-Sperre und Rate; `travel` prüft nichts davon. Kein Remote mit Zielebene vom Client ohne diese Prüfungen (am besten gar keins: Auslöser auf dem Server).
+Studio-Test ohne Auslöser: während „Play“ in der Server-Ansicht am Player das Attribut `DevTravelTarget` (Text, optional) und dann `DevTravelLayer` (Zahl) setzen.
+
+### Ausgänge, Rand und Hinweise (T-0053 Teil b)
+| Baustein | Aufgabe |
+|---|---|
+| `Shared.LayerExits` (rein) | Auslösebereiche aus dem Level, Ziel-Ebene, Abklingzeiten, Kartenrand, Randwände, Weg bis zur Kante |
+| `Server.ExitService` | alle `travelPollSeconds` je lebender Figur: Bereich ihrer Ebene prüfen, `travel` aufrufen, Hinweis setzen, Gefallene zurücksetzen |
+| `Server.EdgeWalls` | Randwände, Kollisionsgruppen, `distance(position, direction)` |
+| `Client.LayerNotice` | Einblendung beim Ebenenwechsel (Attribut `Layer`), Hinweis (Attribut `TravelHint`), `Mouse.TargetFilter` |
+
+- **Auslöser ohne Remote:** Der Server liest die Lage der Figur. Ein Ausgangs-Bereich ist so breit wie die Öffnung und reicht von der Kartenkante `exitTriggerDepthCells` (1,5; erlaubt 1 bis 2) Felder hinein. `>` führt nach n+1 (`exitDown`), `<` nach n−1 (`exitUp`); danach `travelCooldownSeconds` Pause. Freischaltung zu Fuß gibt es nicht (D-0034).
+- **Portal (`O`) und Themen-Tor (`T`, nur offen):** beim Betreten ein Hinweis, höchstens alle `travelHintCooldownSeconds`; ebenso an Ausgängen ohne Ziel (Einzelebene, Testwelt). Kein `TeleportService`.
+- **Rand:** je Ebene vier Wände in `Workspace.LayerEdges.Layer_NN` (Innenseite auf der Kartenkante, `edgeWallHeight` 256 nach oben, `edgeWallDepth` 64 nach unten). Kollisionsgruppe `LayerEdge` kollidiert mit `Characters`, nicht mit `Default`: Raycasts, Sichtlinien, Prompts und Kamera übersehen sie. Figuren bekommen beim Erscheinen die Gruppe `Characters`.
+- **Sprung-Skills** setzen die Figur per CFrame und sehen die Wände nicht: `SkillService` kürzt den Weg zusätzlich mit `EdgeWalls.distance`. Wer neue Figur-Versetzungen baut, muss das ebenso tun.
+- **Sicherheitsnetz:** Figur unter `fallRescueY` (−40) wird verankert, an den Rückkehrpunkt ihrer Ebene versetzt und gelöst.
+- **Beim Wechsel:** Bedrohung und Diener/Fallen wie unten; ein laufendes Aufladen verfällt ohne Kosten; Händler- und Werkbank-Fenster schließen.
+
+### Gegner nur in belegten Ebenen
+`data/balance/encounters.json` → `layers`: `activityPollSeconds` 0.5, `idleDespawnSeconds` 30, `spawnGroupsPerFrame` 6, `guardSeconds` 1, `streamTimeoutSeconds` 5.
+- `SpawnService` sammelt die Spawn-Plätze je Ebene, setzt Gegner aber erst, wenn ein Spieler dort ist. 30 s nach dem letzten Spieler verschwinden sie (ohne Erfahrung, ohne Wartezeit). Die Wartezeit einer besiegten Gruppe läuft weiter.
+- `CombatService` rechnet die KI nur für Gegner in belegten Ebenen; Bosse immer (der Kampf muss scheitern und zurückgesetzt werden können). Heilungs-Bedrohung wirkt nur in der Ebene des Heilers.
+- Beim Ebenenwechsel: aus allen Bedrohungstabellen entfernt (`CombatService`), Diener und Fallen weg (`ClassEffects`).
+
+### Was sonst je Ebene gilt
+| System | Regel |
+|---|---|
+| Gegnerstufe, Starterbonus, Todesstrafe | Ebene des Gegners bzw. des Spielers |
+| Händler, Werkbänke (`NpcWorld`) | je Ebene aus `layerNpcs.json`; dieselbe Id darf in mehreren Ebenen stehen; Ordner `Vendors.Layer_NN`, `CraftStations.Layer_NN` |
+| Sammelstellen | `GatherNodes.Layer_NN` |
+| Boss, Arena, Themen-Tor | nur wenn die Boss-Ebene gebaut ist, gesucht nur in ihrem Ordner |
+
+### Streaming (`default.project.json`)
+| Eigenschaft | Wert | Grund |
+|---|---|---|
+| `StreamingEnabled` | true | wie bisher |
+| `StreamingTargetRadius` | 768 | deckt eine Ebene (512 × 512, Diagonale 724) und bleibt 256 unter der Lücke von 1024, also nie Teile einer Nachbarebene |
+| `StreamOutBehavior` | `Opportunistic` | ohne dies behält der Client besuchte Ebenen und sähe sie in der Ferne |
+| `StreamingIntegrityMode` | `MinimumRadiusPause` | nach dem Versetzen hält die Figur an, bis der Boden da ist, statt durchzufallen |
+| `StreamingMinRadius` | Standard 64 | reicht für den Boden unter der Figur |
+
+`tools/balance/check_balance_data.py` prüft Abstand gegen Radius. Folge für Client-Code: Teile kommen und gehen; `DescendantAdded` kann für dieselbe Instanz erneut feuern, Verbindungen deshalb nur einmal herstellen.
 
 ## Spielerprofil (PlayerData, T-0016)
 
@@ -352,7 +457,7 @@ PlaceRules.themeOfLevel(placeTable, level): number?
 PlaceRules.levelRange(placeTable, theme): (first?, last?)
 PlaceRules.placeForLevel(placeTable, level): PlaceInfo?
 ```
-- `Workspace.StreamingEnabled = true` im Projekt (feasibility 0, L22): Client-Code muss `WaitForChild` nutzen.
+- `Workspace.StreamingEnabled = true` im Projekt (feasibility 0, L22): Client-Code muss `WaitForChild` nutzen. Weitere Streaming-Werte: Abschnitt „Ebenen im selben Server“.
 - Mehrere Place-Dateien sind derzeit nicht nötig. Braucht ein Place später eigenen Studio-Inhalt, bekommt er eine eigene Projektdatei `places/<id>.project.json` (gleiche `$path`-Einträge mit `../`, plus Place-Ordner) und wird mit `rojo build places/<id>.project.json -o build/<id>.rbxl` gebaut.
 
 ## Charakter (T-0017, Logik-Teil)

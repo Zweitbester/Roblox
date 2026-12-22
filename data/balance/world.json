@@ -21,5 +21,19 @@
     "ExitUp": { "widthFill": 1, "maxScale": 1.25 }
   },
   "gateBarrierHeight": 48,
-  "hortNestEveryCells": 6
+  "hortNestEveryCells": 6,
+  "layerSpacingStuds": 1536,
+  "layerGridColumns": 4,
+  "arrivalDistanceCells": 3,
+  "buildSliceSeconds": 0.03,
+  "exitTriggerDepthCells": 1.5,
+  "portalTriggerMarginCells": 0.5,
+  "travelCooldownSeconds": 3,
+  "travelHintCooldownSeconds": 8,
+  "travelPollSeconds": 0.15,
+  "edgeWallThickness": 4,
+  "edgeWallHeight": 256,
+  "edgeWallDepth": 64,
+  "fallRescueY": -40,
+  "layerBannerSeconds": 3.5
 }

@@ -13,9 +13,13 @@ import math
 import random
 from pathlib import Path
 
+from check_levels import arrival_cell, safe_arrival_cells
+
 ROOT = Path(__file__).resolve().parents[2]
 LEVELS = ROOT / "data" / "levels"
 S = 64
+WORLD = json.loads((ROOT / "data" / "balance" / "world.json").read_text(encoding="utf-8"))
+ARRIVAL_SAFE = safe_arrival_cells(WORLD["cellSize"])  # Felder, T-0053 (Herleitung in check_levels.py)
 
 NAMES = {
     1: "wald01_lindenrast",
@@ -130,6 +134,11 @@ class Layer:
                     self.g[y][x] = "#"
 
     # ---- Monster-Spawns -----------------------------------------------------
+    def arrivals(self) -> list[tuple[float, float, float]]:
+        """Sperrkreise um die Ankunftsfelder neben < und > (T-0053). Erst nach exit_* und seal_pockets gueltig."""
+        cells = (arrival_cell(self.g, ch, WORLD["arrivalDistanceCells"]) for ch in "<>")
+        return [(c[0], c[1], ARRIVAL_SAFE) for c in cells if c is not None]
+
     def scatter(
         self,
         count: int,
@@ -141,7 +150,7 @@ class Layer:
         """Setzt count Spawnpunkte M in rect (x0, x1, y0, y1) auf erreichbare Bodenfelder."""
         x0, x1, y0, y1 = rect
         seen = self.reach()
-        keep_away: list[tuple[float, float, float]] = list(safe or [])
+        keep_away: list[tuple[float, float, float]] = list(safe or []) + self.arrivals()
         for ch, radius in (("P", 12), ("<", 10), (">", 6), ("R", 10), ("W", 8), ("O", 8)):
             for x, y in self.find(ch):
                 keep_away.append((x, y, radius))
@@ -308,7 +317,8 @@ def layer1() -> Layer:
     # Uebungsgegner: Dornenhasen direkt hinter dem Suedtor, in Sichtweite des Starts
     L.fixed_m([(28, 37), (34, 38), (30, 42)], ["dornenhase"])
     L.fixed_m([(24, 46), (41, 47)], ["wurzelkriecher"])
-    L.fixed_m([(55, 19), (59, 20)], ["grauwolf"])
+    # Mindestens ARRIVAL_SAFE Felder von der Ankunft am > und ausser Reichweite der Stadt (Osttor Spalte 48)
+    L.fixed_m([(51, 18), (53, 21)], ["grauwolf"])
     # Dienste (T-0037, B-0001/B-0003): Tilda vor ihrem Haus (NO), Werkbaenke auf dem Handwerksplatz sued des
     # SW-Hauses; Spalte/Reihe 1-basiert. Frei begehbar, weder an Toren/Strassen (Reihe 19-22) noch am Start.
     L.npcs["vendors"].append({"id": "lindenrast.kraemer", "column": 44, "row": 14})
@@ -354,7 +364,7 @@ def layer2() -> Layer:
     L.scatter(3, (45, 58, 46, 52), ["grauwolf"], 4)
     L.scatter(4, (1, 62, 26, 37), ["wurzelkriecher"], 6)
     L.scatter(3, (9, 18, 6, 12), ["dornenhase"], 4)
-    L.scatter(2, (33, 62, 28, 35), ["grauwolf"], 8)
+    L.scatter(2, (33, 62, 28, 35), ["grauwolf"], 5)
     L.zones.append(
         {"c0": 27, "r0": 52, "c1": 32, "r1": 55, "species": ["grauwolf"], "count": 0, "hort": True}
     )

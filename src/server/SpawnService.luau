@@ -6,20 +6,23 @@
 --  * Test-Puppen aus data/balance/combat.json (dummies) im Entwicklungs-Level ohne Marker (testwelt).
 -- Stufe = Ebenennummer, begrenzt auf levelMin..levelMax (ForestRules.levelFor). Gruppen erscheinen zusammen
 -- (Größe zufällig), die Gruppe erscheint erst wieder, wenn alle Mitglieder tot sind (respawnSeconds).
--- Im Entwicklungs-Level (buildLayer 0) zählt encounters.json -> devLayer als Ebene.
+-- Im Entwicklungs-Level zählt encounters.json -> devLayer als Ebene.
+--
+-- T-0053: Plätze je Ebene. Gegner gibt es nur in „wachen“ Ebenen (LayerActivity): Die Ebene wacht auf, sobald
+-- ein Spieler in ihr ist (Gruppen über mehrere Frames verteilt), und ruht nach idleDespawnSeconds ohne Spieler
+-- (alle ihre Gegner verschwinden). Die Wartezeit bis zum Wiedererscheinen läuft auch im Ruhen weiter.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
+local LayerActivity = require(ReplicatedStorage.Shared.LayerActivity)
 local ZonePick = require(ReplicatedStorage.Shared.ZonePick)
 local CombatService = require(script.Parent.CombatService)
+local LayerWorld = require(script.Parent.LayerWorld)
 local MonsterTypes = require(script.Parent.MonsterTypes)
-local WorldLayer = require(script.Parent.WorldLayer)
 
 local LOG_PREFIX = "[SpawnService]"
-local LEVEL_FOLDER_NAME = "Level"
 local TAG_SPAWN = "MonsterSpawn"
 local TAG_HORT = "Hort"
 local DUMMY_NAME_KEY = "Combat.DummyName"
@@ -28,12 +31,16 @@ type Zone = { c0: number, r0: number, c1: number, r1: number, species: { string 
 
 -- Ein Spawn-Platz: Ort, Auswahl der Arten, Zustand der Gruppe.
 type Slot = {
+	layer: number,
 	key: string,
 	position: Vector3,
 	species: { string },
 	alive: number, -- lebende Mitglieder der aktuellen Gruppe
 	level: number?, -- feste Stufe (Test-Puppen), sonst aus der Ebene
 	dummy: ForestRules.MonsterDef?,
+	ids: { [number]: boolean }, -- Ids der lebenden Mitglieder
+	readyAt: number, -- os.clock(), ab dem die nächste Gruppe erscheinen darf
+	waiting: boolean, -- ein späterer Versuch ist schon geplant
 }
 
 local SpawnService = {}
@@ -42,8 +49,9 @@ local random = Random.new()
 local nextGroupId = 1
 local forest: ForestRules.Config? = nil
 local encounters: any = nil
-local layer = 1
-local slotCount = 0
+local slotsByLayer: { [number]: { Slot } } = {}
+local awake: LayerActivity.State = {} -- wache Ebenen
+local generations: { [number]: number } = {} -- zählt beim Ruhen hoch: laufendes Aufwachen bricht ab
 
 local function balanceModule(name: string): any
 	return require(
@@ -71,10 +79,11 @@ end
 
 -- Kleinste Zone, die das Feld enthält (Zonen dürfen sich überlappen). Bei Gleichstand gewinnt die zuerst
 -- genannte; `warnTies` meldet das (B-0002: gleich große Zonen sind ein Datenfehler).
-local function smallestZone(zones: { Zone }, column: number, row: number, warnTies: boolean?): Zone?
+-- warnLayer: bei Gleichstand warnen und diese Ebene nennen.
+local function smallestZone(zones: { Zone }, column: number, row: number, warnLayer: number?): Zone?
 	local picked, ties = ZonePick.smallest(zones, column, row)
 	local zone: Zone? = picked
-	if warnTies and ties > 0 then
+	if warnLayer and ties > 0 then
 		warn(
 			string.format(
 				"%s Spalte %d, Reihe %d liegt in %d gleich großen Zonen von layerMonsters.json (Ebene %d); es gilt die zuerst genannte.",
@@ -82,7 +91,7 @@ local function smallestZone(zones: { Zone }, column: number, row: number, warnTi
 				column,
 				row,
 				ties + 1,
-				layer
+				warnLayer
 			)
 		)
 	end
@@ -107,19 +116,31 @@ local function validSpecies(config: ForestRules.Config, list: { string }): { str
 	return result
 end
 
-local spawnGroup: (slot: Slot) -> ()
+local trySpawn: (slot: Slot) -> ()
+
+-- Nächster Versuch nach seconds (höchstens einer je Platz geplant).
+local function retryLater(slot: Slot, seconds: number)
+	if slot.waiting then
+		return
+	end
+	slot.waiting = true
+	task.delay(seconds, function()
+		slot.waiting = false
+		trySpawn(slot)
+	end)
+end
 
 -- Rückruf bei Tod eines Mitglieds: die Gruppe erscheint neu, wenn alle tot sind.
-local function onMemberDied(slot: Slot, respawnSeconds: number)
+local function onMemberDied(slot: Slot, id: number, respawnSeconds: number)
+	slot.ids[id] = nil
 	slot.alive -= 1
 	if slot.alive <= 0 then
-		task.delay(respawnSeconds, function()
-			spawnGroup(slot)
-		end)
+		slot.readyAt = os.clock() + respawnSeconds
+		retryLater(slot, respawnSeconds)
 	end
 end
 
-spawnGroup = function(slot: Slot)
+local function spawnGroup(slot: Slot)
 	local config = assert(forest, "Wald-Regeln nicht geladen")
 	local def: ForestRules.MonsterDef
 	local level: number
@@ -133,13 +154,14 @@ spawnGroup = function(slot: Slot)
 			#slot.species
 		)]
 		def = config.monsters[id]
-		level = ForestRules.levelFor(def, layer)
+		level = ForestRules.levelFor(def, slot.layer)
 	end
 	local size = if slot.dummy then 1 else ForestRules.groupSize(def, random:NextNumber())
 	local groupId = nextGroupId
 	nextGroupId += 1
 	local hidden = ForestRules.abilityOfKind(def, "ambush") ~= nil
 	slot.alive = 0
+	slot.ids = {}
 	for index = 1, size do
 		local offset = Vector3.zero
 		if index > 1 then
@@ -153,32 +175,81 @@ spawnGroup = function(slot: Slot)
 			position = slot.position + offset,
 			groupId = if size > 1 then groupId else nil,
 			hidden = hidden,
-			onDied = function(_info: MonsterTypes.DeathInfo)
-				onMemberDied(slot, def.respawnSeconds)
+			onDied = function(info: MonsterTypes.DeathInfo)
+				onMemberDied(slot, info.id, def.respawnSeconds)
 			end,
 		}
-		if CombatService.spawnMonster(spec) then
+		local id = CombatService.spawnMonster(spec)
+		if id then
+			slot.ids[id] = true
 			slot.alive += 1
 		end
 	end
 	if slot.alive == 0 then
 		-- Spawn nicht möglich (Dienst nicht bereit): später erneut versuchen.
-		task.delay(def.respawnSeconds, function()
-			spawnGroup(slot)
-		end)
+		slot.readyAt = os.clock() + def.respawnSeconds
+		retryLater(slot, def.respawnSeconds)
 	end
 end
 
-local function addSlot(slots: { Slot }, slot: Slot)
-	table.insert(slots, slot)
+-- Setzt die Gruppe, wenn die Ebene wach, der Platz leer und die Wartezeit um ist.
+trySpawn = function(slot: Slot)
+	if awake[slot.layer] == nil or slot.alive > 0 then
+		return
+	end
+	local remaining = slot.readyAt - os.clock()
+	if remaining > 0.05 then
+		retryLater(slot, remaining)
+		return
+	end
+	spawnGroup(slot)
 end
 
-local function collectMarkerSlots(config: ForestRules.Config, slots: { Slot })
+local function addSlot(
+	slots: { Slot },
+	layer: number,
+	key: string,
+	position: Vector3,
+	species: { string },
+	level: number?,
+	dummy: ForestRules.MonsterDef?
+)
+	table.insert(slots, {
+		layer = layer,
+		key = key,
+		position = position,
+		species = species,
+		alive = 0,
+		level = level,
+		dummy = dummy,
+		ids = {},
+		readyAt = 0,
+		waiting = false,
+	})
+end
+
+-- Markierungen einer Ebene (direkte Kinder ihres Ordners).
+local function marked(layerFolder: Instance, tag: string): { Instance }
+	local list: { Instance } = {}
+	for _, instance in layerFolder:GetChildren() do
+		if CollectionService:HasTag(instance, tag) then
+			table.insert(list, instance)
+		end
+	end
+	return list
+end
+
+local function collectMarkerSlots(
+	config: ForestRules.Config,
+	layer: number,
+	layerFolder: Instance,
+	slots: { Slot }
+)
 	local layerData: any = nil
 	local monstersData: any = require(
 		ReplicatedStorage:WaitForChild("Data"):WaitForChild("world"):WaitForChild("layerMonsters") :: ModuleScript
 	)
-	if not WorldLayer.isDevelopment() then
+	if not LayerWorld.isDevelopment() then
 		layerData = monstersData.layers[tostring(layer)]
 	end
 	local zones: { Zone } = {}
@@ -201,17 +272,17 @@ local function collectMarkerSlots(config: ForestRules.Config, slots: { Slot })
 	end
 
 	-- M-Felder
-	for _, instance in CollectionService:GetTagged(TAG_SPAWN) do
+	for _, instance in marked(layerFolder, TAG_SPAWN) do
 		local position = positionOf(instance)
 		local column, row = cellOf(instance)
-		if position and instance:IsDescendantOf(Workspace) then
+		if position then
 			local species: { string } = {}
 			if column and row then
 				local hort = smallestZone(hortZones, column, row)
 				if hort and #hortSpecies > 0 then
 					species = hortSpecies
 				else
-					local zone = smallestZone(zones, column, row, true)
+					local zone = smallestZone(zones, column, row, layer)
 					if zone then
 						species = zone.species
 					end
@@ -221,12 +292,7 @@ local function collectMarkerSlots(config: ForestRules.Config, slots: { Slot })
 				species = fallbackSpecies(false)
 			end
 			if #species > 0 then
-				addSlot(slots, {
-					key = instance.Name,
-					position = position,
-					species = species,
-					alive = 0,
-				})
+				addSlot(slots, layer, instance.Name, position, species)
 			end
 		end
 	end
@@ -234,10 +300,10 @@ local function collectMarkerSlots(config: ForestRules.Config, slots: { Slot })
 	-- H-Felder in einem Hort-Bereich: jedes hortSpawnEveryCells-te Feld je Bereich bekommt eine Gruppe.
 	if #hortZones > 0 and #hortSpecies > 0 then
 		local perZone: { [Zone]: { { position: Vector3, column: number, row: number } } } = {}
-		for _, instance in CollectionService:GetTagged(TAG_HORT) do
+		for _, instance in marked(layerFolder, TAG_HORT) do
 			local position = positionOf(instance)
 			local column, row = cellOf(instance)
-			if position and column and row and instance:IsDescendantOf(Workspace) then
+			if position and column and row then
 				local zone = smallestZone(hortZones, column, row)
 				if zone then
 					perZone[zone] = perZone[zone] or {}
@@ -254,18 +320,19 @@ local function collectMarkerSlots(config: ForestRules.Config, slots: { Slot })
 			end)
 			for index = 1, #cells, encounters.spawn.hortSpawnEveryCells do
 				local cell = cells[index]
-				addSlot(slots, {
-					key = string.format("Hort_%d_%d", cell.column, cell.row),
-					position = cell.position,
-					species = hortSpecies,
-					alive = 0,
-				})
+				addSlot(
+					slots,
+					layer,
+					string.format("Hort_%d_%d", cell.column, cell.row),
+					cell.position,
+					hortSpecies
+				)
 			end
 		end
 	end
 end
 
-local function dummySlots(slots: { Slot })
+local function dummySlots(layer: number, slots: { Slot })
 	local combat = CombatService.combatConfig()
 	local m = combat.monster
 	local values: ForestRules.DummyValues = {
@@ -277,36 +344,105 @@ local function dummySlots(slots: { Slot })
 		respawnSeconds = m.respawnSeconds,
 		armor = m.armor,
 	}
+	local offset = LayerWorld.offsetOf(layer) or Vector3.zero
 	for index, dummy in combat.dummies do
-		addSlot(slots, {
-			key = string.format("Dummy_%d", index),
-			position = Vector3.new(dummy.x, 0, dummy.z),
-			species = {},
-			alive = 0,
-			level = dummy.level,
-			dummy = ForestRules.dummyDef(values, dummy.elite, DUMMY_NAME_KEY),
-		})
+		addSlot(
+			slots,
+			layer,
+			string.format("Dummy_%d", index),
+			offset + Vector3.new(dummy.x, 0, dummy.z),
+			{},
+			dummy.level,
+			ForestRules.dummyDef(values, dummy.elite, DUMMY_NAME_KEY)
+		)
 	end
 end
 
--- Wartet auf das Level, sammelt Spawn-Plätze und setzt die ersten Gruppen. Einmal aus Bootstrap aufrufen,
--- nach CombatService.start.
+-- Alle Gegner der Ebene entfernen (ohne Tod, Erfahrung und Respawn-Wartezeit).
+local function sleepLayer(layer: number)
+	generations[layer] = (generations[layer] or 0) + 1
+	for _, slot in slotsByLayer[layer] or {} do
+		for id in slot.ids do
+			CombatService.despawn(id)
+		end
+		slot.ids = {}
+		slot.alive = 0
+	end
+end
+
+-- Gruppen der Ebene setzen, spawnGroupsPerFrame je Frame.
+local function wakeLayer(layer: number, perFrame: number)
+	local generation = generations[layer] or 0
+	for index, slot in slotsByLayer[layer] or {} do
+		if (generations[layer] or 0) ~= generation then
+			return
+		end
+		trySpawn(slot)
+		if index % perFrame == 0 then
+			task.wait()
+		end
+	end
+end
+
+local function activityLoop(config: LayerActivity.Config)
+	while true do
+		local wake, sleep = LayerActivity.update(
+			awake,
+			LayerWorld.occupied(),
+			os.clock(),
+			config.idleDespawnSeconds
+		)
+		for _, layer in sleep do
+			sleepLayer(layer)
+			print(string.format("%s Ebene %d ruht.", LOG_PREFIX, layer))
+		end
+		for _, layer in wake do
+			local count = #(slotsByLayer[layer] or {})
+			print(
+				string.format("%s Ebene %d wacht auf (%d Spawn-Plätze).", LOG_PREFIX, layer, count)
+			)
+			task.spawn(wakeLayer, layer, config.spawnGroupsPerFrame)
+		end
+		task.wait(config.activityPollSeconds)
+	end
+end
+
+-- Wartet auf die Welt, sammelt die Spawn-Plätze je Ebene und hält die belegten Ebenen wach. Einmal aus
+-- Bootstrap aufrufen, nach CombatService.start und LayerWorld.start.
 function SpawnService.start(): ()
 	forest = CombatService.forestConfig()
 	encounters = balanceModule("encounters")
-	layer = WorldLayer.current()
 	task.spawn(function()
-		Workspace:WaitForChild(LEVEL_FOLDER_NAME, encounters.spawn.levelWaitSeconds)
-		local slots: { Slot } = {}
-		collectMarkerSlots(assert(forest, "Wald-Regeln nicht geladen"), slots)
-		if #slots == 0 and WorldLayer.isDevelopment() then
-			dummySlots(slots)
+		LayerWorld.awaitBuilt()
+		local total = 0
+		local perLayer: { string } = {}
+		for _, layer in LayerWorld.layers() do
+			local slots: { Slot } = {}
+			local layerFolder = LayerWorld.folderOf(layer)
+			if layerFolder then
+				collectMarkerSlots(
+					assert(forest, "Wald-Regeln nicht geladen"),
+					layer,
+					layerFolder,
+					slots
+				)
+			end
+			if #slots == 0 and LayerWorld.isDevelopment() then
+				dummySlots(layer, slots)
+			end
+			slotsByLayer[layer] = slots
+			total += #slots
+			table.insert(perLayer, string.format("%d: %d", layer, #slots))
 		end
-		slotCount = #slots
-		for _, slot in slots do
-			spawnGroup(slot)
-		end
-		print(string.format("%s Ebene %d: %d Spawn-Plätze.", LOG_PREFIX, layer, slotCount))
+		print(
+			string.format(
+				"%s %d Spawn-Plätze (Ebene: Anzahl %s).",
+				LOG_PREFIX,
+				total,
+				table.concat(perLayer, ", ")
+			)
+		)
+		activityLoop(assert(LayerWorld.activityConfig(), "LayerWorld.start wurde nicht aufgerufen"))
 	end)
 end
 

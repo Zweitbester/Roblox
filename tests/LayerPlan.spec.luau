@@ -156,6 +156,67 @@ tests["Typ muss zum Weltplan passen"] = function()
 	end
 end
 
+local function themeEntries(first: number, last: number): { any }
+	local entries: { any } = {}
+	for layer = last, first, -1 do
+		table.insert(entries, {
+			layer = layer,
+			kind = LayerPlan.expectedKind(layer, LAYERS_PER_THEME, RULES.villageLayers),
+			level = "ebene" .. layer,
+		})
+	end
+	return entries
+end
+
+tests["buildTheme fehlt = 0, außerhalb der Themen abgelehnt"] = function()
+	local plan = LayerPlan.load(raw({}), RULES)
+	assert(plan, "Plan fehlt")
+	Expect.equal(plan.buildTheme, 0, "Standard")
+	for _, value in { -1, 11, 1.5, "1" } do
+		local bad, err = LayerPlan.load(rawWith("buildTheme", value), RULES)
+		Expect.isNil(bad, "abgelehnt: " .. tostring(value))
+		Expect.contains(err, "buildTheme", "Meldung")
+	end
+end
+
+tests["selectWorld: Thema vor Ebene vor Entwicklungs-Level, der Place vor der Datei"] = function()
+	local data = raw(themeEntries(1, 20))
+	local function select(
+		buildTheme: number,
+		buildLayer: number,
+		placeTheme: number
+	): LayerPlan.Selection
+		data.buildTheme = buildTheme
+		data.buildLayer = buildLayer
+		local plan = LayerPlan.load(data, RULES)
+		assert(plan, "Plan fehlt")
+		local selection = LayerPlan.selectWorld(plan, placeTheme, LAYERS_PER_THEME)
+		assert(selection, "Auswahl fehlt")
+		return selection
+	end
+	local dev = select(0, 0, 0)
+	Expect.equal(dev.mode, "dev", "Testwelt")
+	Expect.equal(#dev.entries, 0, "keine Ebenen")
+	local single = select(0, 4, 0)
+	Expect.equal(single.mode, "layer", "Einzelebene")
+	Expect.equal(single.entries[1].layer, 4, "Ebene 4")
+	local theme = select(2, 4, 0)
+	Expect.equal(theme.mode, "theme", "Thema")
+	Expect.equal(theme.theme, 2, "Thema 2")
+	Expect.equal(#theme.entries, 10, "zehn Ebenen")
+	Expect.equal(theme.entries[1].layer, 11, "beginnt mit der Hauptstadt")
+	Expect.equal(theme.entries[10].layer, 20, "endet mit dem Boss")
+	Expect.equal(select(2, 4, 1).theme, 1, "Place gewinnt")
+end
+
+tests["selectWorld: fehlende Ebenen eines Themas werden genannt"] = function()
+	local plan = LayerPlan.load(raw(themeEntries(1, 8)), RULES)
+	assert(plan, "Plan fehlt")
+	local selection, err = LayerPlan.selectWorld(plan, 1, LAYERS_PER_THEME)
+	Expect.isNil(selection, "keine Auswahl")
+	Expect.contains(err, "9, 10", "Ebenen")
+end
+
 tests["buildLayer ohne Eintrag wird abgelehnt"] = function()
 	local data = raw({ { layer = 1, kind = "capital", level = "lindenrast" } })
 	data.buildLayer = 2

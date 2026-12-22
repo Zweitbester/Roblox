@@ -3,6 +3,7 @@
 -- Rein: keine Roblox-Dienste; Tests in tests/LayerPlan.spec.luau (T-0024).
 -- Der Typ jeder Ebene folgt aus dem Weltplan (design/world/world-plan.md) und wird beim Laden gegen
 -- die Ebenennummer geprüft: Hauptstadt, Boss-Ebene, Wegstein-Ebene, Dorf (aus settlements.json), sonst normal.
+-- Was ein Server baut, wählt selectWorld (T-0053): ein ganzes Thema, eine Ebene oder das Entwicklungs-Level.
 
 local LevelParser = require(script.Parent.LevelParser)
 
@@ -13,10 +14,19 @@ export type Entry = {
 }
 
 export type Plan = {
-	devLevel: string, -- Level, wenn buildLayer 0 ist (Entwicklung, keine Ebenenregeln)
-	buildLayer: number, -- Ebene, die der LevelBuilder baut; 0 = devLevel
+	devLevel: string, -- Level, wenn buildTheme und buildLayer 0 sind (Entwicklung, keine Ebenenregeln)
+	buildLayer: number, -- einzelne Ebene (nur ohne buildTheme); 0 = devLevel
+	buildTheme: number, -- Thema, dessen Ebenen alle gebaut werden; 0 = keines
 	entries: { Entry }, -- nach Ebene sortiert
 	byLayer: { [number]: Entry },
+}
+
+export type Mode = "dev" | "layer" | "theme"
+
+export type Selection = {
+	mode: Mode,
+	theme: number?, -- nur bei "theme"
+	entries: { Entry }, -- nach Ebene sortiert; leer bei "dev" (dann gilt devLevel)
 }
 
 export type Rules = {
@@ -107,6 +117,16 @@ function LayerPlan.load(raw: any, rules: Rules): (Plan?, string?)
 				tostring(buildLayer)
 			)
 	end
+	local buildTheme = if raw.buildTheme == nil then 0 else raw.buildTheme
+	local themeCount = rules.maxLayer // rules.layersPerTheme
+	if not isWholeNumber(buildTheme) or buildTheme < 0 or buildTheme > themeCount then
+		return nil,
+			string.format(
+				"layers.json: buildTheme muss eine ganze Zahl von 0 bis %d sein (ist %s)",
+				themeCount,
+				tostring(buildTheme)
+			)
+	end
 	if type(raw.layers) ~= "table" then
 		return nil, "layers.json: Feld layers fehlt"
 	end
@@ -182,13 +202,51 @@ function LayerPlan.load(raw: any, rules: Rules): (Plan?, string?)
 	return {
 		devLevel = raw.devLevel,
 		buildLayer = buildLayer,
+		buildTheme = buildTheme,
 		entries = entries,
 		byLayer = byLayer,
 	},
 		nil
 end
 
--- Was der LevelBuilder baut: (Levelname, Eintrag). Ohne buildLayer: (devLevel, nil).
+-- Was ein Server baut. placeTheme: Thema des Places (places.json); 0 bei Entwicklung und Hub, dann entscheiden
+-- die Werte in layers.json (buildTheme vor buildLayer vor devLevel). Ein Thema muss vollständig in der Liste
+-- stehen. Fehler: (nil, Meldung mit den fehlenden Ebenen).
+function LayerPlan.selectWorld(
+	plan: Plan,
+	placeTheme: number,
+	layersPerTheme: number
+): (Selection?, string?)
+	local theme = if placeTheme > 0 then placeTheme else plan.buildTheme
+	if theme > 0 then
+		local entries: { Entry } = {}
+		local missing: { string } = {}
+		for layer = (theme - 1) * layersPerTheme + 1, theme * layersPerTheme do
+			local entry = plan.byLayer[layer]
+			if entry == nil then
+				table.insert(missing, tostring(layer))
+			else
+				table.insert(entries, entry)
+			end
+		end
+		if #missing > 0 then
+			return nil,
+				string.format(
+					"layers.json: Thema %d ist unvollständig, es fehlen die Ebenen %s",
+					theme,
+					table.concat(missing, ", ")
+				)
+		end
+		return { mode = "theme", theme = theme, entries = entries }, nil
+	end
+	local _, entry = LayerPlan.selectBuild(plan)
+	if entry ~= nil then
+		return { mode = "layer", theme = nil, entries = { entry } }, nil
+	end
+	return { mode = "dev", theme = nil, entries = {} }, nil
+end
+
+-- Einzelne Ebene ohne Themen-Modus: (Levelname, Eintrag). Ohne buildLayer: (devLevel, nil).
 function LayerPlan.selectBuild(plan: Plan): (string, Entry?)
 	if plan.buildLayer == 0 then
 		return plan.devLevel, nil

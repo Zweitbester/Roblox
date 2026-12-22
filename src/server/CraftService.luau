@@ -20,6 +20,7 @@ local CraftRules = require(ReplicatedStorage.Shared.CraftRules)
 local CraftSession = require(ReplicatedStorage.Shared.CraftSession)
 local CharacterService = require(script.Parent.CharacterService)
 local InventoryService = require(script.Parent.InventoryService)
+local LayerWorld = require(script.Parent.LayerWorld)
 local NpcWorld = require(script.Parent.NpcWorld)
 local PlayerData = require(script.Parent.PlayerData)
 local RemoteGateway = require(script.Parent.RemoteGateway)
@@ -120,8 +121,8 @@ local function rootPosition(player: Player): Vector3?
 	return nil
 end
 
--- Weltpositionen der Werkbänke dieses Servers (data/world/layerNpcs.json, T-0037); ohne Eintrag keine Station.
-local stationPositions: { [string]: Vector3 } = {}
+-- Plätze der Werkbänke dieses Servers (data/world/layerNpcs.json, T-0037), je Ebene einer; ohne Eintrag keine Station.
+local stationSpots: { NpcWorld.Spot } = {}
 
 -- Öffentliche API -------------------------------------------------------------------------------------------
 
@@ -321,12 +322,21 @@ function CraftService.begin(
 		return false, "noCharacter", nil
 	end
 	local station = cfg.stations[stationId]
-	local stationAt = stationPositions[stationId]
-	if station == nil or stationAt == nil then
+	local position = rootPosition(player)
+	local placed, near = false, false
+	for _, spot in stationSpots do
+		if spot.id == stationId then
+			placed = true
+			if position ~= nil and (position - spot.position).Magnitude <= cfg.reachStuds then
+				near = true
+				break
+			end
+		end
+	end
+	if station == nil or not placed then
 		return false, "noStation", nil
 	end
-	local position = rootPosition(player)
-	if position == nil or (position - stationAt).Magnitude > cfg.reachStuds then
+	if not near then
 		return false, "tooFar", nil
 	end
 	local recipe = cfg.recipes[recipeId]
@@ -512,8 +522,16 @@ local function buildStations(mvp: any)
 	local folder = Instance.new("Folder")
 	folder.Name = stationFolderName
 	local body = mvp.service.stationBody
-	for stationId, at in stationPositions do
-		local station = getConfig().stations[stationId]
+	for _, spot in stationSpots do
+		local station = getConfig().stations[spot.id]
+		local at = spot.position
+		local layerName = LayerWorld.folderName(spot.layer)
+		local layerFolder = folder:FindFirstChild(layerName)
+		if layerFolder == nil then
+			layerFolder = Instance.new("Folder")
+			layerFolder.Name = layerName
+			layerFolder.Parent = folder
+		end
 		local model = Instance.new("Model")
 		model.Name = station.id
 		local part = Instance.new("Part")
@@ -534,7 +552,7 @@ local function buildStations(mvp: any)
 		prompt.MaxActivationDistance = getConfig().reachStuds
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = part
-		model.Parent = folder
+		model.Parent = layerFolder
 	end
 	folder.Parent = Workspace
 end
@@ -600,7 +618,7 @@ function CraftService.start(): ()
 	for stationId in loaded.stations do
 		knownStations[stationId] = true
 	end
-	stationPositions = NpcWorld.positions(nil, knownStations).stations
+	stationSpots = NpcWorld.positions(nil, knownStations).stations
 	buildStations(mvp)
 end
 
