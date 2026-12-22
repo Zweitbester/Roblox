@@ -12,6 +12,33 @@
 - Folgen:
 ```
 
+### D-0031 – Blickrichtung der Gegner-Modelle bleibt +Z
+- Datum: 2026-12-22
+- Entscheider: Mensch
+- Entscheidung:
+  - Der FBX-Export wird nicht geändert. Dornenhase und Knorrmahd blicken in Studio nach +Z, also entgegen `LookVector`; für die übrigen Gegner ist das wegen des gemeinsamen Exports anzunehmen, aber nicht geprüft.
+  - Folge: Spielcode, der Gegner-Modelle ausrichtet, muss sie um 180° um die Y-Achse drehen. Die Angabe „Blickrichtung = -Z“ in `design/art/forest-kit.md` Abschnitt 2 gilt für importierte Gegner nicht.
+- Betrifft: `production/handoffs/import-dornenhase.md`, T-0027 (Gegner-Rigs)
+
+### D-0030 – Claude darf Assets in Roblox Studio importieren
+- Datum: 2026-12-22
+- Entscheider: Mensch (Freigabe), Teamlead (Ablauf und Grenzen)
+- Entscheidung:
+  - Die Hauptsession darf eigene Assets aus `assets/` über den MCP-Server `Roblox_Studio` hochladen und in Studio einfügen. Bisher machte das nur der Mensch.
+  - Rückfrage beim Menschen vor Audio- und Video-Uploads, bei mehr als 10 Uploads auf einmal und vor dem Überschreiben oder Löschen vorhandener Instanzen.
+  - Veröffentlichen, Käufe und Robux bleiben beim Menschen. Fach-Agenten laden weiterhin nichts hoch.
+- Betrifft: `CLAUDE.md` (Abschnitt „Asset-Import in Roblox Studio“)
+
+### D-0029 – Upload-Limits von Roblox einplanen, Audio-Upload verschoben
+- Datum: 2026-12-22
+- Entscheider: Mensch
+- Entscheidung:
+  - Limits laut Mensch: 100 Audiodateien pro Monat, 20 Videodateien pro Tag. Roblox nahm OGG nicht an, WAV schon.
+  - Der Audio-Upload der Wälder (53 SFX, 5 Musikstücke) ist verschoben; Phase 2 läuft ohne Ton weiter.
+  - Neue Audio-Aufträge planen das Monatsbudget ein: wenige Varianten je Ereignis, Tonhöhen-Variation über PlaybackSpeed statt zusätzlicher Dateien, Klänge themenübergreifend wiederverwenden. Jede Lieferung nennt die Zahl der Uploads und eine Reihenfolge nach Priorität.
+  - Erst hochladen, wenn die Dateien abgehört und endgültig sind: Jeder erneute Upload zählt.
+- Betrifft: `CLAUDE.md`, T-0047, `design/audio/sound-list.md`, `design/audio/music-plan.md`
+
 ### D-0028 – Musik wird in GitHub Actions gerendert; SFX-Konventionen
 - Datum: 2026-12-21
 - Entscheider: Mensch (Rendern in CI), Teamlead (SFX-Konventionen aus T-0031)

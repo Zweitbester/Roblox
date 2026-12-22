@@ -42,3 +42,6 @@ production/qa/umgebung-bericht.txt
 Thumbs.db
 desktop.ini
 *.tmp
+
+# Musik als WAV (rund 75 MB): nur für den Upload, wird von music.yml neu gerendert (D-0028)
+/assets/audio/music/wav/

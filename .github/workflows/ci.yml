@@ -31,6 +31,18 @@ jobs:
       - name: Repository auschecken
         uses: actions/checkout@v7
 
+      # *.rbxm liegt in Git LFS; ohne diesen Schritt saehe "rojo build" nur Zeigerdateien.
+      # Nur assets/kit laden (einziger LFS-Pfad in default.project.json), spart LFS-Kontingent.
+      - name: Kit-Modelle aus Git LFS laden
+        run: |
+          set -euo pipefail
+          git lfs install --local
+          git lfs pull --include="assets/kit/**"
+          if grep -rl '^version https://git-lfs' assets/kit; then
+            echo "::error title=Git LFS::Unter assets/kit liegen noch LFS-Zeigerdateien."
+            exit 1
+          fi
+
       - name: Rokit installieren (offizielles Release, Pruefsumme)
         run: |
           set -euo pipefail

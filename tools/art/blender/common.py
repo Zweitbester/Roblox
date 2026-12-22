@@ -2,13 +2,15 @@
 
 Aufruf der Skripte (headless):
     blender -b --factory-startup -P tools/art/blender/<skript>.py -- [--only Name,Name] [--no-preview]
-                                                                      [--scale 1.0] [--out <Ordner>]
+                                                                      [--out <Ordner>]
 
 Konventionen (Details: design/art/forest-kit.md):
 - 1 Blender-Einheit = 1 Stud. Z ist oben. Die Figur blickt nach +Y, +X ist ihre rechte Seite.
   FBX-Export mit Y oben / -Z vorn: Blender +Y wird zu Roblox -Z (Blickrichtung), Blender Z wird zu Roblox Y.
 - Pivot (Objekt-Ursprung): Mitte der Unterkante (Kit) bzw. zwischen den Füßen am Boden (Gegner).
+- Maßstab in der FBX: Rohwert = Stud, UnitScaleFactor 1, alle Knoten-Skalierungen 1 (T-0048, siehe export_fbx).
 - Farben nur über eine gemeinsame Palettentextur (`forest_palette.png`, 8 x 8 Felder, 16 px je Feld).
+  Sie ist in jede FBX eingebettet und liegt zusätzlich im selben Ordner.
   Jede Fläche zeigt mit ihren UVs auf die Mitte eines Feldes. Ein Material, eine Textur.
 - Flat Shading, keine Vertex-Farben, keine Normal-Maps.
 """
@@ -24,7 +26,11 @@ from pathlib import Path
 
 import bmesh
 import bpy
+from io_scene_fbx import export_fbx_bin
 from mathutils import Euler, Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_fbx  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUT = ROOT / "assets" / "models"
@@ -93,6 +99,9 @@ BUDGET = {
 MAX_BONES_ENEMY = 15
 MAX_BONES_BOSS = 24
 FPS = 30
+# Blenders Exporter multipliziert bei FBX_SCALE_NONE ohne apply_unit_scale fest mit 100 (Meter -> cm) und
+# legt den Faktor als Skalierung auf die Wurzelknoten (Mesh bzw. Armature). 0,01 hebt das genau auf.
+FBX_GLOBAL_SCALE = 0.01
 
 
 # --------------------------------------------------------------------------------------
@@ -104,7 +113,6 @@ class Args:
         argv = argv[argv.index("--") + 1 :] if "--" in argv else []
         self.only: set[str] | None = None
         self.preview = True
-        self.scale = 1.0
         self.out = DEFAULT_OUT
         i = 0
         while i < len(argv):
@@ -114,9 +122,6 @@ class Args:
                 i += 1
             elif a == "--no-preview":
                 self.preview = False
-            elif a == "--scale":
-                self.scale = float(argv[i + 1])
-                i += 1
             elif a == "--out":
                 self.out = Path(argv[i + 1]).resolve()
                 i += 1
@@ -212,7 +217,11 @@ class Mesher:
     # -- interne Helfer --
     def _finish_part(self, verts, color: str, bone: str | None, jitter: float):
         verts = [v for v in verts if v.is_valid]
-        verts = list({w for v in verts for f in v.link_faces for w in f.verts} | set(verts))
+        # Feste Reihenfolge (Erzeugung): Die Iteration eines Sets aus BMVerts folgt Speicheradressen, der
+        # Jitter fiele sonst bei jedem Lauf anders aus und das Asset wäre nicht reproduzierbar.
+        self.bm.verts.index_update()
+        found = {w for v in verts for f in v.link_faces for w in f.verts} | set(verts)
+        verts = sorted(found, key=lambda v: v.index)
         if jitter > 0:
             for v in verts:
                 v.co += Vector(
@@ -633,19 +642,39 @@ def check_asset(name, objs, rig_obj, limits: dict, kind: str):
     return measured, errors
 
 
-def export_fbx(path: Path, objs, scale: float = 1.0, anim: bool = False) -> None:
+def _relative_vid_path(img, _scene_data):
+    """Ersatz für export_fbx_bin._gen_vid_path: nur der Dateiname, nie ein absoluter Pfad.
+
+    Der Exporter schreibt sonst auch bei path_mode STRIP/COPY den vollen Pfad (mit Benutzernamen) in die
+    FBX. Zum Einbetten liest er das Bild über `img.filepath`, das bleibt unberührt.
+    """
+    name = os.path.basename(bpy.path.abspath(img.filepath))
+    return name, name
+
+
+def export_fbx(path: Path, objs, anim: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    write_palette_png(path.parent / check_fbx.TEXTURE_NAME)
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
+    original_vid_path = export_fbx_bin._gen_vid_path
+    export_fbx_bin._gen_vid_path = _relative_vid_path
+    try:
+        _run_fbx_export(path, anim)
+    finally:
+        export_fbx_bin._gen_vid_path = original_vid_path
+
+
+def _run_fbx_export(path: Path, anim: bool) -> None:
     bpy.ops.export_scene.fbx(
         filepath=str(path),
         use_selection=True,
         object_types={"ARMATURE", "MESH"},
         apply_unit_scale=False,
         apply_scale_options="FBX_SCALE_NONE",
-        global_scale=scale,
+        global_scale=FBX_GLOBAL_SCALE,
         axis_forward="-Z",
         axis_up="Y",
         use_mesh_modifiers=True,
@@ -654,7 +683,8 @@ def export_fbx(path: Path, objs, scale: float = 1.0, anim: bool = False) -> None
         primary_bone_axis="Y",
         secondary_bone_axis="X",
         use_armature_deform_only=True,
-        path_mode="STRIP",
+        path_mode="COPY",
+        embed_textures=True,
         bake_anim=anim,
         bake_anim_use_all_bones=True,
         bake_anim_use_nla_strips=False,
@@ -768,7 +798,10 @@ def run_kit_asset(args: Args, name: str, parts: dict, limits: dict, subdir: str 
     report(name, measured, errors)
     if errors:
         return f"{name}: " + "; ".join(errors)
-    export_fbx(out / f"{name}.fbx", objs, args.scale)
+    export_fbx(out / f"{name}.fbx", objs)
+    errors = check_fbx.check(out / f"{name}.fbx", measured["sizeStuds"])
+    if errors:
+        return f"{name}: " + "; ".join(errors)
     if args.preview:
         render_preview(out / f"{name}.png", objs, 320)
     update_manifest(
@@ -807,13 +840,17 @@ def run_creature(
     if errors:
         return f"{name}: " + "; ".join(errors)
     files = []
-    export_fbx(out / f"{name}.fbx", [rig_obj, mesh_obj], args.scale)
+    export_fbx(out / f"{name}.fbx", [rig_obj, mesh_obj])
     files.append(f"{subdir}/{folder}/{name}.fbx")
     for clip in clips:
         apply_clip(rig_obj, clip)
-        export_fbx(out / f"{name}_{clip.name}.fbx", [rig_obj, mesh_obj], args.scale, anim=True)
+        export_fbx(out / f"{name}_{clip.name}.fbx", [rig_obj, mesh_obj], anim=True)
         files.append(f"{subdir}/{folder}/{name}_{clip.name}.fbx")
         print(f"      Animation {clip.name}: {clip.frames} Bilder bei {FPS} fps, Schleife={clip.loop}")
+    for f in files:
+        errors += [f"{f}: {e}" for e in check_fbx.check(args.out / f, measured["sizeStuds"])]
+    if errors:
+        return f"{name}: " + "; ".join(errors)
     clear_pose(rig_obj)
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)

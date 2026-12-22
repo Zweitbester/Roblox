@@ -123,7 +123,7 @@ def build():
         m.tube([(sx * 2.8, 0, 8.6), (sx * 3.1, 0.3, 6.4), (sx * 3.3, 0.5, 4.2)], [2.0, 1.8, 1.6], "bark", bone=f"LegUp_{s}", sides=6, jitter=0.1)
         m.blob((sx * 3.3, 0.6, 4.2), 1.9, "woodDark", bone=f"LegUp_{s}", sub=1, jitter=0.15)
         m.tube([(sx * 3.3, 0.5, 4.2), (sx * 3.4, 0.9, 2.2), (sx * 3.5, 1.2, 1.0)], [1.5, 1.6, 1.9], "wood", bone=f"LegLow_{s}", sides=6, jitter=0.1)
-        m.box((sx * 3.5, 1.8, 0.5), (4.0, 4.6, 1.0), "woodDark", bone=f"LegLow_{s}", taper=(0.9, 0.9), jitter=0.1)
+        m.box((sx * 3.5, 1.8, 0.5), (4.0, 4.6, 1.0), "woodDark", bone=f"LegLow_{s}", taper=(0.9, 0.9))  # Sohle ohne Jitter (Pivot)
         for k, dx in enumerate((-1.3, 0.0, 1.3)):
             m.prism((sx * 3.5 + dx, 3.6, 0.7), 0.65, 1.8, "woodLight", bone=f"LegLow_{s}", sides=4, radius_top=0.0, rot=(-80, 0, 45))
         m.blob((sx * 3.8, -0.2, 0.9), (1.4, 1.2, 0.8), "moss", bone=f"LegLow_{s}", sub=1, jitter=0.1)

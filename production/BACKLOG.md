@@ -338,7 +338,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: 3d-artist, technical-artist
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: 3D fertig, freigegeben (D-0023); Import in Studio durch Mensch offen; Art-Style-Nachtrag (technical-artist) offen
+- Status: 8 von 9 Kit-Modellen in Studio aufbereitet und im Test bestätigt (2026-12-22); offen: PlayerSpawn importieren, Rojo-Sync (T-0049), Requisiten, Gegner und Boss einbauen, Art-Style-Nachtrag
 - Abhängig von: T-0024 (Bauteil-Namen), T-0023 (Gegnerliste)
 - Kontext lesen: `design/art-style.md`, `design/tech/architecture.md` Abschnitt „Modular-Kit“, `src/shared/KitMapping.luau`, `design/world/bestiary.md`
 - Ziel: Wald-Modular-Kit (alle Bauteil-Namen aus KitMapping), 10 Gegner und Boss als Low-Poly-Modelle mit Rig und Grundanimationen; Export FBX/glTF nach `assets/models/`; Import-Anleitung für den Menschen
@@ -525,8 +525,38 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: sound-designer (Zuordnung, Mix), gameplay-programmer (Einbau), ui-ux-designer (UI-Klänge)
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: wartet auf Upload und Asset-IDs durch den Menschen
+- Status: zurückgestellt (D-0029): Audio-Kontingent am 2026-12-22 aufgebraucht; Upload von 58 WAV-Dateien durch den Menschen, sobald wieder frei
 - Abhängig von: T-0031, Upload der OGG-Dateien durch den Menschen
 - Kontext lesen: `design/audio/sound-list.md`, `design/audio/music-plan.md`, `design/audio-style.md` (Abschnitt 7a)
 - Ziel: Asset-IDs in `data/audio/` (Datei je Gruppe), Wiedergabe über die neue Audio-API (AudioPlayer, AudioEmitter, AudioListener, Wire) mit Mix-Gruppen; Musikwechsel Siedlung/Wald/Boss inklusive Phasenüberblendung; SFX an den Hooks aus `sound-list.md`; Lautstärke-Regler in den Einstellungen
 - Akzeptanzkriterien: alle Ereignisse aus `sound-list.md` hörbar, keine fest im Code stehenden Asset-IDs, Studio-Tests und CI grün
+
+### T-0048 – FBX-Export: Palettentextur zuverlässig mitliefern
+- Agent: 3d-artist
+- Meilenstein: Erster Abschnitt
+- Priorität: Soll
+- Status: erledigt (Maßstab und Farben vom Menschen in Studio bestätigt, 2026-12-22)
+- Abhängig von: T-0026
+- Kontext lesen: `tools/art/blender/common.py` (FBX-Export, `path_mode="STRIP"`), `design/art/forest-kit.md`
+- Ziel: Studio fand die Farbtextur nicht, weil die FBX `forest_palette.png` im eigenen Ordner erwarten, sie aber nur in `assets/models/` lag. Sofortlösung (Teamlead, 2026-12-22): Kopie in jeden FBX-Ordner. Dauerhaft: Export-Skript bettet die Textur ein oder legt die Kopie selbst ab; keine absoluten Pfade in den FBX
+- Akzeptanzkriterien: neu erzeugte FBX lassen sich in Studio ohne Texturfehler importieren (Mensch bestätigt), Anleitung angepasst
+
+### T-0049 – Rojo aktualisieren, damit Kit-Modelle synchronisiert werden
+- Agent: release-engineer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: Rojo 7.8.1 installiert, 8 Kit-Modelle kommen per Rojo an, Studio: 759 bestanden (2026-12-22); CI nach Push offen
+- Abhängig von: T-0048
+- Kontext lesen: `rokit.toml`, `.github/workflows/ci.yml`, `tools/setup/install_tools.ps1`
+- Ziel: Rojo 7.4.4 kann aktuelle `.rbxm` aus Studio nicht lesen (MeshContent, Typ 0x22) und keine MeshParts live synchronisieren. Laut Release Notes: `Content` ab 7.5.0, MeshPart-Sync ab 7.6.0. Auf 7.8.1 heben, Studio-Plugin mitziehen, danach `assets/models/kit/rbxm/*.rbxm` nach `assets/kit/` verschieben und die Übergangskopien direkt unter ReplicatedStorage im Place entfernen. Rückfall: Blockiert die App-Steuerung das neue `rojo.exe`, zurück auf 7.4.4 (nicht umgehen)
+- Akzeptanzkriterien: `rojo build` mit Kit-Modellen fehlerfrei, CI grün, Bauteile kommen in Studio über Rojo an
+
+### T-0050 – Mehrfeldrige Kit-Bauteile nur einmal setzen (Portal, Themen-Tor)
+- Agent: systems-programmer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: offen
+- Abhängig von: –
+- Kontext lesen: `src/server/KitImporter.luau`, `src/shared/KitMapping.luau`, `design/levels/legend.md`
+- Ziel: Der Importer setzt je Feld ein Modell: In Lindenrast stehen deshalb 4 Portale (2 x 2 Felder), am Eichenthron 8 Themen-Tore (4 x 2 Felder). Zusammenhängende Felder `O` bzw. `T` sollen ein Modell in der Mitte ergeben (Größe und Ausrichtung mit dem 3d-artist klären). Prüfen, ob mehrere `ExitUp`/`ExitDown`/`Hort` nebeneinander gewollt sind
+- Akzeptanzkriterien: ein Portal in Lindenrast, ein Tor am Eichenthron, Tags und Spiellogik unverändert, Studio-Tests und CI grün
