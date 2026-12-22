@@ -509,6 +509,22 @@ local function refreshPools(
 	return pools, caps
 end
 
+-- Mana für Verbrauchsgüter (T-0055) ---------------------------------------------------------------
+
+-- Aktuelles und höchstes Mana; nil ohne Charakter.
+function SkillService.mana(player: Player): (number?, number?)
+	local pools, caps = refreshPools(player, sessionOf(player), os.clock())
+	if pools == nil or caps == nil then
+		return nil, nil
+	end
+	return pools.mana, caps.mana
+end
+
+-- Schreibt Mana gut (höchstens bis zum Höchstwert). Die Prüfung, ob der Spieler darf, macht der Aufrufer.
+function SkillService.restoreMana(player: Player, amount: number): ()
+	gainResource(player, "mana", amount)
+end
+
 -- Wirkungen -------------------------------------------------------------------------------------
 
 -- Rang-XP ------------------------------------------------------------------------------------------
@@ -599,7 +615,8 @@ local function healAmount(
 		getRules(),
 		getCombat(),
 		character,
-		CharacterService.classProfile(player)
+		CharacterService.classProfile(player),
+		CharacterService.gear(player)
 	)
 	local attribute = SkillCast.attributeOf(getConfig(), skillId, mainClass)
 	local raw = DerivedStats.healing(
@@ -1588,6 +1605,10 @@ local function attempt(
 	end
 	local bonuses = SkillBonus.unlocked(cfg.bonuses, skillId, rank)
 	local costFactor, cooldownFactor = SkillCast.bonusFactors(bonuses)
+	local gear = CharacterService.gear(player)
+	if gear then
+		cooldownFactor -= gear.cooldownRecovery -- Unikat-Wirkung (T-0054)
+	end
 	local cost = SkillRules.resourceCost(cfg, skillId, found.character.level, costFactor)
 	local resource = SkillCast.resourceOf(cfg, skillId)
 	local plan = SkillCast.applyBonuses(SkillCast.plan(cfg, skillId, rank), bonuses)

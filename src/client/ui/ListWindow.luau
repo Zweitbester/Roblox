@@ -21,6 +21,7 @@ export type ButtonSpec = {
 	hold: boolean?, -- große Handlung: Halten (Maus/Touch) bzw. zweimal Drücken (Gamepad)
 	holdHint: string?, -- Beschriftung während "hold" (z. B. "Halten zum Kaufen")
 	confirmHint: string?, -- Beschriftung nach dem ersten Druck auf dem Gamepad
+	width: number?, -- schmalere Knöpfe (z. B. Plus/Minus); Standard 150
 }
 
 export type RowSpec = {
@@ -28,6 +29,21 @@ export type RowSpec = {
 	detail: string?,
 	note: string?, -- zweite Zeile rechts neben dem Text (z. B. Preis)
 	buttons: { ButtonSpec },
+	noteWidth: number?, -- Breite der rechten Spalte; Standard 150
+}
+
+-- Zum Ändern einer Zeile ohne Neuaufbau (die Gamepad-Auswahl bleibt stehen, T-0056).
+export type Row = {
+	setTitle: (text: string) -> (),
+	setDetail: (text: string) -> (),
+	setNote: (text: string) -> (),
+	setButtonEnabled: (index: number, enabled: boolean) -> (),
+}
+
+-- Knopf unten links neben "Schließen".
+export type Action = {
+	setText: (text: string) -> (),
+	setEnabled: (enabled: boolean) -> (),
 }
 
 export type Config = {
@@ -53,7 +69,9 @@ export type Window = {
 	clear: () -> (),
 	addSection: (text: string) -> (),
 	addEmpty: (text: string) -> (),
-	addRow: (spec: RowSpec) -> (),
+	addRow: (spec: RowSpec) -> Row,
+	setSummary: (text: string) -> (), -- feste Zeile(n) über der Liste
+	addAction: (text: string, onActivated: () -> ()) -> Action,
 	setCloseText: (text: string) -> (),
 	destroy: () -> (),
 }
@@ -63,6 +81,10 @@ local TITLE_HEIGHT = 36
 local INFO_HEIGHT = 28
 local TABS_HEIGHT = 48
 local MESSAGE_HEIGHT = 32
+local SUMMARY_HEIGHT = 40 -- zwei Zeilen in kleiner Schrift
+local ACTION_MAX_WIDTH = 200
+local ACTION_FRACTION = 0.26 -- zwei Knöpfe passen auch auf schmalen Schirmen neben "Schließen"
+local ACTION_MIN_TEXT = 12
 local ROW_HEIGHT = 76
 local SECTION_HEIGHT = 32
 local BUTTON_WIDTH = 150
@@ -78,6 +100,13 @@ local colors = UiTheme.colors
 local sizes = UiTheme.size
 
 local ListWindow = {}
+
+local function setEnabledLook(button: TextButton, enabled: boolean)
+	button.Active = enabled
+	button.AutoButtonColor = enabled
+	button.BackgroundTransparency = if enabled then 0 else DISABLED_TRANSPARENCY
+	button.TextTransparency = if enabled then 0 else DISABLED_TRANSPARENCY
+end
 
 local function isGamepadMode(): boolean
 	return UiKit.isGamepadInput(UserInputService:GetLastInputType())
@@ -188,10 +217,17 @@ function ListWindow.new(config: Config): Window
 	closeButton.Position = UDim2.fromScale(1, 1)
 	closeButton.Size = UDim2.fromOffset(BUTTON_WIDTH, sizes.touchTarget)
 
+	local summaryLabel: TextLabel? = nil
+	local actionCount = 0
+
 	local function layoutList(withTabs: boolean)
 		local top = TITLE_HEIGHT + INFO_HEIGHT + sizes.gap
 		if withTabs then
 			top += TABS_HEIGHT + sizes.gap
+		end
+		if summaryLabel then
+			summaryLabel.Position = UDim2.fromOffset(0, top)
+			top += SUMMARY_HEIGHT + sizes.gap / 2
 		end
 		list.Position = UDim2.fromOffset(0, top)
 		list.Size = UDim2.new(1, 0, 1, -(top + footerHeight))
@@ -267,6 +303,51 @@ function ListWindow.new(config: Config): Window
 		rowCount = 0
 	end
 
+	function window.setSummary(text: string)
+		local label = summaryLabel
+		if label == nil then
+			label = UiKit.label({
+				Name = "Summary",
+				Size = UDim2.new(1, 0, 0, SUMMARY_HEIGHT),
+				TextSize = UiTheme.textSize.small,
+				Font = UiTheme.fontBold,
+			}, panel)
+			summaryLabel = label
+			layoutList(tabsRow.Visible)
+		end
+		assert(label).Text = text
+	end
+
+	function window.addAction(text: string, onActivated: () -> ()): Action
+		actionCount += 1
+		local button = UiKit.button("FooterAction" .. actionCount, panel)
+		button.AnchorPoint = Vector2.new(0, 1)
+		button.Position = UDim2.new((actionCount - 1) * (ACTION_FRACTION + 0.01), 0, 1, 0)
+		button.Size = UDim2.new(ACTION_FRACTION, 0, 0, sizes.touchTarget)
+		button.TextScaled = true
+		UiKit.new("UITextSizeConstraint", {
+			MaxTextSize = UiTheme.textSize.body,
+			MinTextSize = ACTION_MIN_TEXT,
+		}, button)
+		UiKit.new("UISizeConstraint", {
+			MaxSize = Vector2.new(ACTION_MAX_WIDTH, sizes.touchTarget),
+		}, button)
+		button.Text = text
+		button.Activated:Connect(function()
+			if button.Active then
+				onActivated()
+			end
+		end)
+		return {
+			setText = function(newText: string)
+				button.Text = newText
+			end,
+			setEnabled = function(enabled: boolean)
+				setEnabledLook(button, enabled)
+			end,
+		}
+	end
+
 	function window.addSection(text: string)
 		rowCount += 1
 		UiKit.label({
@@ -296,7 +377,7 @@ function ListWindow.new(config: Config): Window
 	local function buildButton(spec: ButtonSpec, parent: Instance, order: number): TextButton
 		local button = UiKit.button("Action", parent)
 		button.LayoutOrder = order
-		button.Size = UDim2.new(0, BUTTON_WIDTH, 1, 0)
+		button.Size = UDim2.new(0, spec.width or BUTTON_WIDTH, 1, 0)
 		button.TextSize = UiTheme.textSize.body
 		button.Text = if spec.hold
 				and spec.holdHint
@@ -304,15 +385,16 @@ function ListWindow.new(config: Config): Window
 			then spec.holdHint
 			else spec.text
 		local enabled = spec.enabled ~= false
-		button.Active = enabled
-		button.AutoButtonColor = enabled
-		if not enabled then
-			button.BackgroundTransparency = DISABLED_TRANSPARENCY
-			button.TextTransparency = DISABLED_TRANSPARENCY
+		setEnabledLook(button, enabled)
+		if not spec.hold then
+			button.Activated:Connect(function()
+				if button.Active then
+					spec.onActivated()
+				end
+			end)
 			return button
 		end
-		if not spec.hold then
-			button.Activated:Connect(spec.onActivated)
+		if not enabled then
 			return button
 		end
 		local pressedAt: number? = nil
@@ -350,7 +432,7 @@ function ListWindow.new(config: Config): Window
 		return button
 	end
 
-	function window.addRow(spec: RowSpec)
+	function window.addRow(spec: RowSpec): Row
 		rowCount += 1
 		local row: Frame = UiKit.new("Frame", {
 			Name = "Row",
@@ -360,15 +442,18 @@ function ListWindow.new(config: Config): Window
 			BackgroundTransparency = 0.2,
 		}, list)
 		UiKit.addCorner(row)
-		local buttonsWidth = #spec.buttons * (BUTTON_WIDTH + sizes.gap / 2)
-		local noteWidth = if spec.note then NOTE_WIDTH else 0
+		local buttonsWidth = 0
+		for _, button in spec.buttons do
+			buttonsWidth += (button.width or BUTTON_WIDTH) + sizes.gap / 2
+		end
+		local noteWidth = if spec.note then spec.noteWidth or NOTE_WIDTH else 0
 		local textFrame: Frame = UiKit.new("Frame", {
 			Name = "Text",
 			Position = UDim2.fromOffset(sizes.gap, 0),
 			Size = UDim2.new(1, -(buttonsWidth + noteWidth + 2 * sizes.gap), 1, 0),
 			BackgroundTransparency = 1,
 		}, row)
-		UiKit.label({
+		local rowTitle = UiKit.label({
 			Name = "Title",
 			Size = UDim2.new(1, 0, 0.5, 0),
 			Text = spec.title,
@@ -376,7 +461,7 @@ function ListWindow.new(config: Config): Window
 			TextWrapped = false,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		}, textFrame)
-		UiKit.label({
+		local rowDetail = UiKit.label({
 			Name = "Detail",
 			Position = UDim2.fromScale(0, 0.5),
 			Size = UDim2.new(1, 0, 0.5, 0),
@@ -386,8 +471,9 @@ function ListWindow.new(config: Config): Window
 			TextWrapped = false,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		}, textFrame)
+		local rowNote: TextLabel? = nil
 		if spec.note then
-			UiKit.label({
+			rowNote = UiKit.label({
 				Name = "Note",
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -(buttonsWidth + sizes.gap), 0, 0),
@@ -412,9 +498,29 @@ function ListWindow.new(config: Config): Window
 			Padding = UDim.new(0, sizes.gap / 2),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}, buttonRow)
+		local built: { TextButton } = {}
 		for index, button in spec.buttons do
-			buildButton(button, buttonRow, index)
+			built[index] = buildButton(button, buttonRow, index)
 		end
+		return {
+			setTitle = function(text: string)
+				rowTitle.Text = text
+			end,
+			setDetail = function(text: string)
+				rowDetail.Text = text
+			end,
+			setNote = function(text: string)
+				if rowNote then
+					rowNote.Text = text
+				end
+			end,
+			setButtonEnabled = function(index: number, enabled: boolean)
+				local button = built[index]
+				if button then
+					setEnabledLook(button, enabled)
+				end
+			end,
+		}
 	end
 
 	local function selectFirst()

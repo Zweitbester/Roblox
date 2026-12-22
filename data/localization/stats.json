@@ -1,0 +1,154 @@
+{
+  "ui.stats.button": {
+    "de": "Werte",
+    "en": "Stats"
+  },
+  "ui.stats.buttonKey": {
+    "de": "Werte [{key}]",
+    "en": "Stats [{key}]"
+  },
+  "ui.stats.title": {
+    "de": "Deine Werte",
+    "en": "Your stats"
+  },
+  "ui.stats.info": {
+    "de": "Stufe {level} · Freie Punkte: {points}",
+    "en": "Level {level} · Free points: {points}"
+  },
+  "ui.stats.loading": {
+    "de": "Lade deine Werte ...",
+    "en": "Loading your stats ..."
+  },
+  "ui.stats.close": {
+    "de": "Schließen",
+    "en": "Close"
+  },
+  "ui.stats.section.attributes": {
+    "de": "Attribute",
+    "en": "Attributes"
+  },
+  "ui.stats.section.preview": {
+    "de": "Vorschau mit deiner Ausrüstung",
+    "en": "Preview with your gear"
+  },
+  "ui.stats.plus": {
+    "de": "+",
+    "en": "+"
+  },
+  "ui.stats.minus": {
+    "de": "−",
+    "en": "−"
+  },
+  "ui.stats.recommended": {
+    "de": "★ Empfohlen",
+    "en": "★ Recommended"
+  },
+  "ui.stats.recommendedFor": {
+    "de": "Gut für {class}!",
+    "en": "Great for {class}!"
+  },
+  "ui.stats.summaryHint": {
+    "de": "Tippe auf +, dann siehst du hier, was besser wird.",
+    "en": "Press + to see here what gets better."
+  },
+  "ui.stats.summaryItem": {
+    "de": "{name} {before} → {after}",
+    "en": "{name} {before} → {after}"
+  },
+  "ui.stats.change": {
+    "de": "{before} → {after}",
+    "en": "{before} → {after}"
+  },
+  "ui.stats.confirm": {
+    "de": "Bestätigen",
+    "en": "Confirm"
+  },
+  "ui.stats.confirmAgain": {
+    "de": "Sicher? Nochmal",
+    "en": "Sure? Again"
+  },
+  "ui.stats.reset": {
+    "de": "Zurücksetzen",
+    "en": "Reset"
+  },
+  "ui.stats.finalNote": {
+    "de": "Bestätigte Punkte kannst du zurzeit nicht zurückholen.",
+    "en": "You cannot take back confirmed points right now."
+  },
+  "ui.stats.noPoints": {
+    "de": "Keine freien Punkte. Beim nächsten Stufenaufstieg gibt es neue.",
+    "en": "No free points. You get more when you level up."
+  },
+  "ui.stats.sending": {
+    "de": "Wird gespeichert ...",
+    "en": "Saving ..."
+  },
+  "ui.stats.levelUp": {
+    "de": "Stufe {level}! Neue Punkte: {points}. Verteile sie unter „Werte“.",
+    "en": "Level {level}! New points: {points}. Spend them under “Stats”."
+  },
+  "stats.answer.ok": {
+    "de": "Punkte verteilt!",
+    "en": "Points added!"
+  },
+  "stats.answer.notLoaded": {
+    "de": "Dein Spielstand lädt noch. Versuche es gleich noch einmal.",
+    "en": "Your save is still loading. Try again in a moment."
+  },
+  "stats.answer.noCharacter": {
+    "de": "Erstelle zuerst deinen Charakter.",
+    "en": "Create your character first."
+  },
+  "stats.answer.corrupt": {
+    "de": "Mit deinem Spielstand stimmt etwas nicht. Deine Punkte bleiben sicher.",
+    "en": "Something is wrong with your save. Your points stay safe."
+  },
+  "stats.answer.invalidRequest": {
+    "de": "Das ging nicht. Setze zurück und versuche es neu.",
+    "en": "That did not work. Reset and try again."
+  },
+  "stats.answer.nothingToAllocate": {
+    "de": "Wähle zuerst mit + mindestens einen Punkt.",
+    "en": "Pick at least one point with + first."
+  },
+  "stats.answer.noPoints": {
+    "de": "So viele freie Punkte hast du nicht.",
+    "en": "You do not have that many free points."
+  },
+  "stats.answer.cap": {
+    "de": "Dieses Attribut ist schon am Höchstwert.",
+    "en": "This attribute is already at its maximum."
+  },
+  "stats.answer.noResponse": {
+    "de": "Keine Antwort vom Server. Versuche es gleich noch einmal.",
+    "en": "No answer from the server. Try again in a moment."
+  },
+  "attr.strength.explain": {
+    "de": "Stärkere Nahkampf-Treffer.",
+    "en": "Stronger melee hits."
+  },
+  "attr.dexterity.explain": {
+    "de": "Besserer Fernkampf, mehr Volltreffer und Ausweichen.",
+    "en": "Better ranged fighting, more crits and dodging."
+  },
+  "attr.constitution.explain": {
+    "de": "Mehr Lebenspunkte und Energie.",
+    "en": "More health and energy."
+  },
+  "attr.intelligence.explain": {
+    "de": "Stärkere Magie und mehr Mana.",
+    "en": "Stronger magic and more mana."
+  },
+  "attr.wisdom.explain": {
+    "de": "Stärkere Heilung, Mana kommt schneller zurück.",
+    "en": "Stronger healing, mana returns faster."
+  },
+  "attr.charisma.explain": {
+    "de": "Bessere Preise beim Händler.",
+    "en": "Better prices at vendors."
+  },
+  "derived.damage": {
+    "de": "Schaden je Treffer",
+    "en": "Damage per hit"
+  }
+}

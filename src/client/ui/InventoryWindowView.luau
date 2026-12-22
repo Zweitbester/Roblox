@@ -1,10 +1,15 @@
 --!strict
 -- InventoryWindowView: Inventar-Fenster (T-0030): Gold und Plätze, Ausrüstung mit Ablegen, Gegenstände mit
--- Ausrüsten (samt Vergleich mit dem angelegten Stück), Vorrat (Stapel) mit Lesen für Klassenbücher.
+-- Ausrüsten (samt Vergleich mit dem angelegten Stück), Vorrat (Stapel) mit Lesen für Klassenbücher und
+-- Benutzen für Tränke (T-0055).
 -- Nur Darstellung: Ausrüsten und Lesen entscheidet der Server (InventoryClient, ClassClient).
 -- Bedienung: Touch/Maus (Knöpfe), Gamepad (Auswahl, B zu). Wireframe: design/ui/inventory.md. Texte: UiText.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PotionChoice = require(ReplicatedStorage.Shared.PotionChoice)
 local ClassClient = require(script.Parent.Parent.ClassClient)
+local ConsumableClient = require(script.Parent.Parent.ConsumableClient)
 local InventoryClient = require(script.Parent.Parent.InventoryClient)
 local ItemText = require(script.Parent.ItemText)
 local ListWindow = require(script.Parent.ListWindow)
@@ -32,6 +37,14 @@ function InventoryWindowView.new(): ListWindow.Window
 			say("", false)
 		else
 			say(ItemText.answer(code), true)
+		end
+	end
+
+	local function use(stackId: string)
+		local ok, code, amount, group = ConsumableClient.use(stackId)
+		local key = PotionChoice.messageKey(ok, code, group)
+		if key then
+			say(UiText.get(key, { amount = amount or 0 }), not ok)
 		end
 	end
 
@@ -114,6 +127,14 @@ function InventoryWindowView.new(): ListWindow.Window
 					text = UiText.get("inv.read"),
 					onActivated = function()
 						answer(ClassClient.readBook(stack.id))
+					end,
+				})
+			end
+			if PotionChoice.potionOf(ConsumableClient.getConfig(), stack.id) then
+				table.insert(buttons, {
+					text = UiText.get("item.use.button"),
+					onActivated = function()
+						use(stack.id)
 					end,
 				})
 			end

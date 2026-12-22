@@ -8,6 +8,7 @@
 local CharacterRules = require(script.Parent.CharacterRules)
 local ClassRules = require(script.Parent.ClassRules)
 local DerivedStats = require(script.Parent.DerivedStats)
+local EquipmentStats = require(script.Parent.EquipmentStats)
 local Progression = require(script.Parent.Progression)
 
 export type BasicAttackConfig = {
@@ -17,6 +18,7 @@ export type BasicAttackConfig = {
 	rangeToleranceStuds: number,
 	rangeByAttribute: { [string]: number },
 	weaponItemLevelPerCharacterLevel: number,
+	unarmedDamageFactor: number, -- ohne Waffe: Anteil an W der Charakterstufe (T-0054)
 }
 
 export type MonsterConfig = {
@@ -116,8 +118,12 @@ local function isPositive(value: any): boolean
 	return isFiniteNumber(value) and value > 0
 end
 
-local BASIC_POSITIVE =
-	{ "cooldownSeconds", "rangeToleranceStuds", "weaponItemLevelPerCharacterLevel" }
+local BASIC_POSITIVE = {
+	"cooldownSeconds",
+	"rangeToleranceStuds",
+	"weaponItemLevelPerCharacterLevel",
+	"unarmedDamageFactor",
+}
 local MONSTER_POSITIVE = {
 	"aggroRange",
 	"attackRange",
@@ -160,6 +166,9 @@ function CombatRules.load(raw: any, attributeIds: { string }): (Config?, string?
 	end
 	if basic.cooldownToleranceSeconds >= basic.cooldownSeconds then
 		return nil, "combat.json: cooldownToleranceSeconds muss kleiner als cooldownSeconds sein"
+	end
+	if basic.unarmedDamageFactor > 1 then
+		return nil, "combat.json: basicAttack.unarmedDamageFactor darf höchstens 1 sein"
 	end
 	if type(basic.rangeByAttribute) ~= "table" then
 		return nil, "combat.json: basicAttack.rangeByAttribute fehlt"
@@ -310,41 +319,53 @@ function CombatRules.scaleDamage(result: HitResult, multiplier: number): HitResu
 	}
 end
 
--- Angriffswerte eines Spielercharakters (ohne Ausrüstung: Waffe = Platzhalter mit Gegenstandsstufe
--- proportional zur Charakterstufe). Maßgebliches Attribut = Hauptattribut der Hauptklasse (profile, T-0033),
--- ohne Profil das der Startklasse.
+-- Angriffswerte eines Spielercharakters. gear: Werte der angelegten Ausrüstung (EquipmentStats), nil = nichts
+-- angelegt. Waffenlos zählt W der Charakterstufe × unarmedDamageFactor; eine Waffe ersetzt ihn nur, wenn sie
+-- stärker ist (eine angelegte Waffe ist also nie schlechter als keine). Maßgebliches Attribut = Hauptattribut
+-- der Hauptklasse (profile, T-0033), ohne Profil das der Startklasse.
 function CombatRules.playerAttacker(
 	rules: CharacterRules.Rules,
 	config: Config,
 	character: CharacterRules.CharacterData,
-	profile: CharacterRules.ClassProfile?
+	profile: CharacterRules.ClassProfile?,
+	gear: EquipmentStats.Gear?
 ): (Attacker, number)
 	local classStats =
 		ClassRules.stats(rules.classes, if profile then profile.classId else character.startClass)
 	assert(classStats, "CombatRules: unbekannte Klasse")
 	local summary = CharacterRules.summary(rules, character, nil, profile)
 	local itemLevel = character.level * config.basicAttack.weaponItemLevelPerCharacterLevel
+	local unarmed = DerivedStats.weaponDamage(rules.derived, itemLevel)
+		* config.basicAttack.unarmedDamageFactor
+	local critChance = summary.critChance
+	if gear and gear.critChance > 0 then
+		critChance = math.min(rules.derived.crit.max, critChance + gear.critChance)
+	end
 	local attacker: Attacker = {
 		level = character.level,
-		weaponDamage = DerivedStats.weaponDamage(rules.derived, itemLevel),
+		weaponDamage = math.max(unarmed, if gear then gear.weaponDamage else 0),
 		attribute = summary.attributes[classStats.primaryAttribute] or 0,
 		accuracy = summary.accuracy,
-		critChance = summary.critChance,
+		critChance = critChance,
 	}
 	local range = CombatRules.attackRange(config, classStats.primaryAttribute)
 	assert(range, "CombatRules: keine Reichweite für " .. classStats.primaryAttribute)
 	return attacker, range
 end
 
--- Verteidigungswerte eines Spielercharakters (ohne Ausrüstung: Rüstung 0; die Rüstungsart der Klasse
--- entscheidet nur, was getragen werden darf).
+-- Verteidigungswerte eines Spielercharakters: Rüstung und Ausweich-Abzug kommen aus der Ausrüstung.
 function CombatRules.playerDefender(
 	rules: CharacterRules.Rules,
 	character: CharacterRules.CharacterData,
-	profile: CharacterRules.ClassProfile?
+	profile: CharacterRules.ClassProfile?,
+	gear: EquipmentStats.Gear?
 ): Defender
 	local summary = CharacterRules.summary(rules, character, nil, profile)
-	return { level = character.level, evasion = summary.evasion, armor = 0 }
+	return {
+		level = character.level,
+		evasion = summary.evasion * (1 - (if gear then gear.evasionPenalty else 0)),
+		armor = if gear then gear.armor else 0,
+	}
 end
 
 -- Angriffswerte eines Monsters der Stufe level (Rohschaden aus der Gegner-Referenz, kein Attributbonus).

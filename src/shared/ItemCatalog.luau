@@ -456,6 +456,9 @@ local function consumableLevel(tier: number): number
 	return CONSUMABLE_LEVEL_PER_TIER * tier + CONSUMABLE_LEVEL_OFFSET
 end
 
+-- Stufe eines Verbrauchsguts der Materialstufe tier (items.md, „Veralten“).
+ItemCatalog.consumableLevel = consumableLevel
+
 local function split(text: string, separator: string): { string }
 	local parts: { string } = {}
 	for part in string.gmatch(text, "[^" .. separator .. "]+") do

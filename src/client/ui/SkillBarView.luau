@@ -1,7 +1,7 @@
 --!strict
 -- SkillBarView: Skill-Leiste im Spielbild (T-0019, UI-Teil): sechs Slots mit Zustand (leer, bereit, Abklingzeit,
 -- keine Ressource, lädt auf), Tastenhinweis je Gerät, Ressourcenbalken Wut/Energie/Mana, Knopf zum Skillbaum und
--- eine Hinweiszeile für Ablehnungen. Nur Darstellung: die Daten kommen von SkillClient, ein Tippen ruft
+-- eine Hinweiszeile für Ablehnungen, daneben die Trank-Knöpfe (ui/PotionView, T-0055). Nur Darstellung: die Daten kommen von SkillClient, ein Tippen ruft
 -- SkillClient.activate auf (der Server entscheidet).
 -- Touch: Knöpfe im Bogen links über dem Angriffsknopf aus CombatInput (Roblox-UI-Knopf der
 -- ContextActionService); Daumenfelder von Joystick und Sprungknopf bleiben frei. PC/Gamepad: Leiste unten Mitte.
@@ -12,7 +12,11 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local PotionChoice = require(game:GetService("ReplicatedStorage").Shared.PotionChoice)
+local ConsumableClient = require(script.Parent.Parent.ConsumableClient)
+local InventoryClient = require(script.Parent.Parent.InventoryClient)
 local SkillClient = require(script.Parent.Parent.SkillClient)
+local PotionView = require(script.Parent.PotionView)
 local SkillFormat = require(script.Parent.SkillFormat)
 local SkillText = require(script.Parent.SkillText)
 local SkillView = require(script.Parent.SkillView)
@@ -42,6 +46,9 @@ local ARC_START_LANDSCAPE = 180
 local ARC_SPAN_LANDSCAPE = 90
 local ARC_START_PORTRAIT = 135
 local ARC_SPAN_PORTRAIT = 45
+-- Trank-Knöpfe: angehoben, damit sie über den Ressourcenbalken (quer) bzw. neben der Seitenleiste (hoch) liegen
+local POTION_ANGLE_LANDSCAPE = 160
+local POTION_ANGLE_PORTRAIT = 112
 local TOP_MARGIN = 8
 local TREE_BUTTON_WIDTH = 120
 local TREE_BUTTON_HEIGHT = 56
@@ -383,6 +390,16 @@ function SkillBarView.new(
 		}
 	end
 
+	-- Trank-Knöpfe (T-0055): am PC und Gamepad hinter den Slots, auf Touch außen neben dem Bogen.
+	local potions = PotionView.new(showMessage)
+	local manaPotionShown = false
+
+	local function hasManaPotion(): boolean
+		local inventory = InventoryClient.getView()
+		return inventory ~= nil
+			and PotionChoice.count(ConsumableClient.getConfig(), inventory.stacks, "mana") > 0
+	end
+
 	-- Lage ----------------------------------------------------------------------------------------
 	local lastLayoutKey = ""
 	local touchMode = false
@@ -414,7 +431,27 @@ function SkillBarView.new(
 
 		-- Balken nur mit Ressource (Wut, Energie, Mana)
 		slotBar.Visible = not touchMode
+		manaPotionShown = hasManaPotion()
+		potions.mana.button.Visible = manaPotionShown
 		if not touchMode then
+			local barSlots = slotCount + (if manaPotionShown then 2 else 1)
+			local barWidth = barSlots * sizes.slot + (barSlots - 1) * SLOT_GAP
+			slotBar.Size = UDim2.fromOffset(barWidth, sizes.slot)
+			for index, potion in { potions.heal, potions.mana } do
+				potion.button.Parent = slotBar
+				potion.button.LayoutOrder = slotCount + index
+				potion.button.AnchorPoint = Vector2.zero
+				potion.button.Size = UDim2.fromOffset(sizes.slot, sizes.slot)
+			end
+			-- Schmale Fenster: Menü-Knöpfe rücken über die Leiste, statt sie zu verdecken.
+			local menuLeft = viewport.X - (3 * EDGE + 2 * TREE_BUTTON_WIDTH)
+			if (viewport.X + barWidth * scale) / 2 > menuLeft then
+				local y = -(EDGE + sizes.expBar + sizes.slot * scale + sizes.gap)
+				treeButton.Position = UDim2.new(1, -EDGE, 1, y)
+				if classesButton then
+					classesButton.Position = UDim2.new(1, -(2 * EDGE + TREE_BUTTON_WIDTH), 1, y)
+				end
+			end
 			for _, widgets in slots do
 				widgets.button.Parent = slotBar
 				widgets.button.AnchorPoint = Vector2.zero
@@ -448,6 +485,20 @@ function SkillBarView.new(
 			widgets.button.AnchorPoint = Vector2.new(0.5, 0.5)
 			widgets.button.Size = UDim2.fromOffset(layout.slotSize, layout.slotSize)
 			widgets.button.Position = UDim2.fromOffset(center.X + point.x, center.Y + point.y)
+		end
+		local healPoint, manaPoint = PotionChoice.touchPoints(
+			layout.positions,
+			layout.slotSize,
+			SLOT_GAP,
+			if portrait then POTION_ANGLE_PORTRAIT else POTION_ANGLE_LANDSCAPE
+		)
+		local potionPoints = { healPoint, manaPoint }
+		for index, potion in { potions.heal, potions.mana } do
+			local point = potionPoints[index]
+			potion.button.Parent = gui
+			potion.button.AnchorPoint = Vector2.new(0.5, 0.5)
+			potion.button.Size = UDim2.fromOffset(layout.slotSize, layout.slotSize)
+			potion.button.Position = UDim2.fromOffset(center.X + point.x, center.Y + point.y)
 		end
 	end
 
@@ -590,8 +641,9 @@ function SkillBarView.new(
 		local size = if attack then attack.AbsoluteSize else Vector2.zero
 		local viewport = gui.AbsoluteSize
 		return string.format(
-			"%s|%.0f|%.0f|%.0f|%.0f|%.0f|%.0f",
+			"%s|%s|%.0f|%.0f|%.0f|%.0f|%.0f|%.0f",
 			tostring(touchMode),
+			tostring(hasManaPotion()),
 			viewport.X,
 			viewport.Y,
 			position.X,
@@ -643,6 +695,8 @@ function SkillBarView.new(
 		for index, widgets in slots do
 			updateSlot(widgets, states[index])
 		end
+		potions.heal.update(touchMode, gamepadMode)
+		potions.mana.update(touchMode, gamepadMode)
 		updateBars()
 		UiKit.set(rankUpLabel, "Visible", os.clock() < rankUpUntil)
 		local text, color = infoFor(states)
@@ -687,6 +741,7 @@ function SkillBarView.new(
 		renderConnection:Disconnect()
 		unsubscribe()
 		unsubscribeRankUp()
+		potions.destroy()
 		gui:Destroy()
 	end
 

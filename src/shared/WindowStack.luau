@@ -40,6 +40,17 @@ function WindowStack.top(stack: Stack): string?
 	return stack.ids[#stack.ids]
 end
 
+-- Alle anderen offenen Fenster außer id, oberstes zuerst (es ist immer nur ein Fenster offen, T-0056).
+function WindowStack.others(stack: Stack, id: string): { string }
+	local result: { string } = {}
+	for index = #stack.ids, 1, -1 do
+		if stack.ids[index] ~= id then
+			table.insert(result, stack.ids[index])
+		end
+	end
+	return result
+end
+
 function WindowStack.count(stack: Stack): number
 	return #stack.ids
 end

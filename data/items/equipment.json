@@ -24,7 +24,7 @@
     "heavy": { "base": 6, "perItemLevel": 6, "weightFactor": 1.5, "evasionModifier": -0.12, "magicArmorFactor": 0.3, "profession": "schmied" }
   },
   "armorNote": "Ruestungswert eines Satzes (helmet, chest, legs, gloves, boots; Anteile ergeben 1,0) = base + perItemLevel x Gegenstandsstufe; Schild: zusaetzlich armorShareExtra x Formel der schweren Klasse; evasionModifier mindert Ausweichen E anteilig",
-  "weapons": { "damageBase": 6, "damagePerItemLevel": 1.6, "fistsFromGloves": { "weaponFactor": 1.0, "note": "Faustkaempfer: Handschuhe sind die Waffe, kein Gegenstand in der Haupthand" } },
+  "weapons": { "damageBase": 6, "damagePerItemLevel": 1.6, "fistsFromGloves": { "weaponFactor": 1.0, "classes": ["faustkaempfer", "windfaust", "klingenasket"], "note": "Faustkaempfer: Handschuhe sind die Waffe, kein Gegenstand in der Haupthand" } },
   "quality": { "source": "crafting.json quality.tiers", "valueExponent": 2 },
   "durability": { "max": 100, "lossOnDeath": 10, "brokenAt": 0, "brokenEffectFactor": 0.5, "repairCostSource": "market.json sinkRules.repair", "repairAt": ["haendler", "berufSchmiedLederer"] },
   "inventory": { "slots": 40, "stackSizes": { "material": 99, "consumable": 20, "ammo": 200, "core": 99, "book": 99, "default": 1 } },

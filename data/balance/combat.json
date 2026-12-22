@@ -14,7 +14,8 @@
       "wisdom": 28,
       "charisma": 16
     },
-    "weaponItemLevelPerCharacterLevel": 1
+    "weaponItemLevelPerCharacterLevel": 1,
+    "unarmedDamageFactor": 0.95
   },
   "targeting": { "coneDegrees": 60 },
   "regen": {

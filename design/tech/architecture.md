@@ -449,6 +449,7 @@ Jeder Parameter kann `optional = true` haben (fehlt = erlaubt). Tabellen und Ins
 | `StopTraining` | function | keine | 2 sofort, dann 0,5/s | `ClassService.stopTraining`, T-0028 |
 | `ClassesChanged` | event (Server → Client) | `ClassView` (siehe „Klassen“) | – | `ClassService` |
 | `ClassFeedback` | event (Server → Client) | `eventName`, `classId`, `value`, `code` (siehe „Klassen“) | – | `ClassService` |
+| `UseItem` | function | `itemId` string 1–64 Bytes (Stapel-Id) | 3 sofort, dann 2/s | `ConsumableService.use` (siehe „Verbrauchsgüter“), T-0055 |
 
 ## Item-Registry (UniqueItems, T-0016)
 
@@ -563,6 +564,14 @@ CharacterService.respec(player): (boolean, string)            -- noch an keine B
 
 **Nicht Teil von T-0017 (Logik):** Boss-Skalierung und Belohnungen, Rassenwechsel (Regel 5), Merkmals-Wirkungen im Kampf, Klassenränge/Klassenpunkte, Ausrüstung in den Formeln, Charaktererstellungs-UI, Ausblend-Einstellung fürs Zubehör, Lokalisierungstexte.
 
+## Statpunkte verteilen (UI, T-0056)
+
+Der Client nutzt die vorhandene Schnittstelle (`CharacterChanged`, `GetCharacter`, `AllocateStats`); am Server ändert sich nichts.
+- `Shared.StatPlan` (rein): geplante Verteilung (`change`, `canAdd`, `reconcile`, `request`), Vorschau (`preview`: Attribute mit Klassenbonus, abgeleitete Werte über `CharacterRules.summary` und `CombatRules.playerAttacker`, mit der angelegten Ausrüstung über `EquipmentStats.compute` aus der `InventoryView`), `levelUpPoints`.
+- `Client.StatPoints` (Taste P, Gamepad Steuerkreuz rechts), Ansichten `ui/StatWindowView` (auf `ListWindow`), `ui/StatHintView`; `ui/SideBar` ist die gemeinsame Knopfleiste am linken Rand (Inventar, Werte).
+- `WindowManager.opened` schließt alle anderen Fenster (nur eines zugleich). Fenster-Tasten auf dem Steuerkreuz melden `Pass`, solange in einem offenen Fenster die Gamepad-Auswahl steht (`WindowManager.isNavigating`).
+- Texte: `data/localization/stats.json`.
+
 ## Kampf (T-0018, Basisangriff)
 
 Der Client sendet nur die Absicht (`AttackIntent(targetId)`); der Server entscheidet alles. Werte: `data/balance/combat.json` (Platzhalter, wo keine Spec Zahlen nennt), Formeln: `DerivedStats`.
@@ -653,6 +662,55 @@ Quellen: `design/systems/classes.md`, `class-skills.md`, D-0008 (Kombination ver
 - **Remotes:** `GetInventory`, `EquipItem(id)`, `UnequipItem(key)`, `GetVendor(vendorId)`, `BuyFromVendor(vendorId, listingId, amount)` (listingId `L<n>` oder `U:<uid>`), `SellToVendor(vendorId, itemId, amount)` (Stapel-Id oder Instanz-Id), Ereignis `InventoryChanged`. Marktrate 5/s aus `market.json`. Antworten `(ok, code[, Wert])`; Codes: invalidAmount, unknownItem, noSpace, notEnough, noGold, goldCap, notFound, notEquippable, tooLowLevel, armorTooHeavy, twoHanded, emptySlot, unknownVendor, noVendor, unknownListing, notSellable, worthless, isUnique, tooFar, notListed, soldOut, shelfFull, unavailable, busy, notOwner.
 - **Unikat-Reihenfolge:** Verkauf: Stück aus dem Profil, Registry (Spieler → Händler), Regal, Gold. Kauf: Gold abziehen, Registry (Händler → Spieler), Stück ins Profil, Regal. Spätere Fehler werden rückabgewickelt; Besitz-Widerspruch (Registry sagt anderer Besitzer) lässt das Phantom-Stück entfernt.
 - **Tests:** `ItemCatalog`, `InventoryRules`, `MerchantRules`, `VendorTrade`, `ProfileMigrations`.
+
+## Ausrüstung im Kampf (T-0054)
+
+- **Rechnung:** `Shared.EquipmentStats` (rein) macht aus den angelegten Stücken `Gear` (Waffenschaden, Rüstung, Ausweich-Abzug, Unikat-Wirkungen). `CombatRules.playerAttacker/playerDefender` nehmen `gear` als letztes Argument (nil = nichts angelegt). Es wird bei jedem Treffer neu berechnet, nichts wird zwischengespeichert.
+- **Zugriff:** `CharacterService.gear(player)`; den Anbieter setzt `InventoryService.start` (kein require aus dem Kampf wegen Zyklus über `ClassService`). Jede Inventaränderung meldet `CharacterService.gearChanged`, der `CombatService` übernimmt die maximalen LP sofort. Mehr maximale LP füllen nichts auf, weniger kürzen die aktuellen LP.
+- **Waffe:** `W = (6 + 1,6 × Gegenstandsstufe) × Waffenfaktor × Qualität` (Haltbarkeit 0: × 0,5). Faustkämpfer, Windfaust, Klingenasket (`equipment.json` → `weapons.fistsFromGloves.classes`): Handschuhe zählen als Waffe.
+- **Waffenlos:** `W(Charakterstufe) × basicAttack.unarmedDamageFactor` (`combat.json`, 0,95). Es gilt das Maximum aus waffenlos und Waffe, eine Waffe ist nie schlechter als keine.
+- **Rüstung:** je Teil Anteil × `(base + perItemLevel × Stufe)` × Qualität; Schild 15 % der schweren Formel; Ausweichen `E` sinkt um Anteil × `evasionModifier`. Ohne Rüstung 0.
+- **Unikate:** `critChance`, `damageDealt`, `lifesteal`, `maxHpBonus`, `cooldownRecovery` (nur Skills), `damageTakenReduction`. Noch ohne Wirkung: Schmuck-Attribute und die Unikat-Wirkungen ab Thema 2 (`moveSpeed`, `manaRegenBonus`, `staminaRegenBonus`, `healingDone`, `thornsFactor`, `startShield`).
+
+## Verbrauchsgüter (T-0055)
+
+Regeln: `Shared.ConsumableRules` (rein, liest `data/items/consumables.json`), Dienst `Server.ConsumableService`. Benutzbar: `potion.healSmall|heal|healLarge.<stufe>` (Gruppe `heal`) und `potion.manaSmall|mana|manaLarge.<stufe>` (Gruppe `mana`). Menge = Anteil × Höchstwert, halbiert, wenn die Trankstufe (10 × Stufe − 5) unter Spielerstufe − 10 liegt; Heilfluch senkt die Heilung.
+
+### Schnittstelle für die Bedienung
+
+```lua
+local UseItem = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("UseItem") :: RemoteFunction
+local ok, code, info = UseItem:InvokeServer("potion.healSmall.1") -- Stapel-Id aus der InventoryView (stacks[i].id)
+```
+
+`ok`, `code`, `info` sind alle `nil`, wenn das Gateway den Aufruf ablehnt (Rate: 3 sofort, dann 2/s) oder der Handler abbricht; der Client zeigt dann nichts an.
+
+| `info`-Feld | Typ | Bedeutung |
+|---|---|---|
+| `itemId` | string | die angefragte Stapel-Id |
+| `group` | string? | `"heal"` oder `"mana"`; nil, wenn nicht benutzbar |
+| `cooldownEndsAt` | number | Ende der Abklingzeit in Serverzeit (`Workspace:GetServerTimeNow()`), 0 = keine. Auch bei Ablehnung gefüllt |
+| `cooldownSeconds` | number | volle Dauer dieses Tranks (30 oder 45), für die Füllanzeige |
+| `count` | number | Anzahl dieses Stapels nach dem Aufruf |
+| `amount` | number | geheilte LP bzw. erhaltenes Mana (gedeckelt wird erst beim Anwenden), 0 bei Ablehnung |
+
+| `code` | Bedeutung (Trank bleibt erhalten, außer bei `ok`) |
+|---|---|
+| `ok` | benutzt und verbraucht |
+| `notLoaded`, `noCharacter` | Profil oder Charakter noch nicht da |
+| `invalidItem` | keine gültige Stapel-Id |
+| `notUsable` | Gegenstand hat keine Benutzen-Wirkung (Ausdauertrank, Gegengift, Öle, Katalysatoren, Munition, Material …) |
+| `notOwned` | Anzahl 0 |
+| `dead` | Figur fehlt oder ist tot |
+| `cooldown` | Gruppe noch gesperrt |
+| `fullHealth`, `fullMana` | weniger als 1 Punkt fehlt |
+
+- **Abklingzeit ohne Aufruf:** Attribute am `Player`: `ItemCooldownEndsAt_heal`, `ItemCooldownEndsAt_mana` (Serverzeit; liegt sie in der Vergangenheit, ist die Gruppe frei). Damit übersteht die Anzeige Respawn und neu gebaute UI. Die Abklingzeit gilt je Server.
+- **Anzahl:** zusätzlich wie bisher über `InventoryChanged`.
+- **Hook (Ton, Effekte):** `ConsumableService.onEvent` → `"ItemUsed"` `{ player, itemId, effect, amount }`.
+- **Tests:** `ConsumableRules`, `EquipmentStats`.
+
+**Bedienung (UI):** `Shared.PotionChoice` (Auswahlregel, Meldungsschlüssel, Touch-Lage), `Client.ConsumableClient` (`UseItem`, kein Doppelsenden, Abklingzeit aus den Attributen), `ui/PotionView` an der Skill-Leiste, "Benutzen" im Inventar. Wireframe: `design/ui/potions.md`.
 
 ## Crafting (T-0029)
 

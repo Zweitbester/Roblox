@@ -13,6 +13,8 @@ local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local DerivedStats = require(ReplicatedStorage.Shared.DerivedStats)
+local EquipmentStats = require(ReplicatedStorage.Shared.EquipmentStats)
 local InventoryRules = require(ReplicatedStorage.Shared.InventoryRules)
 local ItemCatalog = require(ReplicatedStorage.Shared.ItemCatalog)
 local MerchantRules = require(ReplicatedStorage.Shared.MerchantRules)
@@ -91,6 +93,7 @@ end
 local function pushView(player: Player, state: InventoryRules.State)
 	RemoteGateway.fireClient("InventoryChanged", player, InventoryRules.view(getItems(), state))
 	emit("Changed", { player = player, state = state }) -- T-0039: GatherService pflegt die Werkzeug-Attribute
+	CharacterService.gearChanged(player) -- T-0054: An- und Ablegen wirkt sofort
 end
 
 local function commit(player: Player, state: InventoryRules.State)
@@ -563,6 +566,30 @@ local function buildVendors()
 	folder.Parent = Workspace
 end
 
+-- Ausrüstung im Kampf (T-0054) --------------------------------------------------------------------------
+
+local function bindGear(config: EquipmentStats.Config)
+	local derived, derivedError =
+		DerivedStats.load(dataModule("balance", "stats"), dataModule("balance", "skillCast"))
+	if derived == nil then
+		error(string.format("%s %s", LOG_PREFIX, tostring(derivedError)), 0)
+	end
+	local derivedConfig: DerivedStats.Config = derived
+	CharacterService.setGearProvider(function(player: Player): EquipmentStats.Gear?
+		local character = CharacterService.get(player)
+		if character == nil then
+			return nil
+		end
+		local profile = CharacterService.classProfile(player)
+		return EquipmentStats.compute(
+			config,
+			derivedConfig,
+			InventoryService.getEquipment(player),
+			if profile then profile.classId else character.startClass
+		)
+	end)
+end
+
 -- Anbindung an das Klassen-System -----------------------------------------------------------------------
 
 local function bindClasses()
@@ -644,6 +671,15 @@ function InventoryService.start(): ()
 	end
 	merchantConfig = merchants
 	classesRaw = dataModule("balance", "classes")
+	local gearConfig, gearError = EquipmentStats.load(
+		dataModule("items", "equipment"),
+		dataModule("balance", "crafting"),
+		dataModule("items", "uniques")
+	)
+	if gearConfig == nil then
+		error(string.format("%s %s", LOG_PREFIX, tostring(gearError)), 0)
+	end
+	bindGear(gearConfig)
 
 	local registry = UniqueItems.new(DataStoreService:GetDataStore(UniqueItems.STORE_NAME))
 	local shelf = VendorShelf.new(DataStoreService:GetDataStore(VendorShelf.STORE_NAME))

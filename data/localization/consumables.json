@@ -1,0 +1,62 @@
+{
+  "item.use.button": {
+    "de": "Benutzen",
+    "en": "Use"
+  },
+  "item.use.count": {
+    "de": "×{amount}",
+    "en": "×{amount}"
+  },
+  "item.use.ok.heal": {
+    "de": "+{amount} Lebenspunkte!",
+    "en": "+{amount} health!"
+  },
+  "item.use.ok.mana": {
+    "de": "+{amount} Mana!",
+    "en": "+{amount} mana!"
+  },
+  "item.use.none.heal": {
+    "de": "Du hast keinen Heiltrank. Der Krämer verkauft welche.",
+    "en": "You have no healing potion. The merchant sells them."
+  },
+  "item.use.none.mana": {
+    "de": "Du hast keinen Manatrank.",
+    "en": "You have no mana potion."
+  },
+  "item.use.notLoaded": {
+    "de": "Dein Spielstand lädt noch.",
+    "en": "Your save is still loading."
+  },
+  "item.use.noCharacter": {
+    "de": "Erstelle zuerst deinen Charakter.",
+    "en": "Create your character first."
+  },
+  "item.use.invalidItem": {
+    "de": "Diesen Gegenstand gibt es nicht.",
+    "en": "That item does not exist."
+  },
+  "item.use.notUsable": {
+    "de": "Das kannst du nicht benutzen.",
+    "en": "You cannot use that."
+  },
+  "item.use.notOwned": {
+    "de": "Davon hast du nichts mehr.",
+    "en": "You have none left."
+  },
+  "item.use.dead": {
+    "de": "Erst wieder aufstehen!",
+    "en": "Get back up first!"
+  },
+  "item.use.cooldown": {
+    "de": "Noch nicht bereit. Warte kurz.",
+    "en": "Not ready yet. Wait a moment."
+  },
+  "item.use.fullHealth": {
+    "de": "Deine Lebenspunkte sind schon voll.",
+    "en": "Your health is already full."
+  },
+  "item.use.fullMana": {
+    "de": "Dein Mana ist schon voll.",
+    "en": "Your mana is already full."
+  }
+}

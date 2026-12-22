@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CharacterRules = require(ReplicatedStorage.Shared.CharacterRules)
+local EquipmentStats = require(ReplicatedStorage.Shared.EquipmentStats)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
 local StatRules = require(ReplicatedStorage.Shared.StatRules)
@@ -35,6 +36,8 @@ local CharacterService = {}
 local rules: CharacterRules.Rules? = nil
 local started = false
 local profileProvider: ((player: Player) -> CharacterRules.ClassProfile?)? = nil
+local gearProvider: ((player: Player) -> EquipmentStats.Gear?)? = nil
+local gearListeners: { (player: Player) -> () } = {}
 
 local function balanceModule(folder: string, name: string): any
 	local module = ReplicatedStorage:WaitForChild("Data"):WaitForChild(folder):WaitForChild(name)
@@ -108,6 +111,32 @@ function CharacterService.accessories(player: Player): { RaceRules.Accessory }
 		return {}
 	end
 	return RaceRules.accessories(getRules().races, character.race) or {}
+end
+
+-- Meldet den Anbieter der Ausrüstungswerte (InventoryService, T-0054). Ein Anbieter statt eines require, weil
+-- CombatService den InventoryService nicht laden darf (Zyklus über ClassService).
+function CharacterService.setGearProvider(provider: ((player: Player) -> EquipmentStats.Gear?)?): ()
+	gearProvider = provider
+end
+
+-- Werte der angelegten Ausrüstung, immer frisch berechnet; nil ohne Anbieter oder ohne Charakter.
+function CharacterService.gear(player: Player): EquipmentStats.Gear?
+	local provider = gearProvider
+	if provider == nil then
+		return nil
+	end
+	return provider(player)
+end
+
+-- Ausrüstung oder Inventar haben sich geändert (InventoryService); Zuhörer übernehmen die Werte sofort.
+function CharacterService.onGearChanged(listener: (player: Player) -> ()): ()
+	table.insert(gearListeners, listener)
+end
+
+function CharacterService.gearChanged(player: Player): ()
+	for _, listener in gearListeners do
+		task.spawn(listener, player)
+	end
 end
 
 -- Meldet den Anbieter des Klassenprofils (Hauptklasse: Attributbonus, LP-Faktor, Rüstungsart, Passive).

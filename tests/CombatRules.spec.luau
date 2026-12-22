@@ -260,7 +260,7 @@ tests["playerAttacker: Werte aus Charakter und Klasse (Ork-Krieger Stufe 1)"] = 
 	local character = assert(CharacterRules.create(r, "ork", "krieger", NOW))
 	local a, range = CombatRules.playerAttacker(r, config, character)
 	Expect.equal(a.level, 1)
-	Expect.near(a.weaponDamage, 7.6, EPSILON, "6 + 1,6 × Stufe 1")
+	Expect.near(a.weaponDamage, 7.6 * 0.95, EPSILON, "waffenlos: (6 + 1,6 × Stufe 1) × 0,95")
 	Expect.equal(a.attribute, 15, "STÄ 10 + 3 Rasse + 2 Klasse")
 	Expect.equal(range, config.basicAttack.rangeByAttribute.strength, "Nahkampf-Reichweite")
 	Expect.truthy(a.critChance >= 0.05, "Krit mindestens Grundwert")

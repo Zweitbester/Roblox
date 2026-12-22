@@ -55,4 +55,13 @@ tests["unbekanntes Fenster entfernen ist harmlos"] = function()
 	Expect.equal(WindowStack.contains(stack, "a"), true, "a bleibt")
 end
 
+tests["others nennt alle anderen Fenster, oberstes zuerst"] = function()
+	local stack = WindowStack.new()
+	WindowStack.push(stack, "a")
+	WindowStack.push(stack, "b")
+	WindowStack.push(stack, "c")
+	Expect.deepEqual(WindowStack.others(stack, "c"), { "b", "a" }, "ohne c")
+	Expect.deepEqual(WindowStack.others(WindowStack.new(), "c"), {}, "leer")
+end
+
 return tests

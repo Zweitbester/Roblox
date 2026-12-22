@@ -10,23 +10,21 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 require(script.Parent.InventoryClient) -- lädt den Stand und meldet die Klassenbücher
+local KeyBindings = require(game:GetService("ReplicatedStorage").Shared.KeyBindings)
 local InputPriority = require(script.Parent.ui.InputPriority)
+local WindowManager = require(script.Parent.ui.WindowManager)
 local InventoryWindowView = require(script.Parent.ui.InventoryWindowView)
-local UiKit = require(script.Parent.ui.UiKit)
+local SideBar = require(script.Parent.ui.SideBar)
 local UiText = require(script.Parent.ui.UiText)
-local UiTheme = require(script.Parent.ui.UiTheme)
 local VendorWindowView = require(script.Parent.ui.VendorWindowView)
 
 local TOGGLE_ACTION = "InventoryToggle"
-local KEYBOARD_KEY = Enum.KeyCode.I
-local GAMEPAD_KEY = Enum.KeyCode.DPadLeft
+local KEYBOARD_KEY = KeyBindings.windows.inventory.keyboard
+local GAMEPAD_KEY = KeyBindings.windows.inventory.gamepad
 local VENDOR_FOLDER_NAME = "Vendors"
 local PROMPT_NAME = "VendorPrompt"
 local VENDOR_ID_ATTRIBUTE = "VendorId"
 local NAME_KEY_ATTRIBUTE = "NameKey"
-local BUTTON_WIDTH = 120
-local BUTTON_EDGE = 8
-local BUTTON_DISPLAY_ORDER = 4
 
 local inventory = InventoryWindowView.new()
 local vendor = VendorWindowView.new()
@@ -43,25 +41,16 @@ local function toggleInventory()
 	inventory.toggle()
 end
 
--- Knopf am linken Rand: Touch-Ziel, auch mit Maus und Gamepad-Auswahl erreichbar.
-local buttonGui: ScreenGui = UiKit.new("ScreenGui", {
-	Name = "InventoryButton",
-	ResetOnSpawn = false,
-	DisplayOrder = BUTTON_DISPLAY_ORDER,
-	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
-})
-local button = UiKit.button("Open", buttonGui)
-button.AnchorPoint = Vector2.new(0, 0.5)
-button.Position = UDim2.new(0, BUTTON_EDGE, 0.5, 0)
-button.Size = UDim2.fromOffset(BUTTON_WIDTH, UiTheme.size.touchTarget)
-button.TextSize = UiTheme.textSize.body
+-- Knopf in der Leiste am linken Rand: Touch-Ziel, auch mit Maus und Gamepad-Auswahl erreichbar.
+local button = SideBar.add("Inventory", SideBar.order.inventory, toggleInventory)
 button.Text = UiText.get("inv.open") .. " [" .. KEYBOARD_KEY.Name .. "]"
-button.Activated:Connect(toggleInventory)
-buttonGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 ContextActionService:BindActionAtPriority(
 	TOGGLE_ACTION,
-	function(_actionName: string, state: Enum.UserInputState, _input: InputObject)
+	function(_actionName: string, state: Enum.UserInputState, input: InputObject)
+		if WindowManager.isNavigating(input.KeyCode) then
+			return Enum.ContextActionResult.Pass
+		end
 		if state == Enum.UserInputState.Begin then
 			toggleInventory()
 		end

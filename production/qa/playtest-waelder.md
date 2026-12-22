@@ -1,256 +1,383 @@
 # Playtest-Leitfaden Wälder (Ebenen 1 bis 10)
 
-Dauer: etwa 75 bis 90 Minuten in Roblox Studio, ein durchgehender Weg. Stand: alle Code-Tickets der Phase 2 abgenommen (Studio 659 bestanden, CI grün). Pro Schritt: tun, erwarten, ein Kästchen ankreuzen. Bei „Fehler“ die Output-Zeile (rot oder gelb) im Rückmeldeformular am Ende notieren.
+Stand: 2026-12-22, nach T-0054 bis T-0056 (Studio zuletzt 887 bestanden).
 
-## Was hier noch nicht bewertet wird
-- **Optik:** Alles sind Platzhalter (graue/grüne Quader, Gegner und Boss als beschriftete Blöcke, keine Wald-Modelle aus T-0026). Bewertet wird nur Lage, Größe, Wegführung, Erreichbarkeit.
-- **Ton:** Keine Musik, keine Soundeffekte (T-0031 Audio fehlt). Treffer-Rückmeldung nur über Zahlen und Animation.
-- **Häute:** Gegner lassen keine Häute fallen, es gibt kein Leder aus Spielen. Leder nur per Befehl (Abschnitt Befehle).
-- **Tutorial:** Die Texte sind angelegt, es gibt aber noch keinen Tutorial-Ablauf im Spiel. Keine Hinweisfenster erwarten.
-- **Nicht angezeigt:** „Unterbrochen!“, „Immun“, „Rindenhaut“, Erfahrungsschuld (Server sendet, Client zeigt noch nichts). Stattdessen im Explorer die Attribute am Spieler bzw. Boss ansehen.
-- **Behobene Fehler (T-0037), Bestätigung gewünscht:** B-0001 (Werkbänke in der Hauswand), B-0002 (nur eine Gegnerart in Ebenen 6, 7, 8, 10), B-0003 (Händlerin und Werkbänke in jeder Ebene). Im Playtest nur ankreuzen, ob es jetzt stimmt (Formular am Ende).
-- **Nicht umgesetzt (kein Fehler):** Umwelt (Dornen, Nacht, Nebel, Rutschen, Fluchzonen), Lampen, Bannsteine, Hort-Eroberung, Gewicht, Reparatur, Boss-Belohnung als Gegenstand.
-- **Spielgefühl** (zu leicht/schwer, Tempo) ist ausdrücklich gewünscht: im Formular am Ende.
+- **Kurzfassung** (ca. 25 bis 30 Minuten): nur das, was noch niemand prüfen konnte. Bitte zuerst.
+- **Voller Durchlauf** (ca. 75 bis 90 Minuten): alles Übrige, danach.
+- Bei „Fehler“: rote oder gelbe Zeile aus dem Output ins Formular am Ende kopieren.
 
-## Vorbereitung (5 Minuten)
-1. Rojo-Sync verbinden, Studio-Einstellungen: Spiel veröffentlicht und „Zugriff auf API-Dienste in Studio“ an, sonst ist das Profil nur ein Mock und Schritt 12 (Rejoin) lässt sich nicht prüfen. Ohne API-Zugriff geht bei jedem Stop alles verloren: dann nach jedem Neustart den Setup-Befehl wiederholen.
-2. Repository: `data/world/layers.json`, `"buildLayer": 1` setzen (Rojo synchronisiert). Am Ende wieder `0`.
-3. **Run** (nicht Play): Output zeigt `[Tests] 659 bestanden, 0 fehlgeschlagen` und `Level "wald01_lindenrast" gebaut: 64 x 64 Felder … Ebene 1, Typ capital` ohne Regelmeldung. Gewollte gelbe Warnungen aus `UniqueItems.spec` und `VendorTrade.spec` sind in Ordnung.
-   - [ ] OK   - [ ] Fehler: ______
-4. Stop, dann **Play** (Fenstergröße normal, Maus/Tastatur).
+## Bekannte Grenzen (bitte nicht als Fehler melden)
+- **Kein Ton** (Musik und Effekte sind erzeugt, aber noch nicht eingebaut).
+- Nach Neubeitritt beginnst du immer in **Ebene 1**.
+- **Wegsteine** haben keine Reisefunktion.
+- **Portal** (Lindenrast) und **offenes Themen-Tor** zeigen nur „Dieser Weg ist noch nicht offen.“
+- **Gegner erreichen Spieler auf Mauern nicht** (wird später behoben).
+- Schmuck (Ring, Amulett) hat noch keine Wirkung. Die Händlerin verkauft nur **kleine** Heiltränke (20 %).
+- Verteilte Statpunkte lassen sich nicht zurückholen.
+- Über Gegnern steht eine Entwickler-Beschriftung (z. B. `dornenhase  1`, `knorrmahd  10`).
+- „Immun“, „Unterbrochen!“, „Rindenhaut“ und ein Boss-Balken mit Phasenname werden noch nicht angezeigt.
+- Gegner lassen keine Häute fallen (Leder nur über den Testhelfer). Kein Tutorial-Ablauf. Nacht, Nebel, Schlamm-Verlangsamung, Fluchzonen fehlen.
 
-Tasten: Bewegung WASD, Angriff Linksklick, Skills 1 bis 6, Interagieren E (Prompt: Halten bei Sammeln), Veredeln R, Inventar I, Skills K, Klassen C. Gamepad: Angriff RT, Skills X/Y/RB, LB+X/Y/RB, Steuerkreuz links Inventar, oben Skills, unten Klassen, Interagieren X.
+---
 
-## Befehle (Befehlsleiste, oben auf „Server“ umschalten; jede Zeile einzeln ausführen)
-Alle Zeilen beginnen mit demselben Kopf. Geprüft gegen den Code (T-0032, Namen und Signaturen).
+## Vorbereitung (4 Minuten, gilt für beide Teile)
+1. Rojo verbinden. In `data/world/layers.json` muss stehen: `"buildTheme": 1` (Stand im Repository, nichts ändern).
+2. API-Zugriff: Für die Kurzfassung am besten **aus** (Game Settings, Security). Dann hast du bei jedem Play einen frischen Charakter. **Achtung:** Ist der Zugriff an, speichern die Helfer (z. B. `boss` mit Stufe 31) dauerhaft in deinen vorhandenen Charakter. Für „Speichern“ (Teil F) wieder an.
+3. **Testhelfer anlegen** (im Edit-Modus, nicht während Play): im Explorer Rechtsklick auf `ServerScriptService` (nicht auf den Ordner `Server`), Insert Object, **Script**, Name `Testhelfer`, Inhalt ersetzen durch:
 
 ```lua
--- K = Kopf (steht vor jedem Befehl)
-local S = game.ServerScriptService.Server; local p = game.Players:GetPlayers()[1]; local I = require(S.InventoryService)
+-- Nur für den Playtest. Danach wieder löschen.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+if not RunService:IsStudio() then
+	return
+end
 
--- Stufe: 800 XP = Stufe 4 (Startausrüstung), 25000 XP = Stufe 11 (Boss). Kampf-XP kommen zusätzlich.
-K; print(require(S.CharacterService).grantXp(p, 25000))
--- Skillpunkte und Gold
-K; print(require(S.SkillService).grantQuestPoints(p, 10)); print(I.grantGold(p, 500))
--- Rohstoffe (Sammeln überspringen): 6 Erz, 3 Holz
-K; I.grantStack(p, "raw.ore.1", 6); I.grantStack(p, "raw.wood.1", 3)
--- Barren, Leder, Katalysator zum Herstellen (Leder gibt es noch nicht im Spiel)
-K; I.grantStack(p, "mid.bar.1", 30); I.grantStack(p, "mid.leather.1", 10); I.grantStack(p, "catalyst.II.1", 2)
--- Heilen / Tod auslösen
-K; p.Character.Humanoid.Health = 0
--- Teleport (y = 8, fällt auf den Boden), Beispiel Ausgang Ebene 1
-K; p.Character:PivotTo(CFrame.new(252, 8, -92))
+local S = ServerScriptService:WaitForChild("Server")
+local CharacterService = require(S.CharacterService)
+local ClassService = require(S.ClassService)
+local InventoryService = require(S.InventoryService)
+local PlayerData = require(S.PlayerData)
+local SkillService = require(S.SkillService)
+
+local actions = {}
+
+-- 10 Gedächtnispunkte und 500 Gold, Stufe bleibt
+function actions.start(p)
+	print("Punkte", SkillService.grantQuestPoints(p, 10))
+	print("Gold", InventoryService.grantGold(p, 500))
+end
+
+local function levelUp(p, xp)
+	local result, err = CharacterService.grantXp(p, xp)
+	print("Stufe", result and result.character.level, err)
+	local c = CharacterService.get(p)
+	if c and c.freePoints > 0 then
+		local half = math.floor(c.freePoints / 2)
+		local request = { strength = half, constitution = c.freePoints - half }
+		print("Statpunkte", CharacterService.allocate(p, request))
+	end
+	actions.start(p)
+end
+
+function actions.stufe11(p)
+	levelUp(p, 25000)
+end
+
+function actions.boss(p) -- ungefähr Stufe 31
+	levelUp(p, 650000)
+end
+
+function actions.material(p)
+	for id, n in { ["raw.ore.1"] = 6, ["raw.wood.1"] = 3, ["mid.bar.1"] = 30, ["mid.leather.1"] = 10, ["catalyst.II.1"] = 2 } do
+		print(id, InventoryService.grantStack(p, id, n))
+	end
+end
+
+-- Klassen: vorher einmal das Fenster mit C öffnen
+function actions.magier(p)
+	PlayerData.get(p).classes.owned.magier = { kp = 0 }
+	print(ClassService.grantKp(p, "task"))
+end
+
+function actions.kombi(p)
+	local d = PlayerData.get(p)
+	d.classes.owned.krieger.kp = 2250
+	d.classes.owned.kleriker = { kp = 2250 }
+	d.gold = 500
+	print(ClassService.learnRecipe(p, "feldkaplan"))
+end
+
+function actions.ritter(p)
+	PlayerData.get(p).classes.owned.ritter = { kp = 9000 }
+	print(ClassService.grantKp(p, "task"))
+end
+
+function actions.buch(p)
+	print(InventoryService.grantStack(p, "book.class.magier#rare", 1))
+end
+
+local function watch(p)
+	p:GetAttributeChangedSignal("TestAktion"):Connect(function()
+		local name = p:GetAttribute("TestAktion")
+		if type(name) ~= "string" then
+			return
+		end
+		p:SetAttribute("TestAktion", nil)
+		local action = actions[name]
+		if action then
+			print("[Testhelfer]", name)
+			action(p)
+		else
+			warn("[Testhelfer] unbekannt: " .. name)
+		end
+	end)
+end
+
+Players.PlayerAdded:Connect(watch)
+for _, p in Players:GetPlayers() do
+	watch(p)
+end
+print("[Testhelfer] bereit")
 ```
-Ersetze `K;` durch den Kopf. Nach einem Aufstieg Skillpunkte im Skillbaum (K) ausgeben.
 
-**Positionen (x, z) je Ebene** für Teleport (Ausgang `>`, Start `P`): 1: P (-4,-20), `>` (252,-92) | 2: P (-228,-4), `>` (252,4) | 3: `>` (252,4), Rückkehrpunkt R (-204,20) | 4: `>` (252,172) | 5: Wegstein W (-4,-4), `>` (252,244) | 6: P (-228,76), `>` (252,4) | 7: `>` (252,4) | 8: R (-204,12), `>` (252,4) | 9: `>` (252,140) | 10: P (-228,172), Arena-Mitte (4,-76), Tor T (-12,-236), R (4,44). Ebene 9 lieber gehen (Brücken zwischen Kronen). Teleport nur für den Schnelldurchlauf.
-
----
-
-## Teil A: Neuer Charakter und Lindenrast (Ebene 1) – ca. 30 Min
-
-### A1 Charaktererstellung (3 Min)
-Beim ersten Play ohne Charakter erscheint nach etwa 3 s „Charakter erschaffen“.
-- Rasse wählen (Haken, Boni rechts), Weiter, Klasse **Krieger**, Weiter, Bestätigen. Rückwärts mit Zurück prüfen.
-  - [ ] OK   - [ ] Fehler: Bildschirm schließt, Figur erscheint mit Lebenspunkten, unten Mitte Skill-Leiste (6 leere Slots), unten rechts „Skills (K)“.
-- Erwartet im Output: `Profil … geladen (v = 6)` oder höher, keine rote Zeile.
-  - [ ] OK   - [ ] Fehler
-
-### A2 Stadt und Händlerin (6 Min)
-Du startest am Südtor. Die Palisade hat drei Tore, auf dem Markt (Norden) steht das Portal, ein Wegstein daneben.
-- Zur Händlerin (brauner Quader vor ihrem Haus im Nordosten der Stadt, Feld 44/14, Weltposition etwa (92, -148), Ordner `Workspace.Vendors`; vom Start (-4,-20) etwa 16 Felder), E. Dialog „Tilda Weidenkorb“ mit Begrüßung.
-  - [ ] OK   - [ ] Fehler: Händlerin erreichbar, Prompt sichtbar
-- Mit 500 Gold (Befehl): Kleiner Heiltrank (1 Gold) kaufen; Schwert (18 Gold). Kauf über 10 % des Golds: 1 s halten. Zu wenig Gold: Meldung „Dafür fehlt dir noch etwas Gold“.
-  - [ ] OK   - [ ] Fehler
-- Reiter Verkaufen: Schwert bringt 5 Gold; einzelne Pfeile nicht verkäuflich.
-  - [ ] OK   - [ ] Fehler
-- Ausrüsten (I): Schwert braucht Stufe 4. Ohne Stufe: Meldung. Mit Befehl `grantXp 800`: ausrüsten geht, Vergleichstext ▲/▼. Zweihandwaffe legt Schild ab; schwere Rüstung als Krieger ok.
-  - [ ] OK   - [ ] Fehler
-- **Werkzeug kaufen:** Spitzhacke (Erz) und Axt (Holz) bei Tilda.
-  - [ ] OK   - [ ] Fehler
-- Frage: Passt der Weg Start zur Händlerin (kurz, klar)? ___
-
-### A3 Sammeln (6 Min)
-Holz im Westwald (Sackgasse im Westen), Erz auf der Übungswiese im Süden, grüne Brocken (4 x 4 x 3). Im Output beim Start: 16 Sammelstellen.
-1. Ohne Werkzeug (vorher ablegen oder vor dem Kauf probieren): an eine Stelle gehen, Prompt („Fällen“/„Abbauen“ mit Rohstoffname). Halten: Hinweis „Dir fehlt das passende Werkzeug“, nichts im Inventar.
-   - [ ] OK   - [ ] Fehler
-2. Mit Werkzeug: 2 s Haltebalken, „+n Rohstoff“ (n = 2 bis 4), Stelle verschwindet, nach 180 s zurück. Zu früh loslassen: nichts.
-   - [ ] OK   - [ ] Fehler
-3. Haltbarkeit im Inventar (I): nach 4 Sammelvorgängen 100 auf 99. Dichte: Reichen die Stellen in Ebene 1 für 3 Erz und 1 Holz in kurzer Zeit?
-   - [ ] OK   - [ ] Fehler
-4. Optional: Stelle mit Tier 2: `workspace.GatherNodes:GetChildren()[1]:SetAttribute("Tier", 2)`: „Dein Werkzeug ist zu schwach“.
+4. **Play** drücken. Erwartet im Output: `[Tests] 887 bestanden, 0 fehlgeschlagen`, `[Testhelfer] bereit`, zehnmal `[LevelBuilder] Level "wald…" (Ebene n, …) gebaut`, einmal `[LevelBuilder] Welt steht (Thema 1): 10 Ebenen, …`, `[SpawnService] Ebene 1 wacht auf`. Bauzeit aus „Welt steht“ notieren: ___ s
    - [ ] OK   - [ ] Fehler
 
-### A4 Veredeln und Herstellen (10 Min)
-Werkbänke („Esse und Amboss“ Feld 21/30, „Gerbtisch“ Feld 23/30, Weltposition etwa (-92,-20) und (-76,-20)): Handwerksplatz im Südwesten der Stadt, frei begehbar, Ordner `Workspace.CraftStations`. Vom Start (-4,-20) etwa 11 Felder nach Westen.
-1. Prompt „Herstellen“ (E) und Prompt „Veredeln“ (R) erscheinen beide an jeder Werkbank, ohne Umwege erreichbar (Prüfung B-0001).
-   - [ ] Herstellen sichtbar   - [ ] Veredeln sichtbar   - [ ] Nur mit Verschieben   - [ ] Nie
-2. Veredeln mit gesammelten Rohstoffen: Hinweis „n Rohstoffe veredelt“, im Inventar Barren/Bretter statt Rohstoffe. Ohne Rohstoffe: „Du hast keine Rohstoffe zum Veredeln.“
-   - [ ] OK   - [ ] Fehler
-3. Kette: mit Barren und Brettern ein Schild oder Schwere Kopfbedeckung (3 Barren) beim Schmied herstellen (nur Sammeln, ohne Leder-Befehl).
-   - [ ] OK   - [ ] Fehler
-4. Befehl „Barren, Leder, Katalysator“. Fenster „Schmied Stufe 1“, Reiter „Mit Minispiel“ und „Ruhiger Modus“, Rezepte mit Zutaten 5/5.
-   - [ ] OK   - [ ] Fehler
-5. **Minispiel:** Fünf Schläge, Zeiger pendelt. Treffer erscheinen als Text mit Symbol; Ende: Qualität, Punkte, +XP. Gefühl: ein Finger genügt, faire Zone, kein Zucken? Zähle die Treffer Kern/Zone/knapp/daneben: ___
-   - [ ] OK   - [ ] Fehler
-6. Ruhiger Modus: Balken 3 s, Ergebnis immer „Gewöhnlich“.
-   - [ ] OK   - [ ] Fehler
-7. Abbruch vor dem ersten Schlag verbraucht nichts; nach 2 Schlägen liefert einen Gegenstand mit 0 für die übrigen. Nach dem Ergebnis fehlen 5 Barren, 1 Leder.
-   - [ ] OK   - [ ] Fehler
-8. Berufsstufe: nach 100 XP (10 Herstellungen) Meldung „Schmied ist jetzt Stufe 2“ (optional per Befehl überspringen).
-   - [ ] OK   - [ ] Fehler
+### So gibst du Befehle
+Während Play oben auf die **Server**-Ansicht umschalten, dann in die Befehlsleiste. Jede Zeile ist ein vollständiger Befehl.
 
-### A5 Portal und Wegstein (2 Min)
-- Marktplatz: Portal ansehen (Platzhalter), Wegstein berühren: Meldung/Reaktion?
-  - [ ] OK   - [ ] Fehler   - [ ] Nichts passiert (noch nicht umgesetzt, nur notieren)
+- **Helfer:** `game.Players:GetPlayers()[1]:SetAttribute("TestAktion", "boss")` (statt `boss` auch `start`, `stufe11`, `material`, `magier`, `kombi`, `ritter`, `buch`). Erwartet: `[Testhelfer] …` im Output. Erst geben, wenn dein Charakter erschaffen ist.
+- **Ebene wechseln:** `local p = game.Players:GetPlayers()[1]; p:SetAttribute("DevTravelTarget", "start"); p:SetAttribute("DevTravelLayer", 2)`
+  - Ziele: `start`, `returnPoint`, `exitUp` (neben dem Ausgang nach oben), `exitDown` (neben dem Ausgang zurück).
+  - Erwartet: `[LayerWorld] Studio-Test: Ebene 2, start: ok`, Einblendung „Ebene 2 / Birkenallee“. Das Attribut wird danach wieder leer, derselbe Befehl wirkt also erneut. Kommt `busy` oder ein anderer Code statt `ok`, erst `…SetAttribute("DevTravelLayer", nil)`, dann wiederholen.
+
+Hinweis: Frühere Befehle mit `require(...)` direkt in der Befehlsleiste nicht mehr verwenden. Die Befehlsleiste lädt Module getrennt vom laufenden Spiel und sieht deinen Charakter nicht (am 2026-12-22 in Studio geprüft); der Testhelfer umgeht das.
+
+Tasten: Bewegung WASD, Angriff Linksklick, Skills 1 bis 6, Sammeln/Herstellen E, Veredeln R, Inventar I, Werte P, Skills K, Klassen C, Heiltrank Q, Manatrank F, Fenster schließen Esc oder Rücktaste. Gamepad: Angriff RT, Skills X/Y/RB, LB+X/Y/RB, Steuerkreuz links Inventar, rechts Werte, oben Skills, unten Klassen, Heiltrank LT, Manatrank LB+LT, Fenster schließen B.
 
 ---
 
-## Teil B: Kampf, Skills, Klassen – ca. 20 Min
+# Kurzfassung (25 bis 30 Minuten)
 
-### B1 Erste Kämpfe (Übungswiese, 6 Min)
-Tutorial-Gegner direkt hinter dem Südtor: 3 Dornenhasen (Spalte 29/38 bis 35/43), Wurzelkriecher am Wiesenrand (Südwest), 2 Grauwölfe am Weg zum Ausgang (Ost).
-1. Dornenhase: Linksklick im Abstand (8 Studs). Weiße Zahlen, Gegner fällt nach wenigen Treffern, XP-Gewinn sichtbar.
+## K1 Neuer Charakter und erster Kampf (5 Min)
+1. Nach wenigen Sekunden „Charakter erschaffen“: Mensch, **Krieger**, bestätigen. Erwartet: Figur mit Lebenspunkten, Skill-Leiste, EXP-Leiste unten.
    - [ ] OK   - [ ] Fehler
-2. **Regeneration:** LP regenerieren erst etwa 5 s nach dem Kampf, nicht davor. Keine Roblox-Standardheilung.
+2. Helfer `start`. Dann bei Tilda (Händlerin, Nordosten der Stadt) **Spitzhacke** und **Axt** kaufen (E). Mit **Esc** schließen: Fenster zu, kein Roblox-Menü (kurzes Aufblitzen möglich).
    - [ ] OK   - [ ] Fehler
-3. Vorwarnung der Gegner (Telegraph) mindestens 0,6 s sichtbar? Grauwölfe ziehen als Rudel gemeinsam.
+3. K: **Wuchtschlag** lernen (1 Gedächtnispunkt), Slot 1.
+4. Südtor hinaus, Dornenhasen angreifen. Erwartet: Modelle statt Quader, Schadenszahlen (weiß; grau Streiftreffer; groß gelb mit „!“ kritisch; rot über dir), Wut-Balken steigt je Treffer, Taste 1 ab 15 Wut. Toter Gegner kippt, bleibt kurz liegen, verschwindet.
    - [ ] OK   - [ ] Fehler
-4. Starterbonus (Stufe 1 in Ebene 1: +50 % XP): kurz notieren, wie schnell Stufe 2 kommt: ___ (Erwartung: wenige Minuten)
-   - [ ] OK   - [ ] Fehler
+5. **Lesbarkeit:** Sind Lebensleisten und Schadenszahlen gut lesbar, auch bei 2 bis 3 Gegnern dicht beisammen? Antwort: ______
+6. **Erster Schlag:** Der erste Treffer eines Gegners kommt ohne sichtbares Ausholen (so gebaut). Stört das?  [ ] nein  [ ] ja: ______
 
-### B2 Skills (6 Min)
-Befehl: Stufe (25000 XP) und 10 Skillpunkte. K drücken: Skillbaum mit drei Zweigen.
-1. Wuchtschlag lernen, Slot 1 belegen. Reihe-2-Skill ohne Punkte: Grund „Gib zuerst mehr Punkte …“ in Hellrot.
+7. **Heiltrank:** bei Tilda einen Heiltrank kaufen. Q bei vollem Leben: Hinweis, Trank bleibt. Nach Schaden Q: Leben steigt, Anzahl sinkt, 30 s Abklingzeit läuft im Knopf.
    - [ ] OK   - [ ] Fehler
-2. Taste 1 auf einen Gegner: Zahl etwa doppelt so hoch wie der Basisangriff, Abklingzeit läuft (4 s), Ausdauer sinkt um 15 und füllt sich ab 1 s. Zu weit weg: „Ziel zu weit weg.“
+8. **Werte (P)** ab Stufe 2: Zahl am Knopf, mit + planen, Vorschau rechnet mit, „Bestätigen“ zweimal drücken.
    - [ ] OK   - [ ] Fehler
-3. Fußtritt (Unterbrechen) bei Sporling (ab Ebene 3) oder Dummys: Gegner bricht seine Aktion ab (nur Wirkung, keine Anzeige).
-   - [ ] OK   - [ ] Fehler
-4. Zurücksetzen: Dialog mit Kosten (erstes Mal kostenlos).
-   - [ ] OK   - [ ] Fehler
-
-### B3 Klassenfenster (C) (8 Min)
-Server-Befehl für Testdaten: `K; local d = require(S.PlayerData).get(p); d.classes.owned.magier = {kp = 0}; require(S.ClassService).grantKp(p, "task")`
-1. C öffnet das Fenster (Knopf „Klassen“ neben „Skills“). Krieger ist Hauptklasse („Gewöhnlich (I)“). Magier erscheint; „Als Nebenklasse wählen“ geht; Krieger zeigt „Das ist schon deine Hauptklasse.“
-   - [ ] OK   - [ ] Fehler
-2. **Kombination:** `K; local d = require(S.PlayerData).get(p); d.classes.owned.krieger.kp = 2250; d.classes.owned.kleriker = {kp = 2250}; d.gold = 500; print(require(S.ClassService).learnRecipe(p, "feldkaplan"))`. Reiter Kombinieren: Rezept „bereit“, Vorschau mit Kosten (500 Gold) und roter Verlustwarnung, „Kombinieren …“, Knopf 1 s halten. Ergebnis: Feldkaplan in der Sammlung, Krieger und Kleriker weg, „Neue Klasse: Feldkaplan!“. Früher loslassen bricht ab.
-   - [ ] OK   - [ ] Fehler
-3. Klasse im Kampf: Testdaten `K; require(S.PlayerData).get(p).classes.owned.ritter = {kp = 9000}`, im Fenster Ritter als Hauptklasse wählen: Figur hat mehr LP (Ritter-Mensch-Krieger-Beispiel 192 statt 172 laut T-0033) und andere Rüstungsgrenze.
-   - [ ] OK   - [ ] Fehler
-4. Reiter Weitergabe, „Buch lesen“ ohne Buch: Meldung „Du hast kein passendes Klassenbuch.“ Mit Buch (`K; I.grantStack(p, "book.class.magier#rare", 1)`): „Buch gelesen: Magier zu 50 %.“
-   - [ ] OK   - [ ] Fehler
-5. Training mit zweitem Spieler (nur bei Interesse; Studio „Clients and Servers“, 2 Spieler): Angebot, Annehmen, Sitzungskarte, Weggehen über 30 Studs beendet.
+9. **Ausrüstung** (ab Stufe 4, Gold mit Helfer `start`): Zweihandwaffe kaufen und anlegen, Schadenszahl steigt spürbar, beim Ablegen sinkt sie.
    - [ ] OK   - [ ] Fehler   - [ ] Übersprungen
 
+## K2 Zu Fuß in Ebene 2 (3 Min)
+1. In Lindenrast nach Osten: Ausgang am rechten Kartenrand, im nördlichen Drittel (an den Grauwölfen vorbei). Hindurchlaufen.
+   - Erwartet: Ankunft in der Birkenallee neben dem Eingang, Einblendung „Ebene 2 / Birkenallee“, kein sofortiger Rücksprung, kein Gegner greift in den ersten 5 s an.
+   - [ ] OK   - [ ] Fehler
+2. Zurück durch den linken Ausgang und wieder vor.
+   - [ ] OK   - [ ] Fehler   - Wirkt das harte Versetzen (ohne Abblenden) störend? ______
+
+## K3 Handy-Leistung in Ebene 2 und 6 (3 Min)
+1. Test, Device, ein Handy wählen (quer). Bildrate einblenden (Studio-Statistiken oder MicroProfiler).
+2. In Ebene 2 durch die Allee laufen und die Kamera einmal ganz drehen. Dann per Befehl Ebene **6** und dasselbe.
+   - Erwartet: flüssig, Bäume sind da, keine unsichtbaren Wände ohne Baum.
+   - Ebene 2: ___ FPS, Ruckler [ ] nein [ ] ja    Ebene 6: ___ FPS, Ruckler [ ] nein [ ] ja
+   - Stört es, wenn die Kamera in Baumkronen gerät? ______
+   - **Wichtig:** Der Emulator rechnet mit deinem PC. Er zeigt nur das Layout sicher, nicht die Leistung eines echten Handys. Gib an, ob du auf einem echten Gerät geprüft hast: [ ] ja [ ] nein
+
+## K4 Kartenrand und Hornkeiler (4 Min)
+Erst Helfer `boss` (Stufe ungefähr 31, Statpunkte verteilt), damit nichts tödlich wird.
+1. **Rand:** Ebene **3**, Ziel `start`. Am Westrand nach Süden laufen, dann am Südrand etwas nach Osten: dort stehen Gegner und eine Sammelstelle direkt am Rand. Mit dem Rücken zur Mitte an den Rand stellen, kämpfen (auch Wuchtschlag) und sammeln, Kamera von außerhalb der Karte.
+   - Erwartet: unsichtbare Wand, kein Herausfallen, Anklicken der Gegner und „Abbauen/Fällen“ funktionieren normal.
+   - [ ] OK   - [ ] Fehler
+2. **Hornkeiler:** Ebene **7**. Einem Hornkeiler (groß, lila Umriss) auf mittlere Entfernung (etwa 2 bis 3 Feldlängen) gegenüberstehen und den Ansturm abwarten (rote Linie am Boden). Zweimal: einmal stehen bleiben, einmal seitlich ausweichen.
+   - Erwartet: Ansturm entlang der Linie, Ausweichen verhindert den Schaden, danach steht der Keiler neben dir am Boden.
+   - [ ] OK   - [ ] Er stand auf mir / in mir (früher beobachtet)   - [ ] Anderer Fehler: ______
+
+## K5 Boss Urahn Knorrmahd (7 Min)
+Charakter aus K4 (Helfer `boss` schon gegeben). Befehl:
+`local p = game.Players:GetPlayers()[1]; p:SetAttribute("DevTravelTarget", "returnPoint"); p:SetAttribute("DevTravelLayer", 10)`
+
+1. Erwartet: Ankunft südlich vor der Arena. Im Norden das Tor: Flügel und Siegel zu. Links und rechts entlang der Wand laufen und springen: **kein Weg dahinter**.
+   - [ ] OK   - [ ] Fehler
+2. In die Arena gehen. **Phase 1:** rote Vorwarnungen (Linie = Wurzelhieb, Kreis um den Boss = Stampfer, Kreis unter dir = Wurzelruf, danach 3 s langsamer). Animation passt zum Treffer.
+   - [ ] OK   - [ ] Fehler   - Linie und Kreise neben dem großen Modell gut sichtbar? ______
+3. **Phasenwechsel** (bei etwa zwei Drittel und einem Drittel Leben, also zweimal): Boss zeigt eine eigene Animation, ist 3 s unverwundbar, danach kommt ein Wurzelkriecher (Brutwelle). Solange er lebt, macht der Boss-Balken nur etwas langsamer Fortschritt (70 % Schaden), ohne Anzeige.
+   - [ ] beide Wechsel gesehen   - [ ] Fehler: ______   - War klar, dass man den Wurzelkriecher töten soll? ______
+4. **Sieg** (Schätzung auf Stufe 31: wenige Minuten): Sterbeanimation abspielen lassen und sofort ansehen, die Leiche verschwindet nach etwa 4 s. EXP-Leiste steigt, Klassenpunkte im Klassenfenster.
+   - [ ] OK   - [ ] Fehler
+   - **Haltung der toten Knorrmahd:** Arme ragen nach oben. Stört das?  [ ] nein [ ] ja (Screenshot: Win+Umschalt+S)
+5. **Themen-Tor:** Flügel und Siegel verschwinden beim Sieg, der Rahmen bleibt. Sofort nach Norden gehen und hindurch: Hinweis „Dieser Weg ist noch nicht offen.“, dahinter Boden, kein Sturz.
+   - [ ] OK   - [ ] Fehler
+6. Etwa 90 s nach dem Sieg (nur im Studio so kurz): Tor wieder zu und gesperrt, Boss steht wieder.
+   - [ ] OK   - [ ] Fehler
+
+Falls du unterwegs stirbst: du erscheinst vor der Arena. Innerhalb von 30 s wieder hineingehen, sonst heilt der Boss voll.
+
+## K6 Zwei Spieler in verschiedenen Ebenen (4 Min)
+1. Stop. Test-Reiter, **Clients and Servers**, 2 Players, Start. Beide Charaktere erschaffen.
+2. Im Server-Fenster: `local p = game.Players:GetPlayers()[2]; p:SetAttribute("DevTravelTarget", "start"); p:SetAttribute("DevTravelLayer", 2)`
+   - Erwartet: nur dieses Fenster wechselt; der andere Spieler bleibt in Ebene 1. Jeder sieht nur seine Ebene, seine Gegner und nicht den anderen.
+   - [ ] OK   - [ ] Fehler
+3. Beide gleichzeitig kämpfen. Erwartet: Zahlen, Schaden und XP wirken nur in der eigenen Ebene, kein Ruckeln.
+   - [ ] OK   - [ ] Fehler
+4. Spieler 2 zurück auf Ebene 1 (Befehl mit `1`): beide sehen sich wieder. Nach etwa 30 s: `[SpawnService] Ebene 2 ruht.`
+   - [ ] OK   - [ ] Fehler
+
+## K7 Handy-Layout kurz (2 Min)
+Wieder ein Spieler, Device-Emulator Handy quer: Leisten, Einblendung beim Ebenenwechsel und Lebensleisten lesbar, nichts verdeckt Joystick oder Sprungknopf.
+- [ ] OK   - [ ] Fehler: ______
+
 ---
 
-## Teil C: Ebenen 2 bis 9 durchlaufen – ca. 20 bis 25 Min
-Es wird immer nur eine Ebene gebaut. Für jede Ebene: `buildLayer` auf n setzen, **Stop**, **Play**, Setup-Befehl (Stufe, Gold), von `P` bzw. `<` zum `>` gehen, notieren. Danach nächste Ebene. Wenn das Profil nicht gespeichert wird, Charakter neu erstellen (ca. 1 Minute).
-Erwartete Output-Zeile je Ebene: `Level "wald0n_…" gebaut: 64 x 64 Felder, … (… Ebene n, Typ …)`, danach `[SpawnService] Ebene n: … Spawn-Plätze`. Keine Regelmeldung.
+# Voller Durchlauf
 
-Je Ebene: Bauen ok (Output) [ ], Start sicher (kein Gegner im Startbereich) [ ], `>` erreichbar [ ], Gegnermischung passt (Tabelle unten), Sammelstellen blockieren keinen Gang [ ].
+## Teil A: Lindenrast (ca. 25 Min)
 
-| Ebene | Was ansehen | Gehzeit grob | OK | Fehler |
+### A1 Charakter und Stadt
+- Charaktererstellung mit **Zurück** vor und zurück prüfen. Erwartet: keine rote Zeile im Output, `Profil … geladen`.
+  - [ ] OK   - [ ] Fehler
+- Du startest nahe dem Südtor. Palisade mit Toren, Häuser mit Dach, Bäume, Markt mit genau **einem** Portal und Wegstein.
+  - [ ] OK   - [ ] Fehler
+- Tilda Weidenkorb (E): Heiltrank und Schwert kaufen; Reiter Verkaufen: Schwert zurückverkaufen (weniger Gold als der Kauf). Ohne Geld: „Dafür fehlt dir …“. Schwert anlegen braucht Stufe 4.
+  - [ ] OK   - [ ] Fehler
+- Inventar (I) bei offenem Chat: Fenster liegt nicht über dem Chat, Knöpfe und Leisten bleiben frei (bei etwa 800 x 600 und in Vollbild).
+  - [ ] OK   - [ ] Fehler
+
+### A2 Sammeln
+1. Ohne Werkzeug an einer Stelle: Prompt zeigt sofort „Braucht: …“, Halten bricht ab, nichts im Inventar.
+   - [ ] OK   - [ ] Fehler
+2. Mit Werkzeug: 2 s halten, „+n“ (2 bis 4), Stelle verschwindet und kommt nach 180 s wieder. Zu früh loslassen: nichts.
+   - [ ] OK   - [ ] Fehler
+3. Haltbarkeit im Inventar sinkt nach einigen Vorgängen. Reichen die Stellen in Ebene 1 für 3 Erz und 1 Holz in kurzer Zeit?
+   - [ ] OK   - [ ] Fehler
+
+### A3 Veredeln und Herstellen
+Werkbänke „Esse und Amboss“ und „Gerbtisch“ auf dem Handwerksplatz im Westen der Stadt.
+1. Beide Prompts „Herstellen“ (E) und „Veredeln“ (R) erreichbar.
+   - [ ] OK   - [ ] Fehler
+2. Veredeln: Rohstoffe werden 1 zu 1 zu Barren/Brettern. Ohne Rohstoffe: „Du hast keine Rohstoffe zum Veredeln.“
+   - [ ] OK   - [ ] Fehler
+3. Helfer `material`, Fenster mit Reitern „Mit Minispiel“ und „Ruhiger Modus“. Minispiel: fünf Schläge. Treffer Kern/Zone/knapp/daneben: ___ . Ein Finger genügt, faire Zone?
+   - [ ] OK   - [ ] Fehler
+4. Ruhiger Modus: läuft ohne Eingaben. Abbruch vor dem ersten Schlag verbraucht nichts.
+   - [ ] OK   - [ ] Fehler
+
+## Teil B: Kampf, Skills, Klassen (ca. 20 Min)
+**Frischen Charakter verwenden** (Stop, Play, API aus): Rang-XP gibt es nicht gegen Gegner, die 8 oder mehr Stufen unter dir sind.
+
+### B1 Kampf
+1. Nach dem Kampf heilst du erst nach etwa 5 s, nicht währenddessen.
+   - [ ] OK   - [ ] Fehler
+2. Vorwarnungen vor Fähigkeiten sichtbar; Grauwölfe greifen als Rudel an. Wurzelkriecher sind versteckt, bis man nah ist.
+   - [ ] OK   - [ ] Fehler
+3. Starterbonus: Wie schnell kommt Stufe 2? ___ Min
+4. Wut sinkt erst außerhalb des Kampfes. EXP-Leiste füllt sich, beim Aufstieg springt sie zurück.
+   - [ ] OK   - [ ] Fehler
+
+### B2 Skills
+1. Helfer `start`. K: Kopf „Gedächtnis: … · Frei: …“. Wuchtschlag lernen, Slot 1. Gesperrte Reihen nennen den Grund.
+   - [ ] OK   - [ ] Fehler
+2. Wuchtschlag gegen Gegner auf deiner Stufe einsetzen (ab etwa 13 Treffern): goldene Meldung zum Rangaufstieg, Slot zeigt „R2“, Skillbaum zeigt Rang-XP.
+   - [ ] OK   - [ ] Fehler
+3. Ohne genug Wut: Balken mit rotem Rahmen und „!“, „Nicht genug Wut.“ Zu weit weg: „Ziel zu weit weg.“
+   - [ ] OK   - [ ] Fehler
+4. Fernkampf-Skill lernen und belegen: Energie-Balken erscheint, füllt sich schnell. Magie-Skill: Mana.
+   - [ ] OK   - [ ] Fehler
+5. „Vergessen“ mit Rückfrage (Esc schließt nur die Rückfrage): Slot leer, Rang bleibt erhalten.
+   - [ ] OK   - [ ] Fehler
+
+### B3 Klassenfenster (C)
+1. C öffnen, dann Helfer `magier`: Magier erscheint, als Nebenklasse wählbar.
+   - [ ] OK   - [ ] Fehler
+2. Klassen-Skills haben Namen und Beschreibung; gesperrte zeigen „ab Rang n“. Bei einem belegbaren Skill erscheint das Slot-Raster 1 bis 6, der Skill landet in der Leiste und lässt sich einsetzen.
+   - [ ] OK   - [ ] Fehler
+3. Helfer `kombi`, Reiter Kombinieren: Vorschau mit Kosten und roter Warnung, Knopf halten. Ergebnis „Neue Klasse: Feldkaplan!“, Krieger und Kleriker weg.
+   - [ ] OK   - [ ] Fehler
+4. Helfer `ritter`, Ritter als Hauptklasse: Lebenspunkte ändern sich.
+   - [ ] OK   - [ ] Fehler
+5. Helfer `buch`, Reiter Weitergabe, Buch lesen: „Buch gelesen: …“.
+   - [ ] OK   - [ ] Fehler
+6. Optional, 2 Spieler: Training anbieten und annehmen, über 30 Studs weggehen beendet es.
+   - [ ] OK   - [ ] Fehler   - [ ] Übersprungen
+
+## Teil C: Alle Ebenen zu Fuß (ca. 25 Min)
+Frischen Charakter auf Helfer `stufe11`. Von Ebene 1 durch den jeweils rechten Ausgang bis Ebene 10. Je Ebene: Ankunft sicher, Einblendung, Ausgang gefunden, Gänge nicht durch Sammelstellen oder Deko blockiert.
+
+| Ebene | Ausgang (rechter Rand) | Was ansehen | OK | Fehler |
 |---|---|---|---|---|
-| 2 Birkenallee | Allee gerade, vier Abzweige, Grauwolf-Rudel in den Lichtungen, Hort Wolfsbau am Südabzweig (zwei Zugänge) | 3 Min | [ ] | [ ] |
-| 3 Pilzgrund (Dorf Moosbruck) | Randwall aus Blöcken (begehbar), Dorf im Becken, `R` bei (-204,20), östlicher Dorfplatz (Hort-Zone) | 4 Min | [ ] | [ ] |
-| 4 Räuberschlucht | Enge Schlucht, Waldräuber und Wölfe gemischt, erster Hornkeiler (Elite) | 3 Min | [ ] | [ ] |
-| 5 Dornenhecken | Labyrinth: Wegstein in der Mitte, Gänge 2 Felder breit mit Sammelstellen (Platzhalter 4 x 4 blockiert den Gang?), Rindenwächter | 5 Min | [ ] | [ ] |
-| 6 Nachtforst | Dichter Wald, Lampenlichtungen ohne Gegner (Rastzonen), Mischung 5 Grauwölfe, 4 Glühwisps, 3 Nachtkäuze (Hort Kauzhorst: Käuze), Sicht. Nacht/Nebel noch nicht umgesetzt | 4 Min | [ ] | [ ] |
-| 7 Keilersuhle | Schlammarena offen, Tümpel `~` (Verlangsamung noch nicht umgesetzt), Hort Keilerrotte; Mischung 3 Hornkeiler (Elite), 5 Grauwölfe, 4 Dornenhasen: zu schwer? | 4 Min | [ ] | [ ] |
-| 8 Hexenhain (Dorf Eulenhalt) | Weiler West, `R` bei (-204,12), Steinringe Ost mit Lücken; Mischung 4 Baumhexen, 4 Glühwisps, 3 Sporlinge, 4 Grauwölfe (Weiler: keine Händlerin, keine Werkbank, so gewollt) | 4 Min | [ ] | [ ] |
-| 9 Wipfelweg | Plattformen und Brücken (Boden, keine Lücken), Höhe 1-2-3, Kronenstufen auch mit Handy-Sprung machbar? | 4 Min | [ ] | [ ] |
+| 1 Lindenrast | nördliches Drittel | Stadt, Bäume, ein Portal | [ ] | [ ] |
+| 2 Birkenallee | Mitte | Allee, Grauwolf-Rudel, Hort am Südabzweig | [ ] | [ ] |
+| 3 Pilzgrund | Mitte | Dorf Moosbruck, Pilze | [ ] | [ ] |
+| 4 Räuberschlucht | südliches Drittel | Enge Schlucht, Waldräuber (Fernkampf), Hornkeiler | [ ] | [ ] |
+| 5 Dornenhecken | ganz im Süden | Labyrinth, Wegstein in der Mitte, Rindenwächter | [ ] | [ ] |
+| 6 Nachtforst | Mitte (Eingang etwas südlicher) | Dichter dunkler Wald, Nachtkäuze, Glühwisps | [ ] | [ ] |
+| 7 Keilersuhle | Mitte | Schlamm, Hornkeiler: zu schwer? | [ ] | [ ] |
+| 8 Hexenhain | Mitte | Dorf Eulenhalt, Steinringe, Baumhexen | [ ] | [ ] |
+| 9 Wipfelweg | südliches Drittel | Holzstege, Höhenstufen mit Sprung schaffbar | [ ] | [ ] |
+| 10 Eichenthron | keiner (Eingang links unten) | Arena, ein Tor | [ ] | [ ] |
 
-Gesamtfragen Teil C:
-- Unterscheiden sich die Ebenen deutlich (Form, Gegner, Stimmung)? ___
-- Zu lang oder zu leer (Laufweg ohne Ereignis)? ___
-- Ab welcher Ebene wurde es (zu) schwer, mit Stufe 11? ___
+- Gegner-Modelle: richtige Blickrichtung, Füße am Boden, Nachtkauz und Glühwisp schweben, keine grauen Quader: ______
+- Unterscheiden sich die Ebenen deutlich? Zu lang oder zu leer? ______
+- Keine Händlerin und keine Werkbank außerhalb von Ebene 1 (so gewollt).
 
----
+## Teil D: Boss fair (ca. 10 Min, optional)
+Frischer Charakter, Helfer `stufe11` (Boss ist Stufe 10), Befehl aus K5. Die Rechnung im Design erwartet solo etwa 8 Minuten und setzt Rüstung und Heiltränke voraus: vorher ausrüsten und Tränke kaufen. Mit kleinen Heiltränken ist es schwerer als berechnet, eine Niederlage ist kein Fehler.
+- Wie weit gekommen (Phase 1/2/3)? ___  Wie lange? ___ Min  Fairness der Vorwarnungen: ______
+- Nach Niederlage (30 s niemand in der Arena): Boss wieder voll, Phase 1.
+  - [ ] OK   - [ ] Fehler
+- Optional mit 2 Spielern gegen den Boss: beide in Ebene 10, Boss hat spürbar mehr Leben.
+  - [ ] OK   - [ ] Fehler   - [ ] Übersprungen
 
-## Teil D: Boss Urahn Knorrmahd (Ebene 10) – ca. 15 Min
-`buildLayer` 10, Stop, Play. Setup: 25000 XP (Stufe 11), 10 Skillpunkte, Gold, Heiltränke vorher in Ebene 1 bei der Händlerin kaufen (Befehl `I.grantStack(p, "potion.healSmall.1", 10)` als Ersatz); in Ebene 10 gibt es keine Händlerin und keine Werkbank (Prüfung B-0003).
-1. Start bei `<` (West). Zur Arena (runde Fläche, Mitte etwa (4,-76)), Rückkehrpunkt `R` vor der Arena (4,44). Tor `T` im Norden (-12,-236) ist geschlossen: Prüfen im Explorer: `ThemeGate` Attribut `GateState` = `closed`.
+## Teil E: Tod (ca. 4 Min)
+Befehl: `game.Players:GetPlayers()[1].Character.Humanoid.Health = 0`
+1. In Ebene 3 oder 8: Wiedereinstieg am Rückkehrpunkt derselben Ebene. In Ebene 7 oder 2: am Eingang derselben Ebene. Kein Verlust von Stufe oder Gold.
    - [ ] OK   - [ ] Fehler
-2. Boss betreten (Modell in `Workspace.Monsters`, Attribut `Phase` = 1). Rindenwächter (3), Wurzelkriecher (3) und Glühwisps (2) vor der Arena erst besiegen oder umgehen.
-   - [ ] OK   - [ ] Fehler
-3. **Phase 1:** Vorwarnungen vor Flächenangriffen (Bodenmarkierungen, mindestens 1 s). Schaden am Boss steigt langsam? Dauer bis Phase 2: ___
-   - [ ] OK   - [ ] Fehler
-4. **Phasenwechsel:** Boss wird 3 s unverwundbar, Brutwelle (Adds) erscheint, Boss hat „Rindenhaut“ (kaum Schaden), solange Adds leben. `Phase` = 2, später 3. Beobachte: Ist klar, dass man die Adds töten muss?
-   - [ ] OK   - [ ] Fehler
-5. **Skalierung:** Allein: Dauer des Kampfes? ___ (Ziel laut Design: schaffbar, nicht trivial). Optional mit 2 bis 4 Spielern (Studio „Clients and Servers“): Boss-LP und Schaden steigen, mehr Adds.
-   - [ ] Allein bezwungen   - [ ] Allein verloren   - [ ] Gruppe getestet
-6. **Sieg:** Erfahrung und Klassenpunkte (Hinweis „Klassenpunkte“ im Klassenfenster), Tor `GateState` = `open`, Tor `T` passierbar (Nordende der Ebene). Boss erscheint nach etwa 90 s (Studio) neu: Tor wieder `closed`.
-   - [ ] OK   - [ ] Fehler
-7. Zu leicht oder zu schwer (auf Stufe 11 mit Startausrüstung und 1 Skill-Rang 3)? Freitext im Formular.
+2. Ist kurz die Lindenrast zu sehen, bevor du in deine Ebene versetzt wirst? Stört das? ______
+3. Erfahrungsschuld ab Ebene 11 ist im Spiel noch nicht erreichbar (keine Ebene 11). Nicht prüfen.
 
----
+## Teil F: Speichern (ca. 5 Min, nur mit API-Zugriff)
+1. API-Zugriff an, in einer Ebene ab 2 Inventar, Gold, Ausrüstung, Stufe, Klassen, Skills, Slots und Ränge merken. Stop, Play.
+   - Erwartet: keine Charaktererstellung, alles wie vorher, **Start in Ebene 1**, keine `[DataStore]`- oder `[PlayerData]`-Fehler.
+   - [ ] OK   - [ ] Fehler   - [ ] Nicht prüfbar
 
-## Teil E: Tod und Wiedererscheinen (Ebenen 1 bis 10, 4 Min)
-1. In Ebene 10 (oder 2): Befehl `K; p.Character.Humanoid.Health = 0` oder vom Gegner töten lassen. Wiedererscheinen am nächsten Rückkehrpunkt `R` (nicht am Start). Keine Strafe: kein Stufen- oder Goldverlust. Attribut `XpDebt` am Spieler (Explorer) bleibt 0.
-   - [ ] OK   - [ ] Fehler: Wo bist du erschienen? ___
-2. Ebene 11 testen: `buildLayer` 11 hat keinen Eintrag in `layers.json` (Fehler beim Start). Stattdessen `buildLayer` 0 (Testwelt) und lokal in `data/balance/encounters.json` `devLayer` auf 11 setzen (nicht committen, danach zurück auf 1); die Testwelt hat evtl. keinen `ReturnPoint`: 5 % Erfahrungsschuld im Attribut `XpDebt`, Hälfte der Erfahrung tilgt, nie Stufenverlust.
-   - [ ] OK   - [ ] Fehler   - [ ] Übersprungen (keine Ebene 11)
-3. Im Boss-Kampf sterben: Boss setzt sich zurück, Siegel öffnet, Wiedereintritt möglich.
-   - [ ] OK   - [ ] Fehler
-
-## Teil F: Rejoin und Speichern (5 Min, nur mit API-Zugriff)
-1. Zwischen Aktionen in Ebene 1: Inventar, Gold, Ausrüstung, Werkzeug-Haltbarkeit, Berufsstufe, Klassen und Skills merken. Stop, Play.
-2. Erwartet: Kein „Charakter erschaffen“-Bildschirm, alles wie vorher (Gold, Gegenstände, Rohstoffe, Rezepte, Skills, Slots, Klassen).
-   - [ ] OK   - [ ] Fehler   - [ ] Nicht prüfbar (kein API-Zugriff)
-3. Im Output nach dem Beenden: keine `[DataStore]`- oder `[PlayerData]`-Fehler.
-   - [ ] OK   - [ ] Fehler
-
----
-
-## Teil G: Geräte (10 Min)
-**Handy-Emulator** (Studio: Test, Geräte-Emulator; iPhone SE und Pixel, quer und hoch; zusätzlich Tablet):
-- [ ] Charaktererstellung passt, nichts abgeschnitten, Knöpfe tippbar
-- [ ] Leiste wechselt beim ersten Fingertipp in den Bogen: Slots 1 bis 3 innen, 4 bis 6 außen; nichts verdeckt Joystick und Sprungknopf, kein Knopf unter der Topbar
-- [ ] Angriffsknopf gedrückt halten und gleichzeitig Skill tippen
-- [ ] Skills- und Klassen-Knopf oben rechts, Fenster scrollen mit dem Finger
-- [ ] Inventar-Knopf links Mitte; Händlerfenster, Werkbankfenster, Minispiel (Tippen) bedienbar
-- [ ] Zwei Prompts an einer Werkbank (Herstellen und Veredeln) überlappen nicht und sind antippbar
-- [ ] Ebene 9: Kronenstufen und Brücken mit Touch-Sprung schaffbar
-- [ ] Hochformat: nur Eindruck (Crafting-Hochformat ist ungeprüft/offen)
+## Teil G: Geräte (ca. 10 Min)
+**Handy-Emulator** (kleines und großes Handy, quer und hoch, zusätzlich Tablet):
+- [ ] Charaktererstellung passt, Knöpfe tippbar
+- [ ] Skill-Bogen nach erster Berührung; Angriff halten und Skill tippen gleichzeitig
+- [ ] Inventar, Händler, Werkbank, Minispiel, Skills, Klassen bedienbar und scrollbar
+- [ ] Zwei Prompts an der Werkbank überlappen nicht
+- [ ] EXP-Leiste liegt nicht auf Joystick oder Sprungknopf
+- [ ] Ausgangs-Pfeile aus üblicher Kameradistanz erkennbar
 Fehler: ______
 
-**Gamepad** (Emulator „Xbox-Controller“ oder echtes Pad):
-- [ ] Charaktererstellung: Steuerkreuz bewegt, A aktiviert, B zurück
-- [ ] Kampf: RT Angriff, X/Y/RB Skills, LB gehalten + X/Y/RB Slots 4 bis 6, Zielhilfe trifft die Gegner vor dir
-- [ ] Skillbaum (Steuerkreuz oben), Klassen (unten), Inventar (links): Stick wählt, A bestätigt, B schließt, LB/RB wechseln Reiter; bei offenem Fenster löst kein Skill aus
-- [ ] Händler und Werkbank mit X, Minispiel mit A (B bricht ab)
-- [ ] Sammeln halten (X halten), Veredeln (Y)
+**Gamepad** (Emulator oder echtes Pad):
+- [ ] Charaktererstellung: Steuerkreuz, A, B
+- [ ] RT Angriff, X/Y/RB und LB+X/Y/RB Skills
+- [ ] Fenster: A bestätigt, B schließt, LB/RB wechseln Reiter, kein Skill löst bei offenem Fenster aus
+- [ ] Händler und Werkbank mit X, Minispiel mit A, Sammeln halten X, Veredeln Y
 Fehler: ______
 
 ---
 
-## Rückmeldeformular (am Ende ausfüllen)
-**Gerät/Aufbau:** PC [ ] Handy-Emulator [ ] Gamepad [ ]   Studio-Version: ____   API-Zugriff an [ ] aus [ ]   Gesamtdauer: ___ Min
+## Aufräumen
+Script `ServerScriptService.Testhelfer` löschen, bevor du den Place speicherst oder veröffentlichst.
 
-**Testergebnis Run:** `[Tests] ___ bestanden, ___ fehlgeschlagen`
+## Rückmeldeformular
+**Geprüft:** Kurzfassung [ ] voller Durchlauf [ ]   PC [ ] Handy-Emulator [ ] echtes Handy [ ] Gamepad [ ]   API an [ ] aus [ ]   Dauer: ___ Min
+**Tests:** ___ bestanden, ___ fehlgeschlagen   **Bauzeit der Welt:** ___ s
 
-**Was hat Spaß gemacht?** (z. B. Kampf, Sammeln, Boss, Wege, Klassen)
-______
+**Die offenen Punkte auf einen Blick**
+| Punkt | Ergebnis |
+|---|---|
+| Sieg über Knorrmahd, beide Phasenwechsel | |
+| Sterbeanimation; Haltung der Leiche stört? | |
+| Themen-Tor öffnet und schließt wieder | |
+| Handy-Leistung Ebene 2 / Ebene 6 (Emulator oder echt?) | |
+| Zwei Spieler in verschiedenen Ebenen | |
+| Lebensleisten und Schadenszahlen lesbar? | |
+| Kämpfen und Sammeln am Kartenrand | |
+| Hornkeiler-Ansturm: stand er auf dir? | |
+| Erster Schlag ohne Ausholen: stört das? | |
 
-**Was war langweilig oder unklar?** (zu leer, nicht verstanden, was zu tun ist)
-______
-
-**Schwierigkeit:** Ebene 1 zu leicht [ ] passend [ ] zu schwer [ ]   Ebenen 2 bis 5 ___   Ebenen 6 bis 9 ___   Boss ___
-Stufe bei Ebene 5 (ohne Befehl): ___  Zeit für Stufe 5 ohne Abkürzung: ___ Min
-
-**Wirtschaft:** Reichen Sammelstellen und Gold? Preise (Tilda) zu hoch/niedrig? ______
-
-**Crafting-Minispiel:** Treffer Kern/Zone/knapp/daneben (je Lauf): ______   Schwierigkeit: [ ] zu leicht [ ] passend [ ] zu schwer
-
-**Fehler** (je Fehler eine Zeile: Schritt-Nummer, was passierte, Output-Zeile wörtlich kopieren, ggf. Screenshot-Pfad):
+**Was hat Spaß gemacht?** ______
+**Was war langweilig oder unklar?** ______
+**Schwierigkeit:** Ebene 1 ___   Ebenen 2 bis 5 ___   Ebenen 6 bis 9 ___   Boss ___
+**Wirtschaft und Minispiel:** ______
+**Fehler** (je Zeile: Schritt, was passierte, Output-Zeile wörtlich, ggf. Screenshot-Pfad):
 1. ______
 2. ______
 3. ______
 
-**Bestätigung der Fehlerbehebungen (T-0037):** B-0001 (Werkbänke erreichbar, beide Prompts) [ ] behoben [ ] weiter fehlerhaft; B-0002 (gemischte Gegner in 6/7/8/10) [ ] behoben [ ] weiter fehlerhaft; B-0003 (Händlerin/Werkbänke nur in Ebene 1, nicht in der Arena) [ ] behoben [ ] weiter fehlerhaft
-
-**Fehlende Modelle/Audio, die am meisten stören** (für die Reihenfolge): ______
+**Frühere Fehler** (falls im Vorbeigehen gesehen): Werkbänke erreichbar, beide Prompts (B-0001) [ ] ja [ ] nein; gemischte Gegner in Ebene 6/7/8/10 (B-0002) [ ] ja [ ] nein; Händlerin und Werkbänke nur in Ebene 1 (B-0003) [ ] ja [ ] nein
 
 **Wünsche an die nächste Phase:** ______

@@ -30,6 +30,7 @@ local ClassBonus = require(ReplicatedStorage.Shared.ClassBonus)
 local ClassRules = require(ReplicatedStorage.Shared.ClassRules)
 local CombatRules = require(ReplicatedStorage.Shared.CombatRules)
 local DerivedStats = require(ReplicatedStorage.Shared.DerivedStats)
+local EquipmentStats = require(ReplicatedStorage.Shared.EquipmentStats)
 local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
 local MonsterAI = require(ReplicatedStorage.Shared.MonsterAI)
 local RegenRules = require(ReplicatedStorage.Shared.RegenRules)
@@ -284,12 +285,14 @@ local function syncPlayer(player: Player)
 	end
 	local profile = CharacterService.classProfile(player)
 	local summary = CharacterRules.summary(getRules(), character, nil, profile)
-	if syncedMaxHp[player] ~= summary.hp then
+	-- Mehr maximale LP (Ausrüstung) füllen nichts auf; bei weniger kürzt der Humanoid die LP selbst.
+	local maxHp = EquipmentStats.maxHp(summary.hp, CharacterService.gear(player))
+	if syncedMaxHp[player] ~= maxHp then
 		local first = syncedMaxHp[player] == nil
-		syncedMaxHp[player] = summary.hp
-		humanoid.MaxHealth = summary.hp
+		syncedMaxHp[player] = maxHp
+		humanoid.MaxHealth = maxHp
 		if first then
-			humanoid.Health = summary.hp
+			humanoid.Health = maxHp
 		end
 	end
 	local classStats = ClassRules.stats(
@@ -306,6 +309,7 @@ end
 
 -- Heilt den Spieler voll (nach Stufenaufstieg).
 local function healFull(player: Player)
+	syncPlayer(player) -- erst die neuen Höchstwerte, dann auffüllen
 	local _, _, humanoid = avatarOf(player)
 	if humanoid then
 		humanoid.Health = humanoid.MaxHealth
@@ -649,10 +653,16 @@ function CombatService.hurtPlayerFrom(
 	if guaranteed then
 		rolls = { hit = 0, crit = 1 }
 	end
+	local gear = CharacterService.gear(player)
 	local result = CombatRules.resolveHit(
 		derived,
 		attacker,
-		CombatRules.playerDefender(getRules(), character, CharacterService.classProfile(player)),
+		CombatRules.playerDefender(
+			getRules(),
+			character,
+			CharacterService.classProfile(player),
+			gear
+		),
 		rolls,
 		nil
 	)
@@ -661,6 +671,7 @@ function CombatService.hurtPlayerFrom(
 		result,
 		(if sourceStore then StatusRules.outgoingMultiplier(sourceStore, now) else 1)
 			* StatusRules.incomingMultiplier(store, now)
+			* (1 - (if gear then gear.damageTakenReduction else 0))
 	)
 	local damage = result.damage
 	if damage > 0 then
@@ -860,7 +871,8 @@ local function dealHit(
 	local now = os.clock()
 	local profile = CharacterService.classProfile(player)
 	local store = playerStore(player)
-	local attacker = CombatRules.playerAttacker(getRules(), getCombat(), character, profile)
+	local gear = CharacterService.gear(player)
+	local attacker = CombatRules.playerAttacker(getRules(), getCombat(), character, profile, gear)
 	if opts.attribute then
 		local summary = CharacterRules.summary(getRules(), character, nil, profile)
 		attacker.attribute = summary.attributes[opts.attribute] or attacker.attribute
@@ -886,6 +898,7 @@ local function dealHit(
 		multiplier *= provider.outgoingMultiplier(player)
 	end
 	multiplier *= StatusRules.outgoingMultiplier(store, now) -- Schwäche
+	multiplier *= 1 + (if gear then gear.damageDealt else 0)
 	-- Passive der Hauptklasse (Wutstau, Schlagserie, Schwerer Bolzen, Hinterhalt); Diener und Fallen nutzen sie nicht.
 	local passive: ClassBonus.AttackModifiers? = nil
 	local wasHidden = StatusRules.isActive(store, "hidden", now)
@@ -928,7 +941,9 @@ local function dealHit(
 		end
 	end
 	-- Lebensraub (Raserei): Anteil des verursachten Schadens kommt als Heilung zurück.
-	local steal = if opts.indirect then 0 else StatusRules.get(store, "lifesteal", now)
+	local steal = if opts.indirect
+		then 0
+		else StatusRules.get(store, "lifesteal", now) + (if gear then gear.lifesteal else 0)
 	if steal > 0 then
 		local _, _, humanoid = avatarOf(player)
 		if humanoid then
@@ -1943,6 +1958,8 @@ function CombatService.start(): ()
 		hitsTaken[player] = nil
 		basicCount[player] = nil
 	end)
+
+	CharacterService.onGearChanged(syncPlayer)
 
 	task.spawn(thinkLoop)
 end

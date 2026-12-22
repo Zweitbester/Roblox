@@ -6,18 +6,20 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 
+local KeyBindings = require(game:GetService("ReplicatedStorage").Shared.KeyBindings)
 local ClassUi = require(script.Parent.ui.ClassUi)
 local InputPriority = require(script.Parent.ui.InputPriority)
+local WindowManager = require(script.Parent.ui.WindowManager)
 local SkillBarView = require(script.Parent.ui.SkillBarView)
 local SkillFormat = require(script.Parent.ui.SkillFormat)
 local SkillTreeView = require(script.Parent.ui.SkillTreeView)
 
 local TOGGLE_ACTION = "SkillTreeToggle"
-local KEYBOARD_KEY = Enum.KeyCode.K
-local GAMEPAD_KEY = Enum.KeyCode.DPadUp
+local KEYBOARD_KEY = KeyBindings.windows.skills.keyboard
+local GAMEPAD_KEY = KeyBindings.windows.skills.gamepad
 
-local CLASS_KEYBOARD_KEY = Enum.KeyCode.C -- Taste des Klassenfensters (Classes.client)
-local CLASS_GAMEPAD_KEY = Enum.KeyCode.DPadDown
+local CLASS_KEYBOARD_KEY = KeyBindings.windows.classes.keyboard -- wie Classes.client
+local CLASS_GAMEPAD_KEY = KeyBindings.windows.classes.gamepad
 
 local tree = SkillTreeView.new()
 ClassUi.registerOther(tree.hide)
@@ -41,7 +43,10 @@ SkillBarView.new(toggleTree, {
 
 ContextActionService:BindActionAtPriority(
 	TOGGLE_ACTION,
-	function(_actionName: string, state: Enum.UserInputState, _input: InputObject)
+	function(_actionName: string, state: Enum.UserInputState, input: InputObject)
+		if WindowManager.isNavigating(input.KeyCode) then
+			return Enum.ContextActionResult.Pass
+		end
 		if state == Enum.UserInputState.Begin then
 			toggleTree()
 		end

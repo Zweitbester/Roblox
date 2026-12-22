@@ -318,6 +318,15 @@ local definitions: { RemoteValidator.RemoteDefinition } = {
 		params = {},
 		rate = { burst = 1, perSecond = 1 },
 	},
+	-- T-0055 Verbrauchsgüter. Antwort: (ok: boolean, code: string, info: table); siehe architecture.md.
+	{
+		name = "UseItem",
+		kind = "function",
+		params = {
+			{ kind = "string", minLength = 1, maxLength = ITEM_ID_MAX_LENGTH }, -- Stapel-Id, z. B. potion.healSmall.1
+		},
+		rate = { burst = 3, perSecond = 2 },
+	},
 	-- T-0029 Crafting. Antworten der Funktionen: (ok: boolean, code: string[, Wert]).
 	{
 		name = "GetCrafting", -- Berufe, gelernte Rezepte, Ruhiger Modus (CraftView)

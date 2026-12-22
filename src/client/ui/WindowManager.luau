@@ -7,6 +7,7 @@
 --     gedrückt) und ist ein Fenster offen, wird das oberste Fenster geschlossen und das Roblox-Menü sofort
 --     wieder zugemacht (SetMenuIsOpen(false)). Ohne offenes Fenster bleibt Esc unberührt (Roblox-Menü).
 --     Das Menü per Knopf (Symbol oben links) bleibt immer erreichbar.
+-- Es ist immer nur ein Fenster offen: Ein neu geöffnetes schließt die anderen (T-0056).
 -- Nur Navigation; keine Spiel-Logik.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -87,6 +88,24 @@ function WindowManager.opened(id: string, close: () -> ())
 	closers[id] = close
 	WindowStack.push(stack, id)
 	bind()
+	-- Nur ein Fenster zugleich (T-0056). Ein zweiter Aufruf, falls der erste nur eine Rückfrage abgebrochen hat.
+	for _, other in WindowStack.others(stack, id) do
+		for _ = 1, 2 do
+			local closeOther = closers[other]
+			if closeOther == nil then
+				break
+			end
+			closeOther()
+		end
+	end
+end
+
+-- Steuerkreuz während der Auswahl in einem offenen Fenster: gehört der Navigation, nicht den
+-- Fenster-Tasten. Geschlossen wird dann mit B.
+function WindowManager.isNavigating(keyCode: Enum.KeyCode): boolean
+	return WindowStack.count(stack) > 0
+		and GuiService.SelectedObject ~= nil
+		and string.sub(keyCode.Name, 1, 4) == "DPad"
 end
 
 function WindowManager.closed(id: string)

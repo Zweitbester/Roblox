@@ -401,7 +401,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: qa-tester
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: in Arbeit (Leitfaden; Audio und Modell-Import fehlen noch)
+- Status: Leitfaden aktuell (2026-12-22), Testhelfer-Weg und Ebenenwechsel in Studio geprüft; Playtest durch den Menschen offen
 - Abhängig von: T-0025 bis T-0031
 - Ziel: Playtest-Leitfaden für den Menschen, Prüfung aller Akzeptanzkriterien, Bugreports
 - Akzeptanzkriterien: Leitfaden in `production/qa/`, Abnahmebericht
@@ -565,7 +565,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: level-designer (Dekorationsregel), gameplay-programmer (Gegner, Boss, Animationen), technical-artist (Import-Einstellungen)
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 848 bestanden, im Bild geprüft; CI offen (Push). 54 Uploads fertig (inkl. 5 Knorrmahd-Animationen, Freigabe Mensch 2026-12-22), IDs in assets/models/anims/asset-ids.json. Handy-Leistung Ebene 2 und 6 im Playtest T-0032
+- Status: erledigt (CI grün für 231daf3, Studio: 848 bestanden, 54 Uploads); Handy-Leistung Ebene 2 und 6 im Playtest T-0032
 - Abhängig von: T-0049, Import der Gegner-Modelle und Animationen in Studio (D-0030)
 - Kontext lesen: `design/art/forest-kit.md`, D-0030, D-0031, `production/handoffs/import-dornenhase.md`
 - Ziel: Bäume, Büsche, Steine und Pilze in den Wald-Ebenen; Gegner und Knorrmahd mit Modell statt Platzhalter, Animationen für Stehen, Laufen, Angreifen, Sterben
@@ -590,3 +590,57 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Kontext lesen: `design/world/world-plan.md`, `design/tech/architecture.md`, `data/world/places.json`, `src/server/LevelBuilder.server.luau`
 - Ziel: Kein Code liest heute `ExitUp`/`ExitDown`, und der Server baut immer nur eine Ebene (`buildLayer`). An den Ausgängen ist der Rand offen, man fällt aus der Welt. Festlegen und umsetzen, wie Spieler zwischen den 10 Wald-Ebenen wechseln (Server prüft Freischaltung), Rand gegen Herunterfallen sichern
 - Akzeptanzkriterien: Wechsel n nach n+1 und zurück, kein Herausfallen, Studio-Tests und CI grün
+
+### T-0054 – Ausrüstung wirkt im Kampf
+- Agent: gameplay-programmer (Werte: game-designer)
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: Studio: 887 bestanden, im Spiel geprüft; CI offen (Push); Handy- und Gamepad-Lage im Playtest T-0032
+- Abhängig von: –
+- Ziel: Angelegte Waffe und Rüstung bestimmen Schaden und Schutz. Heute kommt der Waffenschaden aus der Charakterstufe und die Rüstung ist 0 (`CombatRules.playerAttacker`, `playerDefender`); `InventoryService.getEquipment` wird nicht benutzt
+- Akzeptanzkriterien: Schaden und Schutz ändern sich beim An- und Ablegen, Verhalten ohne Ausrüstung festgelegt, Boss-Kalibrierung geprüft, Tests, CI grün
+
+### T-0055 – Heiltränke benutzen
+- Agent: gameplay-programmer, ui-ux-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: Studio: 887 bestanden, im Spiel geprüft; CI offen (Push); Handy- und Gamepad-Lage im Playtest T-0032
+- Abhängig von: –
+- Ziel: Verbrauchsgegenstände lassen sich im Spiel benutzen (Remote mit Server-Prüfung, Abklingzeit, Bedienung für Touch, Tastatur und Gamepad). Die Boss-Kalibrierung setzt einen Trank alle 30 s voraus
+- Akzeptanzkriterien: Trank heilt, wird verbraucht, Abklingzeit nur vom Server entschieden, Tests, CI grün
+
+### T-0056 – Statpunkte verteilen (UI)
+- Agent: ui-ux-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: Studio: 887 bestanden, im Spiel geprüft; CI offen (Push); Handy- und Gamepad-Lage im Playtest T-0032
+- Abhängig von: –
+- Ziel: Fenster zum Verteilen freier Statpunkte. Der Server kann es schon (Remote `AllocateStats`), der Client ruft es nie auf
+- Akzeptanzkriterien: Punkte verteilbar mit Vorschau und Bestätigung, Hinweis auf freie Punkte beim Aufstieg, Texte lokalisiert, Touch, Tastatur und Gamepad, CI grün
+
+### T-0057 – Kleinere Kampf-Befunde
+- Agent: gameplay-programmer
+- Meilenstein: Erster Abschnitt
+- Priorität: Soll
+- Status: offen (gefunden bei T-0032)
+- Abhängig von: –
+- Ziel: (a) Gegner-Beschriftung zeigt lokalisierte Namen statt der Id (`CombatService`); (b) Hornkeiler-Ansturm endet vor dem Spieler, statt auf ihm zu stehen (`MonsterAbilities.runCharge`, Ursache noch zu bestätigen)
+- Akzeptanzkriterien: beides in Studio geprüft, Tests, CI grün
+
+### T-0058 – Tränke und Ausrüstung: Nacharbeiten
+- Agent: game-designer (a, d), gameplay-programmer (b, c)
+- Meilenstein: Erster Abschnitt
+- Priorität: Soll
+- Status: offen
+- Abhängig von: T-0054, T-0055
+- Ziel: (a) Normaler Heiltrank (35 %) in den Wäldern erhältlich, die Boss-Kalibrierung setzt ihn voraus; (b) Rüstungsart auch bei Unikaten und nach Klassenwechsel prüfen; (c) Schmuck wirkt; (d) Zweihandwaffen lassen Knorrmahd 25 bis 35 % schneller fallen als simuliert, `combat.md` nennt noch „Rüstung 0“
+- Akzeptanzkriterien: Werte entschieden, Tests, CI grün
+
+### T-0059 – Gamepad: X und Y doppelt belegt
+- Agent: ui-ux-designer, gameplay-programmer
+- Meilenstein: Erster Abschnitt
+- Priorität: Soll
+- Status: offen (statisch gefunden, in Studio noch zu bestätigen)
+- Abhängig von: –
+- Ziel: X und Y lösen Skill 1 und 2 aus und sind zugleich Tasten für Händler, Werkbank, Sammeln (X) und Veredeln (Y). Vermutlich reagieren die Aufforderungen am Gamepad deshalb nicht
+- Akzeptanzkriterien: Alle Aufforderungen am Gamepad bedienbar, kein Skill löst dabei aus, CI grün
