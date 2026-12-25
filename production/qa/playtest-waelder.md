@@ -1,6 +1,6 @@
 # Playtest-Leitfaden Wälder (Ebenen 1 bis 10)
 
-Stand: 2026-12-22, nach T-0054 bis T-0056 (Studio zuletzt 887 bestanden).
+Stand: 2026-12-22, nach T-0060 bis T-0062 (Studio zuletzt 924 bestanden).
 
 - **Kurzfassung** (ca. 25 bis 30 Minuten): nur das, was noch niemand prüfen konnte. Bitte zuerst.
 - **Voller Durchlauf** (ca. 75 bis 90 Minuten): alles Übrige, danach.
@@ -122,7 +122,7 @@ end
 print("[Testhelfer] bereit")
 ```
 
-4. **Play** drücken. Erwartet im Output: `[Tests] 887 bestanden, 0 fehlgeschlagen`, `[Testhelfer] bereit`, zehnmal `[LevelBuilder] Level "wald…" (Ebene n, …) gebaut`, einmal `[LevelBuilder] Welt steht (Thema 1): 10 Ebenen, …`, `[SpawnService] Ebene 1 wacht auf`. Bauzeit aus „Welt steht“ notieren: ___ s
+4. **Play** drücken. Erwartet im Output: `[Tests] 924 bestanden, 0 fehlgeschlagen`, `[Testhelfer] bereit`, zehnmal `[LevelBuilder] Level "wald…" (Ebene n, …) gebaut`, einmal `[LevelBuilder] Welt steht (Thema 1): 10 Ebenen, …`, `[SpawnService] Ebene 1 wacht auf`. Bauzeit aus „Welt steht“ notieren: ___ s
    - [ ] OK   - [ ] Fehler
 
 ### So gibst du Befehle

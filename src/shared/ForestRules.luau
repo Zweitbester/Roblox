@@ -280,9 +280,11 @@ function ForestRules.load(raw: any): (Config?, string?)
 	return config, nil
 end
 
--- Stufe des Gegners auf Ebene layer: Ebenennummer, begrenzt auf levelMin..levelMax (stats.md Regel 5).
+-- Stufe des Gegners auf Ebene layer: Ebenennummer, mindestens levelMin. Nach oben nicht begrenzt: Arten
+-- niedrigerer Ebenen stehen auch auf höheren und passen sich der Ebene an (T-0063, D-0038). levelMax sagt nur,
+-- wo pickFor die Art von sich aus wählt.
 function ForestRules.levelFor(def: MonsterDef, layer: number): number
-	return math.clamp(layer, def.levelMin, def.levelMax)
+	return math.max(layer, def.levelMin)
 end
 
 -- Rüstung = base + perLevel x Stufe.

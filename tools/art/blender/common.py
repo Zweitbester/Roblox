@@ -415,13 +415,44 @@ class Mesher:
 
     # -- Abschluss --
     def triangulate_and_paint(self):
-        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
+        self._orient_outward()
         bmesh.ops.triangulate(self.bm, faces=self.bm.faces[:])
         uv = self.uv
         for f in self.bm.faces:
             u, v = palette_uv(PALETTE_NAMES[f[self.col]])
             for loop in f.loops:
                 loop[uv].uv = (u, v)
+
+    def _orient_outward(self):
+        """Richtet jedes zusammenhängende Teil für sich nach außen aus (T-0061).
+
+        Die Körper stecken ineinander (Stamm im Tannenfächer). recalc_face_normals über das ganze Mesh rät
+        dann falsch und stülpt einzelne Körper um; in Roblox sind sie dadurch von außen durchsichtig.
+        """
+        self.bm.faces.index_update()
+        done: set = set()
+        for seed in self.bm.faces:
+            if seed.index in done:
+                continue
+            done.add(seed.index)
+            part, stack = [], [seed]
+            while stack:
+                face = stack.pop()
+                part.append(face)
+                for vert in face.verts:
+                    for other in vert.link_faces:
+                        if other.index not in done:
+                            done.add(other.index)
+                            stack.append(other)
+            part.sort(key=lambda f: f.index)
+            bmesh.ops.recalc_face_normals(self.bm, faces=part)
+            # Gegenprobe über das Volumen: bei geschlossenen Körpern eindeutig
+            for f in part:
+                f.normal_update()
+            center = sum((f.calc_center_median() for f in part), Vector()) / len(part)
+            volume = sum((f.calc_center_median() - center).dot(f.normal) * f.calc_area() for f in part)
+            if volume < 0:
+                bmesh.ops.reverse_faces(self.bm, faces=part)
 
     def bounds(self):
         xs = [v.co.x for v in self.bm.verts]

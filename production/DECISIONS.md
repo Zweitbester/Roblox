@@ -12,6 +12,28 @@
 - Folgen:
 ```
 
+### D-0038 – Offene Wald-Ebenen, Spawns nach Lebensraum, niedrige Arten wachsen mit
+- Datum: 2026-12-25
+- Entschieden von: Mensch („alles begehbar“, „Wände öffnen“); Ausgestaltung level-designer (T-0063), Bestätigung im Playtest offen
+- Kontext: Gegliedert waren die Ebenen durch Waldwände (Ebene 4 und 9 zu 77 %); Spawns lagen in Rechtecken ohne Bezug zum Gelände.
+- Entscheidung:
+  1. `#` bleibt nur für Kartenrand, Gebäude (Häuser, Zelte, Stadtpalisade Lindenrast), Boss-Arena mit Tor-Gang und einzelne Bäume. Gliederung durch Stufen (höchstens eine je Schritt), Bäume und Wasser.
+  2. Jede Art hat einen Lebensraum (`tools/level/habitats.py`, Tabelle in `design/levels/wald-ebenen.md`); kein Spawn in oder direkt an Siedlungen; Waldräuber nur in Lagern und an Wegen.
+  3. Arten dürfen auf höheren Ebenen stehen und bekommen dort die Stufe der Ebene (`ForestRules.levelFor`: nur noch nach unten begrenzt; ersetzt für die Obergrenze stats.md Regel 5 bei Gegnern). Nie höhere Arten auf niedrigeren: Die zwei Grauwölfe vor Lindenrast sind jetzt Dornenhasen.
+- Folgen: Wipfelweg ist eben mit begehbaren Kronenhügeln statt Stegen zwischen Blattwänden (Spawns gibt es nur auf ebenem Boden). Welt höchstens 19 554 Instanzen (vorher 18 921). game-designer bitte stats.md Regel 5 angleichen.
+
+### D-0037 – Bäume sperren am Stamm, Wandkronen sind für Figuren gesperrt, Wasser bleibt aus Parts
+- Datum: 2026-12-23
+- Entschieden von: systems-programmer (T-0060, nach Playtest des Menschen); Werte sind Startwerte, Bestätigung durch Teamlead und Playtest offen
+- Kontext: Baumfelder waren unsichtbare Wände über 8 × 8 Studs (D-0035), Büsche ohne Kollision; von Blöcken kam man auf die Mauern; das Wasser in Ebene 7 war braun auf braun und seine Becken seitlich offen.
+- Entscheidung:
+  1. Eine Baumgruppe sperrt nur an den Stämmen, wenn die Felder direkt um sie herum zusammenhängen. Trennt sie zwei Seiten, wird sie zur sichtbaren Wand. Ersetzt in D-0035 den Punkt „Wand unter dem Baum bleibt unverändert“.
+  2. Große Büsche am Boden bekommen einen festen Kern nur für Figuren, nie neben Blöcken und nie in ein Feld breiten Gängen. Begehbare Blöcke tragen einen hellen Tritt.
+  3. Über jeder Wand steht ab 12 Studs ein unsichtbarer Quader (48 hoch) in der Kollisionsgruppe der Randwände.
+  4. Böden reichen bis zur Unterkante des Wasserbetts und schließen so die Becken. Wasser: dünne, klar gefärbte Fläche mit hellem Uferstreifen.
+- Verworfene Alternativen: unsichtbare Stege zwischen Bäumen (wieder nicht sichtbare Sperren); höhere Wände (verdecken die Kamera); Kollision am Baum-Mesh (Krone sperrt mit, Genauigkeit je Import verschieden); Terrain-Wasser (Figuren könnten schwimmen statt waten, eine Farbe für alle Ebenen und damit kein Schlammsumpf, 4-Stud-Raster passt nicht zu 2,5 Studs Wassertiefe, teurer auf dem Handy).
+- Folgen: Durch Baumlücken kann man gehen, sehen und schießen, Gegner ebenso. Deckung bieten nur noch Stämme. Mehr unsichtbare Körper (Welt höchstens rund 18 900 Instanzen). Details: `design/tech/architecture.md`, „Kollision und Sperren“.
+
 ### D-0036 – Gegner-Modelle und Animationen baut jeder Client selbst
 - Datum: 2026-12-22
 - Entscheider: gameplay-programmer (Teilauftrag T-0051d, Bestätigung durch Teamlead offen)

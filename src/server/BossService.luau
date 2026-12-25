@@ -607,7 +607,8 @@ local function brain(monsterId: number, now: number)
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") then
 			local reach = c.attackRange * encounters.boss.brainReachFactor
-			if (root.Position - state.position).Magnitude > reach then
+			-- Der Boss folgt niemandem aus der Arena hinaus (T-0062).
+			if inArena(root.Position) and (root.Position - state.position).Magnitude > reach then
 				CombatService.moveMonster(monsterId, root.Position)
 			else
 				CombatService.moveMonster(monsterId, state.position)

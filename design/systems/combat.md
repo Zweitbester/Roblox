@@ -24,13 +24,23 @@
 
 ### Gegner-Verhalten
 - **Zustände:** `idle → chase → attack`, `return → idle` (`MonsterAI`). Fähigkeiten laufen als Unterzustand von `attack` (Vorwarnung, Ausführung, Abklingzeit).
-- **Standardwerte (bestätigt):** Aggro-Radius 20, Angriffsreichweite 6 (Nahkampf), Leine 45 (verlässt der Gegner 45 Studs vom Heimatpunkt, kehrt er um, heilt voll und setzt die Aggro-Tabelle zurück), Schlagabstand 1,5 s, Tempo 12 (Spieler 16: man kann vor Normalgegnern weglaufen; Grauwolf 16 und Nachtkauz 18 nicht). Abweichungen je Gegner in `forestMonsters.json`.
+- **Standardwerte (bestätigt):** Aggro-Radius 20, Angriffsreichweite 6 (Nahkampf), Leine 90 (T-0062, vorher 45; verlässt der Gegner 90 Studs vom Heimatpunkt, kehrt er um, heilt voll und setzt die Aggro-Tabelle zurück), Schlagabstand 1,5 s, Tempo 12 (Spieler 16: man kann vor Normalgegnern weglaufen; Grauwolf 16 und Nachtkauz 18 nicht). Abweichungen je Gegner in `forestMonsters.json`.
 - **Gruppen:** Gegner einer Gruppe erscheinen zusammen am selben Spawn (`group`) und teilen die Aggro im `socialAggroRadius`. Die Gruppe erscheint erst wieder, wenn alle Mitglieder tot sind, nach `respawnSeconds`.
 - **Aggro-Tabelle (neu, `combat.json` → `threat`):** Bedrohung = verursachter Schaden + 0,5 × geheilter Schaden an Verbündeten; Spott setzt den Spotter auf die höchste Bedrohung; ein anderer Spieler wird erst Ziel, wenn er 130 % der Bedrohung des aktuellen Ziels hat; Zurücksetzen bei Leine und Tod. Ersetzt die Annahme „Ziel = zuletzt Treffender oder nächster“ aus T-0018.
 - **Unterbrechen:** Fähigkeiten mit `castSeconds` (Sporling Heilen, Baumhexe Heilfluch, Rindenwächter Rindenschild) sind unterbrechbar, zum Beispiel mit Fußtritt. Unterbrochen: Wirkung entfällt, die Fähigkeit ist `interruptLockSeconds` (3 s) gesperrt, danach läuft die Abklingzeit normal. Elite und Bosse sind nicht unterbrechbar.
 - **Vorwarnung:** Jede Fähigkeit mit `telegraphSeconds` zeigt sichtbar (Bodenmarkierung, Ausholbewegung oder Leuchten) und hörbar (kurzer Ton) 0,6 s oder länger vor der Wirkung an; der Server prüft den Treffer nach Ablauf der Vorwarnung.
 - **Elite** (`stats.md`): LP × 3, Schaden × 1,5, halbe Dauer bei Kontrolleffekten, 3 × XP, Respawn 120 s.
 - **Heimkehr:** Ein Gegner auf dem Rückweg (`return`) greift nicht an und heilt voll, sobald er zuhause ankommt. Wird er unterwegs angegriffen, gilt das als Provokation (`MonsterAI`) und die Aggro beginnt neu. Fernkämpfer können ihn also nicht gefahrlos „leeren“.
+
+### Bewegung und Anzeige (T-0062)
+Werte: `encounters.json` → `movement`, `combat.json` → `healthBar`, Leine je Art in `forestMonsters.json`.
+
+- **Leine je Art:** Dornenhase 80, Wurzelkriecher 55, Waldräuber 80, Grauwolf 110, Sporling 70, Hornkeiler 100, Baumhexe 80, Nachtkauz 100, Rindenwächter 60, Glühwisp 80, Standard 90.
+- **Umherstreifen:** Ruhende Gegner gehen nach 2–6 s Pause langsam (45 % Tempo) bis 10 Studs um den Heimatpunkt. Hinterhalt (noch versteckt), Übungspuppen und Bosse nicht.
+- **Wege:** geradeaus, solange frei; sonst Wegsuche (höchstens 4 gleichzeitig, je Gegner frühestens alle 1,5 s). Gegner springen bis 7,2 Studs (zwei Blockstufen).
+- **Aufgeben:** ohne Weg oder Fortschritt nach 5 s (dasselbe Ziel innerhalb 15 s: nach 1,5 s). Der Gegner läuft heim, ist dabei nicht treffbar und heilt zu Hause voll. Klemmt er auf dem Heimweg 6 s, wird er versetzt.
+- **Schutzzonen:** 24 Studs um Start, Rückkehrpunkt und die Ankunft an den Eingängen. Wer dort steht, wird nicht angegriffen; eine laufende Verfolgung bricht ab (wie Aufgeben).
+- **Lebensleisten:** 40 Studs um die eigene Figur; selbst getroffene Gegner 6 s lang bis 90 Studs; Boss 160. Beschriftung: Name in der Spielersprache und Stufe.
 
 ### Fähigkeitsarten der Wald-Gegner (Schlüssel `abilities[*].kind` in `forestMonsters.json`)
 | Art | Wirkung | Wichtige Parameter |
@@ -144,7 +154,7 @@ Unverändert aus T-0018/T-0019: Linksklick, RT, Touch-Knopf rechts unten; Skills
 | Waffe = Stufe der Figur, Spielerrüstung 0 | **bestätigt** (Platzhalter) | gilt bis zum Ausrüstungssystem; ungünstigster Fall für die Simulation |
 | Streiftreffer 30 %, nie Krit; Rundung auf ganze Zahlen | **bestätigt** | `stats.md` |
 | Monster: Präzision/Ausweichen mit GES 10, keine Krits, Rüstung 0 | **bestätigt** als Standard | Rüstung je Gegner über `armor` (Rindenwächter 6 + 6 × Stufe) |
-| Aggro 20, Angriffsreichweite 6, Leine 45, Schlagabstand 1,5 s, Tempo 12 | **bestätigt** als Standard | Abweichungen je Gegner; Leine ≥ Aggro und Angriffsreichweite geprüft |
+| Aggro 20, Angriffsreichweite 6, Leine 90 (T-0062), Schlagabstand 1,5 s, Tempo 12 | **bestätigt** als Standard | Abweichungen je Gegner; Leine ≥ Aggro und Angriffsreichweite geprüft |
 | Respawn 6 s | **geändert für den Wald** | 6 s nur für die vier Test-Gegner; Wald 25 bis 60 s, Elite 120 s, Gruppen erst wenn alle tot |
 | Grund-XP 10 flach, Elite × 3 | **korrigiert** | `baseXp` 3,5 mit Stufenexponent 1,1 (siehe Abschnitt Erfahrung), Elite × 3 bleibt |
 | Lebenspunkte = `Humanoid.MaxHealth`, Roblox-Standardheilung läuft weiter | **korrigiert** | Standardheilung aus, eigene Regeneration (Abschnitt oben) |
@@ -167,7 +177,7 @@ Siehe `MonsterAI` (Gegner) und `skills.md` (Skills). Neu: Spieler `imKampf` (5 s
 - Spott auf einen Gegner ohne Tabelle (noch keine Aggro): Spotter wird sofort Ziel.
 - Mehrere Spieler wirken Heilung: nur Heilung auf Verbündete erzeugt Bedrohung (0,5), Selbstheilung keine.
 - Tag und Nacht: Nachtkauz „nachts doppelt aktiv“ (`nightActivity`) wirkt erst, wenn es einen Tag-Nacht-Wechsel gibt; bis dahin gilt der Tageswert.
-- Gegner ohne Weg zum Ziel (Wand, Wasser): kehrt nach 5 s heim wie bei der Leine (Annahme, Details Level-Pipeline).
+- Gegner ohne Weg zum Ziel (Wand, Wasser, zu hoch): kehrt nach 5 s heim (T-0062, Abschnitt „Bewegung und Anzeige“).
 
 ## Feedback
 Schadenszahlen wie T-0018 (weiß, grau klein bei Streiftreffer, gelb mit „!“ bei Krit, rot bei erlittenem Schaden). Vorwarnungen: roter Kreis oder Linie am Boden mit sich füllendem Rand plus kurzer Ton; Unterbrechen: „Unterbrochen!“ über dem Gegner; Regeneration: leises Leuchten an der Figur. Gruppenmitglieder: gleiches Namensschild mit kleiner Gruppen-Markierung.

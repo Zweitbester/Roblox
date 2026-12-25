@@ -34,6 +34,40 @@
     "fleeDistanceStuds": 25,
     "dayNightCycle": false
   },
+  "movement": {
+    "note": "T-0062: Wege, Umherstreifen und Schutzzonen der Gegner. Startwerte, im Playtest pruefen.",
+    "sanctuaryRadiusStuds": 24,
+    "fallLimitStuds": 40,
+    "pathing": {
+      "jumpHeightStuds": 7.2,
+      "jumpRiseStuds": 1.5,
+      "jumpTriggerStuds": 6,
+      "jumpClearanceStuds": 1.5,
+      "jumpCooldownSeconds": 1,
+      "waypointReachStuds": 2.5,
+      "waypointSpacingStuds": 8,
+      "probeLengthStuds": 24,
+      "probeHeightStuds": 0.8,
+      "repathSeconds": 1.5,
+      "maxConcurrent": 4,
+      "goalMovedStuds": 8,
+      "stuckSeconds": 1,
+      "stuckMoveStuds": 1.5,
+      "progressStuds": 6,
+      "giveUpSeconds": 5,
+      "retryGiveUpSeconds": 1.5,
+      "retryMemorySeconds": 15,
+      "returnGiveUpSeconds": 6
+    },
+    "wander": {
+      "radiusStuds": 10,
+      "minPauseSeconds": 2,
+      "maxPauseSeconds": 6,
+      "walkSeconds": 4,
+      "speedFactor": 0.45,
+      "groundToleranceStuds": 1
+    }
+  },
   "telegraph": {
     "thicknessStuds": 0.3,
     "groundOffsetStuds": 0.2,

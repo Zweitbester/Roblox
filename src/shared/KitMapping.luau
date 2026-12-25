@@ -26,6 +26,7 @@ export type Config = {
 	stepHeight: number,
 	waterDepth: number, -- Tiefe des Wasserbetts unter der Bodenoberkante
 	waterSurfaceDrop: number, -- Wasseroberfläche liegt so weit unter der Bodenoberkante
+	waterSheetThickness: number, -- Dicke der Wasserfläche (Platzhalter)
 	markerHeight: number, -- Höhe der Markierungsplatten (R, M, H, <, >)
 	markerFootprint: number, -- Anteil der Feldkante, den eine Markierungsplatte belegt
 	waystoneHeight: number,
@@ -35,6 +36,8 @@ export type Config = {
 	mergeMaxCells: number, -- größte Kantenlänge (in Feldern) eines zusammengefassten Bauteils
 	groupModels: { [string]: GroupModel }, -- Schlüssel: Bauteil-Name der Gruppen-Bauteile
 	gateBarrierHeight: number, -- Höhe der unsichtbaren Sperre am Themen-Tor
+	crownHeight: number, -- Höhe der Sperren über Wandkronen (Shared.CrownRules)
+	treeColliderHeight: number, -- Höhe der Stamm-Kollision (Shared.DecorRules)
 	hortNestEveryCells: number, -- ein Nest-Modell je so viele Hort-Felder (aufgerundet)
 }
 
@@ -150,6 +153,7 @@ local CONFIG_KEYS: { string } = {
 	"wallHeight",
 	"stepHeight",
 	"waterDepth",
+	"waterSheetThickness",
 	"markerHeight",
 	"markerFootprint",
 	"waystoneHeight",
@@ -158,6 +162,8 @@ local CONFIG_KEYS: { string } = {
 	"gatherNodeFootprint",
 	"mergeMaxCells",
 	"gateBarrierHeight",
+	"crownHeight",
+	"treeColliderHeight",
 	"hortNestEveryCells",
 }
 local GROUP_MODEL_NAMES: { string } = { "Portal", "ThemeGate", "ExitDown", "ExitUp" }
@@ -225,6 +231,14 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 				tostring(drop)
 			)
 	end
+	if drop + raw.waterSheetThickness > raw.waterDepth then
+		return nil,
+			'data/balance/world.json: "waterSurfaceDrop" plus "waterSheetThickness" darf nicht über "waterDepth" liegen.'
+	end
+	if raw.treeColliderHeight <= raw.wallHeight then
+		return nil,
+			'data/balance/world.json: "treeColliderHeight" muss über "wallHeight" liegen (sonst steht man auf Baumstämmen).'
+	end
 	if raw.gateBarrierHeight < raw.wallHeight then
 		return nil,
 			string.format(
@@ -261,6 +275,7 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 		stepHeight = raw.stepHeight,
 		waterDepth = raw.waterDepth,
 		waterSurfaceDrop = raw.waterSurfaceDrop,
+		waterSheetThickness = raw.waterSheetThickness,
 		markerHeight = raw.markerHeight,
 		markerFootprint = raw.markerFootprint,
 		waystoneHeight = raw.waystoneHeight,
@@ -270,6 +285,8 @@ function KitMapping.readConfig(raw: any): (Config?, string?)
 		mergeMaxCells = raw.mergeMaxCells,
 		groupModels = groupModels,
 		gateBarrierHeight = raw.gateBarrierHeight,
+		crownHeight = raw.crownHeight,
+		treeColliderHeight = raw.treeColliderHeight,
 		hortNestEveryCells = raw.hortNestEveryCells,
 	},
 		nil
@@ -292,7 +309,9 @@ local function suffix(cell: LevelParser.Cell): string
 	return string.format("_%d_%d", cell.column, cell.row)
 end
 
+-- Boden bis zur Unterkante des Wasserbetts: Seine Seiten sind die Wände der Wasserbecken (T-0060).
 local function floorPiece(cell: LevelParser.Cell, config: Config): Piece
+	local thickness = config.waterDepth + config.floorThickness
 	return {
 		kitName = "Floor",
 		partName = "Floor" .. suffix(cell),
@@ -300,8 +319,8 @@ local function floorPiece(cell: LevelParser.Cell, config: Config): Piece
 		role = "floor",
 		style = "floor",
 		tag = nil,
-		bottom = -config.floorThickness,
-		height = config.floorThickness,
+		bottom = -thickness,
+		height = thickness,
 		footprint = 1,
 		mergeable = true,
 	}
@@ -347,8 +366,9 @@ function KitMapping.piecesFor(cell: LevelParser.Cell, config: Config): { Piece }
 				role = "water",
 				style = "water",
 				tag = nil,
-				bottom = -config.waterDepth,
-				height = config.waterDepth - config.waterSurfaceDrop,
+				-- Nur eine dünne Fläche: In einem vollen Körper sähe man die Innenseiten der Teilstücke.
+				bottom = -config.waterSurfaceDrop - config.waterSheetThickness,
+				height = config.waterSheetThickness,
 				footprint = 1,
 				mergeable = true,
 			},

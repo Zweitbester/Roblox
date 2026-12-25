@@ -1,6 +1,6 @@
 --!strict
--- Tests für Shared.DecorRules (Wald-Dekoration, T-0051b): Determinismus, Sperrfelder, Budget und
--- unveränderte Kollision. Modelle werden hier nur als vorhanden gemeldet, gebaut wird keines.
+-- Tests für Shared.DecorRules (Wald-Dekoration, T-0051b): Determinismus, Sperrfelder, Budget, Kollision an
+-- Bäumen und Büschen, Tritte und Ufer (T-0060). Modelle werden hier nur als vorhanden gemeldet, gebaut wird keines.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Expect = require(script.Parent.Expect)
 local DecorRules = require(ReplicatedStorage.Shared.DecorRules)
+local CrownRules = require(ReplicatedStorage.Shared.CrownRules)
 local KitMapping = require(ReplicatedStorage.Shared.KitMapping)
 local LayerArrival = require(ReplicatedStorage.Shared.LayerArrival)
 local LevelParser = require(ReplicatedStorage.Shared.LevelParser)
@@ -16,10 +17,12 @@ local KitImporter = require(ServerScriptService.Server.KitImporter)
 
 local tests: { [string]: () -> () } = {}
 
--- Vorgaben aus T-0051: zusätzliche Instanzen je Ebene und Instanzen der ganzen Welt.
+-- Vorgaben aus T-0051: zusätzliche Instanzen je Ebene (ohne Kollisionskörper) und Instanzen der ganzen Welt.
 local ADDED_PER_LAYER = 1500
 local WORLD_INSTANCES = 20000
 local FOREST_LAYERS = 10
+local LAYER_INSTANCES = 5000 -- design/art-style.md, Abschnitt 8
+local JUMP_STUDS = 7.2 -- Standardsprung
 
 local data = ReplicatedStorage.Data
 
@@ -86,6 +89,10 @@ local function contextFor(
 		levelName = levelName,
 		cellSize = world.cellSize,
 		wallHeight = world.wallHeight,
+		stepHeight = world.stepHeight,
+		waterSurfaceDrop = world.waterSurfaceDrop,
+		treeColliderHeight = world.treeColliderHeight,
+		mergeMaxCells = world.mergeMaxCells,
 		arrivalDistanceCells = raw.arrivalDistanceCells,
 		reserved = reserved(layer),
 		available = available,
@@ -165,7 +172,7 @@ tests["gleiche Eingaben ergeben in jeder Wald-Ebene denselben Plan"] = function(
 	end
 end
 
-tests["unsichtbar ist nur eine Wand mit Baum auf ihrem Feld"] = function()
+tests["ohne Wand ist nur ein Wandfeld, auf dem ein Baum steht"] = function()
 	for _, entry in forestLayers() do
 		local level, plan = planFor(entry.layer, entry.level)
 		local trees: { [number]: boolean } = {}
@@ -179,7 +186,7 @@ tests["unsichtbar ist nur eine Wand mit Baum auf ihrem Feld"] = function()
 		for index, style in plan.structureStyles do
 			if style == DecorRules.HIDDEN then
 				Expect.equal(cells[index].kind, "wall", entry.level .. ": nur Wände")
-				Expect.truthy(trees[index], entry.level .. ": Baum auf unsichtbarer Wand")
+				Expect.truthy(trees[index], entry.level .. ": Baum auf Feld ohne Wand")
 			else
 				Expect.truthy(not trees[index], entry.level .. ": kein Baum in sichtbarer Wand")
 			end
@@ -206,7 +213,7 @@ tests["ohne Baum-Modelle bleibt jede Wand sichtbar"] = function()
 	)
 	assert(plan, "kein Plan")
 	for _, style in plan.structureStyles do
-		Expect.truthy(style ~= DecorRules.HIDDEN, "keine unsichtbare Wand")
+		Expect.truthy(style ~= DecorRules.HIDDEN, "keine Wand entfällt")
 	end
 	for _, placement in plan.placements do
 		Expect.truthy(
@@ -323,19 +330,27 @@ tests["Budget: jede Wald-Ebene höchstens 1500 zusätzlich, die Welt höchstens 
 	for _, entry in layers do
 		local level, plan = planFor(entry.layer, entry.level)
 		Expect.truthy(plan.instances <= config.maxInstances, entry.level .. ": Obergrenze")
-		local folder, stats = KitImporter.build(
-			level,
-			world,
-			KitImporter.defaultRoots(),
-			"BudgetTest",
-			{ merge = true, surfaces = ForestDecorator.surfaceFunction(plan, surfaces) }
-		)
+		local folder, stats =
+			KitImporter.build(level, world, KitImporter.defaultRoots(), "BudgetTest", {
+				merge = true,
+				surfaces = ForestDecorator.surfaceFunction(plan, surfaces),
+				omit = ForestDecorator.omitFunction(plan),
+			})
 		local added = plan.instances + 1 + stats.surfaceSplits
 		Expect.truthy(
 			added <= ADDED_PER_LAYER,
 			string.format("%s: %d zusätzliche Instanzen", entry.level, added)
 		)
-		total += #folder:GetDescendants() + 1 + plan.instances + 1
+		local crowns = CrownRules.boxes(level, world, function(cell: LevelParser.Cell): boolean
+			return DecorRules.styleFor(plan, cell, "Wall") == DecorRules.HIDDEN
+		end)
+		-- Ordner: Ebene, Deko, Stämme, Büsche, Wandkronen.
+		local whole = #folder:GetDescendants() + plan.instances + #plan.colliders + #crowns + 5
+		Expect.truthy(
+			whole <= LAYER_INSTANCES,
+			string.format("%s: %d Instanzen", entry.level, whole)
+		)
+		total += whole
 		folder:Destroy()
 	end
 	Expect.truthy(total <= WORLD_INSTANCES, string.format("Welt: %d Instanzen", total))
@@ -387,7 +402,7 @@ local function solids(
 	return result
 end
 
-tests["Kollision unverändert: gleiche Felder, Höhen und Abfragen mit und ohne Dekoration"] = function()
+tests["Kollision: mit Dekoration fehlen nur die Wände unter Bäumen, alles andere bleibt gleich"] = function()
 	local config = realConfig()
 	local surfaces = ForestDecorator.surfaces(config)
 	assert(surfaces, "Stile")
@@ -395,25 +410,249 @@ tests["Kollision unverändert: gleiche Felder, Höhen und Abfragen mit und ohne 
 	for _, entry in forestLayers() do
 		local level, plan = planFor(entry.layer, entry.level)
 		local plain = KitImporter.build(level, world, {}, "Ohne", { merge = true })
-		local styled, stats = KitImporter.build(
-			level,
-			world,
-			{},
-			"Mit",
-			{ merge = true, surfaces = ForestDecorator.surfaceFunction(plan, surfaces) }
-		)
-		Expect.equal(
-			#styled:GetChildren() - #plain:GetChildren(),
-			stats.surfaceSplits,
-			entry.level .. ": nur die Aufteilung ändert die Anzahl"
-		)
-		Expect.deepEqual(
-			solids(styled, level, world.cellSize),
-			solids(plain, level, world.cellSize),
-			entry.level
-		)
+		local styled = KitImporter.build(level, world, {}, "Mit", {
+			merge = true,
+			surfaces = ForestDecorator.surfaceFunction(plan, surfaces),
+			omit = ForestDecorator.omitFunction(plan),
+		})
+		local expected = solids(plain, level, world.cellSize)
+		for _, collider in plan.colliders do
+			if collider.kind == "tree" then
+				local key = string.format("Wall_%d_%d", collider.column, collider.row)
+				Expect.truthy(expected[key], entry.level .. ": Stamm auf einem Wandfeld")
+				expected[key] = nil
+			end
+		end
+		Expect.deepEqual(solids(styled, level, world.cellSize), expected, entry.level)
 		plain:Destroy()
 		styled:Destroy()
+	end
+end
+
+-- Baumfelder (Zeichen "t") und das übrige Level aus einer Skizze.
+local function sketch(rows: { string }): (LevelParser.Level, { LevelParser.Cell })
+	local trees: { LevelParser.Cell } = {}
+	local level = parseOk((string.gsub(table.concat(rows, "\n"), "t", "#")))
+	for _, cell in level.cells do
+		if string.sub(rows[cell.row], cell.column, cell.column) == "t" then
+			table.insert(trees, cell)
+		end
+	end
+	return level, trees
+end
+
+local function countOpen(rows: { string }): (number, number)
+	local level, trees = sketch(rows)
+	local count = 0
+	for _ in DecorRules.openTrees(level, trees) do
+		count += 1
+	end
+	return count, #trees
+end
+
+tests["Bäume öffnen, wenn man direkt außen herum kommt"] = function()
+	local open, all = countOpen({
+		"########",
+		"#P.....#",
+		"#..t...#",
+		"#...tt.#",
+		"#......#",
+		"########",
+	})
+	Expect.equal(open, all, "freie Gruppe, auch über Eck")
+	open, all = countOpen({
+		"########",
+		"#P.....#",
+		"#t.....#",
+		"#tt....#",
+		"#......#",
+		"########",
+	})
+	-- Links endet die Gruppe an der Wand, der Weg führt rechts herum.
+	Expect.equal(open, all, "Gruppe an einer Wand")
+end
+
+tests["Bäume, die zwei Seiten trennen, bleiben eine geschlossene Wand"] = function()
+	local open = countOpen({
+		"########",
+		"#P.....#",
+		"#tttttt#",
+		"#......#",
+		"########",
+	})
+	Expect.equal(open, 0, "Reihe von Wand zu Wand")
+	open = countOpen({
+		"########",
+		"#P.....#",
+		"#......#",
+		"#t.t.t.#",
+		"#.t.t.t#",
+		"#......#",
+		"########",
+	})
+	Expect.equal(open, 0, "Kette nur über Eck")
+	open = countOpen({
+		"#########",
+		"#P......#",
+		"#..ttt..#",
+		"#..t.t..#",
+		"#..ttt..#",
+		"#.......#",
+		"#########",
+	})
+	Expect.equal(open, 0, "Ring um ein Feld")
+	open = countOpen({
+		"########",
+		"#P.....#",
+		"#..t...#",
+		"#..3...#",
+		"########",
+	})
+	Expect.equal(open, 1, "Gegenprobe: ein hoher Block daneben stört nicht")
+	open = countOpen({
+		"########",
+		"#P.t...#",
+		"#..3...#",
+		"########",
+	})
+	Expect.equal(open, 0, "hoher Block versperrt den Weg außen herum")
+end
+
+tests["Stämme und Büsche: im eigenen Feld, an Größe und Versatz der Requisite"] = function()
+	local config = realConfig()
+	local world = worldConfig()
+	for _, entry in forestLayers() do
+		local level, plan = planFor(entry.layer, entry.level)
+		local cells = cellsByIndex(level)
+		local expected = 0
+		for _, placement in plan.placements do
+			if placement.category ~= "top" and config.props[placement.prop].collider then
+				expected += 1
+				local collider = plan.colliders[expected]
+				local spec = config.props[placement.prop].collider :: DecorRules.ColliderSpec
+				Expect.equal(collider.x, placement.x, "X wie die Requisite")
+				Expect.equal(collider.z, placement.z, "Z wie die Requisite")
+				Expect.near(
+					collider.diameter,
+					spec.diameter * placement.scale,
+					1e-6,
+					"Durchmesser folgt dem Maßstab"
+				)
+			end
+		end
+		Expect.equal(#plan.colliders, expected, entry.level .. ": ein Körper je Baum und Busch")
+
+		for _, collider in plan.colliders do
+			local label = string.format(
+				"%s: %s %d/%d",
+				entry.level,
+				collider.kind,
+				collider.column,
+				collider.row
+			)
+			local index = DecorRules.indexOf(level.width, collider.column, collider.row)
+			local half = world.cellSize / 2
+			local dx = collider.x - (collider.column - (level.width + 1) / 2) * world.cellSize
+			local dz = collider.z - (collider.row - (level.height + 1) / 2) * world.cellSize
+			local onTree = plan.structureStyles[index] == DecorRules.HIDDEN
+			if onTree then
+				local reach = math.max(math.abs(dx), math.abs(dz)) + collider.diameter / 2
+				Expect.truthy(reach <= half + 0.1, label .. " ragt in ein begehbares Feld")
+			end
+			if collider.kind == "tree" then
+				Expect.truthy(onTree, label .. " steht auf einem Baumfeld")
+				Expect.truthy(collider.diameter <= half, label .. " ist höchstens halb so breit")
+				Expect.truthy(
+					collider.height > world.wallHeight + JUMP_STUDS,
+					label .. " ist nicht zu ersteigen"
+				)
+			else
+				Expect.truthy(
+					collider.height + JUMP_STUDS < world.wallHeight,
+					label .. " ist keine Kletterhilfe"
+				)
+				for dRow = -1, 1 do
+					for dColumn = -1, 1 do
+						local column, row = collider.column + dColumn, collider.row + dRow
+						local near = cells[DecorRules.indexOf(level.width, column, row)]
+						Expect.truthy(
+							near == nil or near.kind ~= "block",
+							label .. " steht neben einem Block"
+						)
+					end
+				end
+				if not onTree then
+					-- An der Wand, gegenüber ein freies Feld: Der Weg bleibt mindestens ein Feld breit.
+					local column = collider.column - math.sign(math.round(dx))
+					local row = collider.row - math.sign(math.round(dz))
+					local across = cells[DecorRules.indexOf(level.width, column, row)]
+					Expect.equal(across.kind, "floor", label .. ": Feld gegenüber frei")
+				end
+			end
+		end
+	end
+end
+
+tests["Tritte: jeder Block bekommt genau eine Platte auf seiner Höhe"] = function()
+	local world = worldConfig()
+	for _, entry in forestLayers() do
+		local level, plan = planFor(entry.layer, entry.level)
+		local expected: { [number]: number } = {}
+		for _, cell in level.cells do
+			if cell.kind == "block" then
+				expected[cell.steps] = (expected[cell.steps] or 0) + 1
+			end
+		end
+		local covered: { [number]: number } = {}
+		for _, slab in plan.slabs do
+			if slab.kind == "blockTop" then
+				local steps = math.floor(slab.top / world.stepHeight)
+				local lift = slab.top - steps * world.stepHeight
+				Expect.truthy(lift > 0 and lift < 0.2, "knapp über der Trittfläche")
+				local cells = math.round(slab.sizeX / world.cellSize)
+					* math.round(slab.sizeZ / world.cellSize)
+				covered[steps] = (covered[steps] or 0) + cells
+			end
+		end
+		Expect.deepEqual(covered, expected, entry.level)
+	end
+end
+
+tests["Ufer: Streifen an jeder Wasserkante, Wasser hebt sich vom Boden ab"] = function()
+	local config = realConfig()
+	local world = worldConfig()
+	local level, plan = planFor(7, "wald07_keilersuhle")
+	local cells = cellsByIndex(level)
+	local edges = 0
+	for _, cell in level.cells do
+		if cell.kind == "water" then
+			for _, step in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
+				local index =
+					DecorRules.indexOf(level.width, cell.column + step[1], cell.row + step[2])
+				if cells[index].kind ~= "water" then
+					edges += 1
+				end
+			end
+		end
+	end
+	Expect.truthy(edges > 0, "die Ebene hat Wasser")
+	local covered = 0
+	for _, slab in plan.slabs do
+		if slab.kind == "shore" then
+			covered += math.round(math.max(slab.sizeX, slab.sizeZ) / world.cellSize)
+			Expect.truthy(slab.top > -world.waterSurfaceDrop, "über der Wasserfläche")
+			Expect.truthy(slab.top < 0, "unter der Bodenkante")
+		end
+	end
+	Expect.equal(covered, edges, "Kantenlänge in Feldern")
+
+	for name, decor in config.levels do
+		local water = Color3.fromHex(config.styles[decor.water].color)
+		Expect.truthy(
+			water.G > water.R and water.B > water.R,
+			name .. ": Wasser ist blau bis grün, nicht erdfarben"
+		)
+		Expect.truthy(config.styles[decor.water].transparency < 0.4, name .. ": Wasser deckt genug")
 	end
 end
 

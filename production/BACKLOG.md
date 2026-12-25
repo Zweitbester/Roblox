@@ -595,7 +595,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer (Werte: game-designer)
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 887 bestanden, im Spiel geprüft; CI offen (Push); Handy- und Gamepad-Lage im Playtest T-0032
+- Status: erledigt (CI grün für 169d574, Studio: 887 bestanden); Handy- und Gamepad-Lage im Playtest T-0032
 - Abhängig von: –
 - Ziel: Angelegte Waffe und Rüstung bestimmen Schaden und Schutz. Heute kommt der Waffenschaden aus der Charakterstufe und die Rüstung ist 0 (`CombatRules.playerAttacker`, `playerDefender`); `InventoryService.getEquipment` wird nicht benutzt
 - Akzeptanzkriterien: Schaden und Schutz ändern sich beim An- und Ablegen, Verhalten ohne Ausrüstung festgelegt, Boss-Kalibrierung geprüft, Tests, CI grün
@@ -604,7 +604,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: gameplay-programmer, ui-ux-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 887 bestanden, im Spiel geprüft; CI offen (Push); Handy- und Gamepad-Lage im Playtest T-0032
+- Status: erledigt (CI grün für 169d574, Studio: 887 bestanden); Handy- und Gamepad-Lage im Playtest T-0032
 - Abhängig von: –
 - Ziel: Verbrauchsgegenstände lassen sich im Spiel benutzen (Remote mit Server-Prüfung, Abklingzeit, Bedienung für Touch, Tastatur und Gamepad). Die Boss-Kalibrierung setzt einen Trank alle 30 s voraus
 - Akzeptanzkriterien: Trank heilt, wird verbraucht, Abklingzeit nur vom Server entschieden, Tests, CI grün
@@ -613,7 +613,7 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Agent: ui-ux-designer
 - Meilenstein: Erster Abschnitt
 - Priorität: Muss
-- Status: Studio: 887 bestanden, im Spiel geprüft; CI offen (Push); Handy- und Gamepad-Lage im Playtest T-0032
+- Status: erledigt (CI grün für 169d574, Studio: 887 bestanden); Handy- und Gamepad-Lage im Playtest T-0032
 - Abhängig von: –
 - Ziel: Fenster zum Verteilen freier Statpunkte. Der Server kann es schon (Remote `AllocateStats`), der Client ruft es nie auf
 - Akzeptanzkriterien: Punkte verteilbar mit Vorschau und Bestätigung, Hinweis auf freie Punkte beim Aufstieg, Texte lokalisiert, Touch, Tastatur und Gamepad, CI grün
@@ -644,3 +644,39 @@ Beide Tickets laufen parallel und halten sich an diese Festlegungen:
 - Abhängig von: –
 - Ziel: X und Y lösen Skill 1 und 2 aus und sind zugleich Tasten für Händler, Werkbank, Sammeln (X) und Veredeln (Y). Vermutlich reagieren die Aufforderungen am Gamepad deshalb nicht
 - Akzeptanzkriterien: Alle Aufforderungen am Gamepad bedienbar, kein Skill löst dabei aus, CI grün
+
+### T-0060 – Welt: Baum-Hitboxen, Mauerkronen gesperrt, Wasser erkennbar
+- Agent: systems-programmer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: Studio: 924 bestanden; Wasser und Mauersperre stichprobenweise geprüft, Stamm- und Busch-Hitbox im Playtest; CI offen (Push)
+- Abhängig von: –
+- Ziel: (a) Bäume blockieren nur am Stamm statt mit dem ganzen Feld (8 x 8 Studs), Waldränder bleiben dicht; (b) bepflanzte Blöcke und Deko-Büsche verhalten sich einheitlich und erkennbar; (c) niemand kommt auf Mauern, Bäume oder über das Level; (d) Wasser klar als Wasser erkennbar, Beckenwände geschlossen
+- Akzeptanzkriterien: Alle Pflichtziele jeder Ebene bleiben erreichbar, Tests, in Studio angesehen, CI grün
+
+### T-0061 – Tanne: unterster Fächer teilweise durchsichtig
+- Agent: 3d-artist, Import durch die Hauptsession
+- Meilenstein: Erster Abschnitt
+- Priorität: Soll
+- Status: Studio: importiert (Asset 130369610163530), angesehen; CI offen (Push)
+- Abhängig von: –
+- Ziel: Ursache finden (Flächenausrichtung, fehlende Unterseite), Modell korrigieren, andere Modelle auf denselben Fehler prüfen
+- Akzeptanzkriterien: Tanne aus jedem Winkel geschlossen, in Studio angesehen
+
+### T-0062 – Gegner: Verfolgung, Vorsprünge, Lebensleisten
+- Agent: gameplay-programmer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: Studio: 924 bestanden, Sprung auf 6er-Block geprüft, Leisten per Werte geprüft; Ansicht im Playtest; CI offen (Push)
+- Abhängig von: –
+- Ziel: (a) Gegner verfolgen deutlich weiter als bisher (45 Studs vom Spawnpunkt); (b) Gegner finden Wege um Hindernisse und erklimmen Vorsprünge, die ein Spieler springen kann; (c) Lebensleisten nur in kleinem Umkreis sichtbar, Boss ausgenommen; (d) T-0057 a: Name statt Id in derselben Beschriftung
+- Akzeptanzkriterien: Tests, in Studio geprüft, CI grün
+
+### T-0063 – Wald-Ebenen öffnen, Spawns nach Lebensraum
+- Agent: level-designer
+- Meilenstein: Erster Abschnitt
+- Priorität: Muss
+- Status: Studio: 924 bestanden, alle Gegner vom Start per Pfad erreichbar (10 Ebenen); CI offen (Push); Playtest offen
+- Abhängig von: T-0060, T-0062
+- Ziel (Mensch nach Playtest): alles begehbar (innere Waldwände öffnen), Spawns über die ganze Karte und stimmig nach Lebensraum, Siedlungsgegner nicht im tiefsten Wald, niedrigere Arten auch auf höheren Ebenen
+- Akzeptanzkriterien: `check_levels`, `check_habitats`, `check_colliders`, `check_waldwelt`, `check_balance_data` grün; Welt unter 20 000 Instanzen; Studio-Tests grün; Playtest

@@ -11,12 +11,16 @@
 -- je Ebene ein Unterordner Layer_NN.Decor. Fehlen die Daten oder die Modelle, entfällt nur die Dekoration.
 -- Details: design/tech/architecture.md, Abschnitte „Level-Format und Aufbau“, „Wald-Dekoration“,
 -- „Ebenen im selben Server“.
+-- Sperren nur für Figuren (über Wandkronen, in Büschen; T-0060) liegen in Workspace.LayerEdges (EdgeWalls).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local CrownRules = require(ReplicatedStorage.Shared.CrownRules)
 local DecorRules = require(ReplicatedStorage.Shared.DecorRules)
 local KitMapping = require(ReplicatedStorage.Shared.KitMapping)
+local LevelParser = require(ReplicatedStorage.Shared.LevelParser)
+local EdgeWalls = require(script.Parent.EdgeWalls)
 local ForestDecorator = require(script.Parent.ForestDecorator)
 local GatherNodeBuilder = require(script.Parent.GatherNodeBuilder)
 local KitImporter = require(script.Parent.KitImporter)
@@ -123,6 +127,8 @@ levelRoot.Name = LEVEL_FOLDER_NAME
 local gatherRoot = Instance.new("Folder")
 gatherRoot.Name = GatherNodeBuilder.folderName
 local layerFolders: { [number]: Folder } = {}
+EdgeWalls.setupGroups()
+local characterFolders: { Folder } = {}
 local totalParts, totalSlices = 0, 1
 local sliceStartedAt = os.clock()
 
@@ -147,6 +153,10 @@ for index, number in plan.order do
 			levelName = info.levelName,
 			cellSize = world.cellSize,
 			wallHeight = world.wallHeight,
+			stepHeight = world.stepHeight,
+			waterSurfaceDrop = world.waterSurfaceDrop,
+			treeColliderHeight = world.treeColliderHeight,
+			mergeMaxCells = world.mergeMaxCells,
 			arrivalDistanceCells = plan.config.arrivalDistanceCells,
 			reserved = reservedSpots(npcsRaw, info.entryLayer),
 			available = decor.available,
@@ -159,7 +169,25 @@ for index, number in plan.order do
 		surfaces = if decor ~= nil and decorPlan ~= nil
 			then ForestDecorator.surfaceFunction(decorPlan, decor.surfaces)
 			else nil,
+		omit = if decorPlan ~= nil then ForestDecorator.omitFunction(decorPlan) else nil,
 	})
+
+	-- Wandkronen: auch ohne Dekoration (Testwelt).
+	local isOpen: ((cell: LevelParser.Cell) -> boolean)? = nil
+	if decorPlan ~= nil then
+		local woods: DecorRules.Plan = decorPlan
+		isOpen = function(cell: LevelParser.Cell): boolean
+			return DecorRules.styleFor(woods, cell, "Wall") == DecorRules.HIDDEN
+		end
+	end
+	table.insert(
+		characterFolders,
+		EdgeWalls.buildCrowns(
+			CrownRules.boxes(level, world, isOpen),
+			info.offset,
+			string.format("Crowns_%02d", number)
+		)
+	)
 
 	-- Sammelstellen (Zeichen G): Linie und Stufe zuordnen (T-0036).
 	local gather, gatherError =
@@ -182,11 +210,20 @@ for index, number in plan.order do
 		local decorFolder =
 			ForestDecorator.build(decorPlan, decor.props, decor.surfaces, info.offset, pause)
 		decorFolder.Parent = folder
+		ForestDecorator.buildTrunks(decorPlan, info.offset).Parent = folder
+		table.insert(
+			characterFolders,
+			ForestDecorator.buildBushes(
+				decorPlan,
+				info.offset,
+				string.format("Bushes_%02d", number)
+			)
+		)
 		local added = #decorFolder:GetDescendants() + 1 + stats.surfaceSplits
 		local counts = decorPlan.counts
 		print(
 			string.format(
-				"%s Deko Ebene %d: %d zusätzliche Instanzen (%d Bäume, %d Unterholz, %d auf Wänden, %d Bodendeko, %d Streifen, %d Dachteile, %d durch geteilte Flächen).",
+				"%s Deko Ebene %d: %d zusätzliche Instanzen (%d Bäume, %d Unterholz, %d auf Wänden, %d Bodendeko, %d Streifen, %d Dachteile, %d Tritte und Ufer, %d durch geteilte Flächen).",
 				LOG_PREFIX,
 				number,
 				added,
@@ -196,6 +233,7 @@ for index, number in plan.order do
 				counts.floor or 0,
 				(counts.moss or 0) + (counts.edgeStrip or 0),
 				counts.roof or 0,
+				(counts.blockTop or 0) + (counts.shore or 0),
 				stats.surfaceSplits
 			)
 		)
@@ -251,6 +289,9 @@ for _, oldName in { LEVEL_FOLDER_NAME, GatherNodeBuilder.folderName } do
 end
 levelRoot.Parent = Workspace
 gatherRoot.Parent = Workspace
+for _, folder in characterFolders do
+	folder.Parent = EdgeWalls.folder()
+end
 LayerWorld.publish(layerFolders)
 
 local modeName = if plan.mode == "theme"

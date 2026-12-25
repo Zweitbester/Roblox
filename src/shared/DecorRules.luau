@@ -3,30 +3,40 @@
 -- Flächen wie aussehen und wo welche Requisite steht. Rein und deterministisch: Der Startwert kommt nur aus
 -- Ebene und Feld (hash), zur Laufzeit gibt es keinen Zufall. Daten: data/world/layerDecor.json.
 --
--- Die Regel ändert nie Spielregeln: Wände, Blöcke, Böden und Wasser behalten Größe, Lage und Kollision;
--- nur ihr Aussehen wechselt. Requisiten haben weder Kollision noch Abfragen (src/server/ForestDecorator).
--- Eine Wand wird nur unsichtbar ("hidden"), wenn auf ihrem Feld ein Baum steht.
--- Budget je Ebene, Rangfolge: Bäume auf Wandfeldern, Dächer, Bodendeko (höchstens maxFloorDecor), Bäume auf
--- Flächen, Unterholz, Moos- und Randstreifen. Wird es knapp, dünnt `take` gleichmäßig aus.
+-- Kollision (T-0060, D-0037): Sichtbare Wände, Blöcke, Böden und Wasser behalten Größe, Lage und Kollision,
+-- nur ihr Aussehen wechselt. Auf einem Baumfeld entfällt die Wand (Stil HIDDEN); dort sperrt nur noch ein
+-- Zylinder um den Stamm (plan.colliders). Das gilt nur, wenn man um die Baumgruppe auf den Feldern direkt
+-- daneben herumgehen kann (openTrees). Trennt eine Gruppe zwei Seiten, wird sie zur sichtbaren Wandfläche:
+-- Es gibt also weder neue Abkürzungen noch unsichtbare Wände. Große Büsche am Boden bekommen ebenfalls einen
+-- Zylinder; alle anderen Requisiten bleiben durchlässig (src/server/ForestDecorator).
+-- Platten (plan.slabs): heller Tritt auf jedem begehbaren Block, Uferstreifen um jedes Wasser.
+-- Budget je Ebene, Rangfolge: Platten, Bäume auf Wandfeldern, Dächer, Bodendeko (höchstens maxFloorDecor),
+-- Bäume auf Flächen, Unterholz, Moos- und Randstreifen. Wird es knapp, dünnt `take` gleichmäßig aus.
 --
 -- Arten von Wandfeldern (wallKinds): zuerst die erste passende Zone der Ebene, sonst am Kartenrand `border`,
 -- sonst kleine Gruppen (bis treeGroupMaxCells Felder) "tree", größere Flächen `wall`.
 -- Tests: tests/DecorRules.spec.luau. Details: design/tech/architecture.md, Abschnitt „Wald-Dekoration“.
 
+local CellMerge = require(script.Parent.CellMerge)
 local LayerArrival = require(script.Parent.LayerArrival)
 local LevelParser = require(script.Parent.LevelParser)
+
+-- Zylinder um die Mitte der Requisite, Maße bei Maßstab 1. height fehlt bei Bäumen (Context.treeColliderHeight).
+export type ColliderSpec = { diameter: number, height: number? }
 
 export type PropSpec = {
 	scale: number, -- am Boden bzw. auf dem Wandfeld
 	topScale: number, -- oben auf einer Wandfläche
 	scaleJitter: number, -- Anteil, um den der Maßstab streut (0 bis unter 1)
 	castShadow: boolean,
+	collider: ColliderSpec?, -- nur Bäume und große Büsche
 }
 
 export type Style = {
 	material: string, -- Name aus Enum.Material
 	color: string, -- "#RRGGBB"
 	transparency: number,
+	reflectance: number,
 }
 
 export type Weighted = { name: string, weight: number }
@@ -61,6 +71,8 @@ export type LevelDecor = {
 	block: string,
 	water: string,
 	waterBed: string,
+	shore: string, -- Streifen am Rand der Wasserfläche
+	blockTop: string, -- Tritt auf begehbaren Blöcken
 	arenaFloor: string?, -- Boden der Boss-Arena (Zeichen B); ohne Angabe wie der übrige Boden
 	smallBlockMaxCells: number, -- Block-Gruppen bis zu dieser Größe bekommen smallBlockStyle
 	smallBlockStyle: string?,
@@ -107,6 +119,31 @@ export type Placement = {
 	castShadow: boolean,
 }
 
+-- Senkrechter Zylinder. "tree" hält alles auf und steht auf einem Feld ohne Wand; "bush" nur Figuren.
+export type Collider = {
+	kind: "tree" | "bush",
+	column: number,
+	row: number,
+	x: number, -- Studs relativ zur Levelmitte
+	z: number,
+	diameter: number,
+	height: number, -- ab Bodenoberkante
+}
+
+-- Flache Platte ohne Kollision.
+export type Slab = {
+	kind: "blockTop" | "shore",
+	style: string,
+	column: number, -- linke obere Ecke
+	row: number,
+	x: number, -- Mitte in Studs relativ zur Levelmitte
+	z: number,
+	top: number, -- Y der Oberkante
+	sizeX: number,
+	sizeZ: number,
+	thickness: number,
+}
+
 -- Satteldach über einem Rechteck (Studs relativ zur Levelmitte); der First läuft entlang der längeren Seite.
 export type Roof = {
 	style: string,
@@ -121,13 +158,15 @@ export type Roof = {
 export type Plan = {
 	width: number,
 	floorStyles: { [number]: string }, -- Schlüssel: DecorRules.indexOf
-	structureStyles: { [number]: string }, -- Wände und Blöcke; HIDDEN = unsichtbar
+	structureStyles: { [number]: string }, -- Wände und Blöcke; HIDDEN = Baumfeld, dort steht keine Wand
 	waterStyle: string,
 	waterBedStyle: string,
 	placements: { Placement },
 	roofs: { Roof },
-	counts: { [string]: number }, -- je Kategorie, "roof" = Dachteile
-	instances: number, -- Requisiten plus Dachteile
+	colliders: { Collider }, -- zählen nicht zum Budget der Dekoration
+	slabs: { Slab },
+	counts: { [string]: number }, -- je Kategorie, "roof" = Dachteile, "blockTop" und "shore" = Platten
+	instances: number, -- Requisiten, Dachteile und Platten
 }
 
 export type Context = {
@@ -135,6 +174,10 @@ export type Context = {
 	levelName: string,
 	cellSize: number,
 	wallHeight: number,
+	stepHeight: number,
+	waterSurfaceDrop: number,
+	treeColliderHeight: number,
+	mergeMaxCells: number,
 	arrivalDistanceCells: number,
 	reserved: { { column: number, row: number } }, -- Händler und Werkbänke
 	available: { [string]: boolean }, -- vorhandene Modelle
@@ -158,6 +201,10 @@ local SALT_EDGE = 30 -- bis 33
 local SALT_SCATTER = 100 -- plus Nummer der Regel
 
 local NEIGHBOURS = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } -- N, S, W, O
+-- Mit Diagonalen: Bäume über Eck zählen zur selben Gruppe.
+local AROUND =
+	{ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }
+local DETOUR_MAX_STEPS = 1 -- höhere Blöcke zählen beim Weg um eine Baumgruppe nicht als Weg
 
 local SHAPE_KEYS = {
 	"treeJitterStuds",
@@ -169,6 +216,12 @@ local SHAPE_KEYS = {
 	"edgeStripOffsetStuds",
 	"roofHeightStuds",
 	"roofOverhangStuds",
+	"blockTopThicknessStuds",
+	"blockTopOverhangStuds",
+	"blockTopLiftStuds",
+	"shoreWidthStuds",
+	"shoreThicknessStuds",
+	"shoreLiftStuds",
 }
 
 -- Zeichen mit eigenem Sperrradius für die Bodendeko (Schlüssel in keepOutCells).
@@ -277,11 +330,21 @@ local function parseConfig(raw: any): Config
 		local jitter = numberOf(entry, "scaleJitter", where)
 		need(jitter < 1, where .. ".scaleJitter muss unter 1 liegen")
 		need(type(entry.castShadow) == "boolean", where .. ".castShadow muss true oder false sein")
+		local collider: ColliderSpec? = nil
+		if entry.collider ~= nil then
+			local height = entry.collider.height
+			need(height == nil or isNumber(height), where .. ".collider.height muss eine Zahl sein")
+			collider = {
+				diameter = numberOf(entry.collider, "diameter", where .. ".collider"),
+				height = height,
+			}
+		end
 		props[name] = {
 			scale = numberOf(entry, "scale", where),
 			topScale = numberOf(entry, "topScale", where),
 			scaleJitter = jitter,
 			castShadow = entry.castShadow,
+			collider = collider,
 		}
 	end
 
@@ -299,6 +362,7 @@ local function parseConfig(raw: any): Config
 			material = entry.material,
 			color = entry.color,
 			transparency = if isNumber(entry.transparency) then entry.transparency else 0,
+			reflectance = if isNumber(entry.reflectance) then entry.reflectance else 0,
 		}
 	end
 
@@ -331,7 +395,7 @@ local function parseConfig(raw: any): Config
 	for name, entry in raw.levels do
 		local where = "levels." .. name
 		need(type(entry) == "table", where .. " muss ein Objekt sein")
-		for _, key in { "floor", "block", "water", "waterBed" } do
+		for _, key in { "floor", "block", "water", "waterBed", "shore", "blockTop" } do
 			need(styles[entry[key]] ~= nil, where .. "." .. key .. " ist unbekannt")
 		end
 		need(
@@ -362,11 +426,28 @@ local function parseConfig(raw: any): Config
 			)
 			table.insert(scatter, { prop = rule.prop, share = rule.share, place = rule.place })
 		end
+		local trees = weightedList(entry.trees, props, where .. ".trees")
+		for _, tree in trees do
+			need(
+				props[tree.name].collider ~= nil,
+				"props." .. tree.name .. ".collider fehlt (Baum)"
+			)
+		end
+		local bushes = weightedList(entry.bushes, props, where .. ".bushes")
+		for _, bush in bushes do
+			local collider = props[bush.name].collider
+			need(
+				collider ~= nil and collider.height ~= nil,
+				"props." .. bush.name .. ".collider mit height fehlt (Busch)"
+			)
+		end
 		levels[name] = {
 			floor = entry.floor,
 			block = entry.block,
 			water = entry.water,
 			waterBed = entry.waterBed,
+			shore = entry.shore,
+			blockTop = entry.blockTop,
 			arenaFloor = entry.arenaFloor,
 			smallBlockMaxCells = if small ~= nil
 				then numberOf(small, "maxCells", where .. ".smallBlock")
@@ -376,8 +457,8 @@ local function parseConfig(raw: any): Config
 			border = entry.border,
 			treeGroupMaxCells = numberOf(entry, "treeGroupMaxCells", where),
 			underbrushShare = numberOf(entry, "underbrushShare", where),
-			trees = weightedList(entry.trees, props, where .. ".trees"),
-			bushes = weightedList(entry.bushes, props, where .. ".bushes"),
+			trees = trees,
+			bushes = bushes,
 			scatter = scatter,
 			zones = zoneList(entry.zones, "kind", wallKinds, where .. ".zones"),
 			floorZones = zoneList(entry.floorZones, "style", styles, where .. ".floorZones"),
@@ -500,6 +581,90 @@ local function take(candidates: { Candidate }, limit: number): { Placement }
 	return result
 end
 
+-- Zusammenhängende Gruppen in einer Feldmenge (Schlüssel: indexOf), in fester Reihenfolge.
+local function connected(
+	cells: { LevelParser.Cell },
+	width: number,
+	steps: { { number } }
+): { { LevelParser.Cell } }
+	local waiting: { [number]: LevelParser.Cell } = {}
+	for _, cell in cells do
+		waiting[DecorRules.indexOf(width, cell.column, cell.row)] = cell
+	end
+	local groups: { { LevelParser.Cell } } = {}
+	for _, first in cells do
+		local start = DecorRules.indexOf(width, first.column, first.row)
+		if waiting[start] == nil then
+			continue
+		end
+		waiting[start] = nil
+		local group = { first }
+		local position = 1
+		while position <= #group do
+			local cell = group[position]
+			position += 1
+			for _, step in steps do
+				local column, row = cell.column + step[1], cell.row + step[2]
+				if column < 1 or column > width then
+					continue
+				end
+				local index = DecorRules.indexOf(width, column, row)
+				local neighbour = waiting[index]
+				if neighbour ~= nil then
+					waiting[index] = nil
+					table.insert(group, neighbour)
+				end
+			end
+		end
+		table.insert(groups, group)
+	end
+	return groups
+end
+
+-- Welche Baumfelder (Schlüssel: indexOf) nur am Stamm sperren dürfen. Je Gruppe (auch über Eck): Die
+-- begehbaren Felder rundherum müssen untereinander zusammenhängen. Dann kommt man ohnehin außen herum, und die
+-- Lücken zwischen den Stämmen öffnen keinen neuen Bereich. Sonst trennt die Gruppe zwei Seiten und bleibt zu.
+function DecorRules.openTrees(
+	level: LevelParser.Level,
+	trees: { LevelParser.Cell }
+): { [number]: boolean }
+	local width = level.width
+	local byIndex: { [number]: LevelParser.Cell } = {}
+	for _, cell in level.cells do
+		byIndex[DecorRules.indexOf(width, cell.column, cell.row)] = cell
+	end
+	local open: { [number]: boolean } = {}
+	for _, group in connected(trees, width, AROUND) do
+		local ring: { LevelParser.Cell } = {}
+		local seen: { [number]: boolean } = {}
+		for _, tree in group do
+			for _, step in AROUND do
+				local column, row = tree.column + step[1], tree.row + step[2]
+				if column < 1 or column > width then
+					continue
+				end
+				local index = DecorRules.indexOf(width, column, row)
+				local cell = byIndex[index]
+				if
+					cell ~= nil
+					and not seen[index]
+					and cell.kind ~= "wall"
+					and cell.steps <= DETOUR_MAX_STEPS
+				then
+					seen[index] = true
+					table.insert(ring, cell)
+				end
+			end
+		end
+		if #connected(ring, width, NEIGHBOURS) <= 1 then
+			for _, tree in group do
+				open[DecorRules.indexOf(width, tree.column, tree.row)] = true
+			end
+		end
+	end
+	return open
+end
+
 -- Baut den Plan für ein Level. Fehlt das Level in den Daten oder gibt es kein einziges Modell: nil (dann
 -- bleibt alles wie ohne Dekoration).
 function DecorRules.plan(level: LevelParser.Level, config: Config, context: Context): Plan?
@@ -549,13 +714,34 @@ function DecorRules.plan(level: LevelParser.Level, config: Config, context: Cont
 		waterBedStyle = decor.waterBed,
 		placements = {},
 		roofs = {},
+		colliders = {},
+		slabs = {},
 		counts = {},
 		instances = 0,
 	}
 
+	local function addCollider(placement: Placement)
+		local spec = config.props[placement.prop].collider
+		if spec == nil or placement.category == "top" then
+			return
+		end
+		local isTree = placement.category == "tree"
+		table.insert(plan.colliders, {
+			kind = (if isTree then "tree" else "bush") :: "tree" | "bush",
+			column = placement.column,
+			row = placement.row,
+			x = placement.x,
+			z = placement.z,
+			diameter = spec.diameter * placement.scale,
+			height = if isTree or spec.height == nil
+				then context.treeColliderHeight
+				else spec.height * placement.scale,
+		})
+	end
 	local function add(list: { Placement })
 		for _, placement in list do
 			table.insert(plan.placements, placement)
+			addCollider(placement)
 			plan.counts[placement.category] = (plan.counts[placement.category] or 0) + 1
 			plan.instances += 1
 		end
@@ -628,6 +814,62 @@ function DecorRules.plan(level: LevelParser.Level, config: Config, context: Cont
 		end
 	end
 
+	-- Platten: Tritte auf Blöcken, Ufer -------------------------------------------------------------------------
+	local function addSlab(slab: Slab)
+		table.insert(plan.slabs, slab)
+		plan.counts[slab.kind] = (plan.counts[slab.kind] or 0) + 1
+		plan.instances += 1
+	end
+	local blockItems: { CellMerge.Item } = {}
+	for _, cell in blocks do
+		table.insert(
+			blockItems,
+			{ column = cell.column, row = cell.row, key = tostring(cell.steps) }
+		)
+	end
+	for _, rect in CellMerge.merge(blockItems, context.mergeMaxCells) do
+		local overhang = shape.blockTopOverhangStuds * 2
+		addSlab({
+			kind = "blockTop",
+			style = decor.blockTop,
+			column = rect.column,
+			row = rect.row,
+			x = centerX(rect.column + (rect.width - 1) / 2),
+			z = centerZ(rect.row + (rect.depth - 1) / 2),
+			top = (tonumber(rect.key) :: number) * context.stepHeight + shape.blockTopLiftStuds,
+			sizeX = rect.width * cellSize + overhang,
+			sizeZ = rect.depth * cellSize + overhang,
+			thickness = shape.blockTopThicknessStuds,
+		})
+	end
+	for _, step in NEIGHBOURS do
+		local dColumn, dRow = step[1], step[2]
+		local edges: { CellMerge.Item } = {}
+		for _, cell in level.cells do
+			local beside = cellAt(cell.column + dColumn, cell.row + dRow)
+			if cell.kind == "water" and (beside == nil or beside.kind ~= "water") then
+				-- Eigener Schlüssel je Linie: Es entstehen nur Streifen, nie Flächen.
+				local line = if dColumn == 0 then cell.row else cell.column
+				table.insert(edges, { column = cell.column, row = cell.row, key = tostring(line) })
+			end
+		end
+		local inset = (cellSize - shape.shoreWidthStuds) / 2
+		for _, rect in CellMerge.merge(edges, context.mergeMaxCells) do
+			addSlab({
+				kind = "shore",
+				style = decor.shore,
+				column = rect.column,
+				row = rect.row,
+				x = centerX(rect.column + (rect.width - 1) / 2) + dColumn * inset,
+				z = centerZ(rect.row + (rect.depth - 1) / 2) + dRow * inset,
+				top = shape.shoreLiftStuds - context.waterSurfaceDrop,
+				sizeX = if dColumn == 0 then rect.width * cellSize else shape.shoreWidthStuds,
+				sizeZ = if dColumn == 0 then shape.shoreWidthStuds else rect.depth * cellSize,
+				thickness = shape.shoreThicknessStuds,
+			})
+		end
+	end
+
 	-- Wandarten ----------------------------------------------------------------------------------------------
 	local kindOf: { [number]: string } = {}
 	local loose: { LevelParser.Cell } = {}
@@ -649,7 +891,7 @@ function DecorRules.plan(level: LevelParser.Level, config: Config, context: Cont
 		end
 	end
 
-	-- Bäume auf Wandfeldern: Pflicht für jede unsichtbare Wand. Ohne Modell oder über dem Budget bleibt
+	-- Bäume auf Wandfeldern. Ohne Modell, über dem Budget oder in einer trennenden Gruppe (openTrees) bleibt
 	-- das Feld eine sichtbare Fläche der Art `wall`.
 	local treeCells: { Candidate } = {}
 	for _, cell in walls do
@@ -673,7 +915,18 @@ function DecorRules.plan(level: LevelParser.Level, config: Config, context: Cont
 			end
 		end
 	end
-	local trees = take(treeCells, remaining())
+	local affordable = take(treeCells, remaining())
+	local wooded: { LevelParser.Cell } = {}
+	for _, tree in affordable do
+		table.insert(wooded, byIndex[indexOf(tree.column, tree.row)])
+	end
+	local passable = DecorRules.openTrees(level, wooded)
+	local trees: { Placement } = {}
+	for _, tree in affordable do
+		if passable[indexOf(tree.column, tree.row)] then
+			table.insert(trees, tree)
+		end
+	end
 	add(trees)
 	for _, tree in trees do
 		plan.structureStyles[indexOf(tree.column, tree.row)] = DecorRules.HIDDEN
@@ -753,6 +1006,17 @@ function DecorRules.plan(level: LevelParser.Level, config: Config, context: Cont
 		return cell ~= nil and cell.kind == "floor"
 	end
 
+	-- Block auf einem der acht Nachbarfelder: Dort wäre ein fester Busch eine Kletterhilfe.
+	local function besideBlock(column: number, row: number): boolean
+		for _, step in AROUND do
+			local cell = cellAt(column + step[1], row + step[2])
+			if cell ~= nil and cell.kind == "block" then
+				return true
+			end
+		end
+		return false
+	end
+
 	-- Freie Felder am Stück durch dieses Feld entlang einer Achse, höchstens BIG_WIDTH je Seite gezählt.
 	local function freeSpan(column: number, row: number, dColumn: number, dRow: number): number
 		local span = 1
@@ -769,9 +1033,18 @@ function DecorRules.plan(level: LevelParser.Level, config: Config, context: Cont
 		return span
 	end
 
-	-- Versatz und Drehung je Platzierungsart; nil: das Feld eignet sich nicht.
-	local function spotFor(cell: LevelParser.Cell, place: Placing): (number?, number?, number?)
+	-- Versatz und Drehung je Platzierungsart; nil: das Feld eignet sich nicht. solid: Die Requisite sperrt
+	-- Figuren und steht deshalb nur an einer Wand mit freiem Feld gegenüber (nie in einem ein Feld breiten
+	-- Gang) und nie neben einem Block.
+	local function spotFor(
+		cell: LevelParser.Cell,
+		place: Placing,
+		solid: boolean
+	): (number?, number?, number?)
 		local column, row = cell.column, cell.row
+		if solid and (place == "free" or besideBlock(column, row)) then
+			return nil, nil, nil
+		end
 		if place == "free" then
 			local studs = shape.floorJitterStuds
 			return jitterOf(cell, SALT_SHIFT_X, studs),
@@ -787,7 +1060,10 @@ function DecorRules.plan(level: LevelParser.Level, config: Config, context: Cont
 		end
 		for _, step in NEIGHBOURS do
 			local dColumn, dRow = step[1], step[2]
-			if not isObstacle(column + dColumn, row + dRow) then
+			if
+				not isObstacle(column + dColumn, row + dRow)
+				or (solid and not isFree(column - dColumn, row - dRow))
+			then
 				continue
 			end
 			local shift = if place == "big" then shape.bigShiftStuds else shape.edgeShiftStuds
@@ -812,7 +1088,7 @@ function DecorRules.plan(level: LevelParser.Level, config: Config, context: Cont
 			if value >= rule.share or not available[rule.prop] then
 				continue
 			end
-			local dx, dz, yaw = spotFor(cell, rule.place)
+			local dx, dz, yaw = spotFor(cell, rule.place, config.props[rule.prop].collider ~= nil)
 			if dx ~= nil and dz ~= nil and yaw ~= nil then
 				table.insert(floorCandidates, {
 					order = roll(cell.column, cell.row, SALT_PICK),
@@ -867,12 +1143,12 @@ function DecorRules.plan(level: LevelParser.Level, config: Config, context: Cont
 	end
 	add(take(tops, remaining()))
 
-	-- Unterholz: am begehbaren Rand eines Baumfelds, damit die gesperrte Fläche sichtbar bleibt.
+	-- Unterholz: neben dem Stamm auf der begehbaren Seite; auch der feste Kern bleibt im Baumfeld.
 	local underbrush: { Candidate } = {}
 	for _, tree in trees do
 		local column, row = tree.column, tree.row
 		local value = roll(column, row, SALT_UNDERBRUSH)
-		if value >= decor.underbrushShare then
+		if value >= decor.underbrushShare or besideBlock(column, row) then
 			continue
 		end
 		local prop = pick(decor.bushes, available, roll(column, row, SALT_UNDERBRUSH + SALT_PICK))

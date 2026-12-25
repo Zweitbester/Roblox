@@ -16,7 +16,13 @@
     "mossInsetStuds": 0.6,
     "edgeStripOffsetStuds": 0.6,
     "roofHeightStuds": 4,
-    "roofOverhangStuds": 0.8
+    "roofOverhangStuds": 0.8,
+    "blockTopThicknessStuds": 0.4,
+    "blockTopOverhangStuds": 0.15,
+    "blockTopLiftStuds": 0.05,
+    "shoreWidthStuds": 0.8,
+    "shoreThicknessStuds": 0.12,
+    "shoreLiftStuds": 0.06
   },
   "strips": {
     "moss": "WallMossStrip",
@@ -38,11 +44,11 @@
     "npc": 2
   },
   "props": {
-    "TreeOak1": { "scale": 1.35, "topScale": 1.05, "scaleJitter": 0.08, "castShadow": true },
-    "TreeOak2": { "scale": 1.15, "topScale": 0.9, "scaleJitter": 0.08, "castShadow": true },
-    "TreePine": { "scale": 1.35, "topScale": 1.05, "scaleJitter": 0.1, "castShadow": true },
-    "Bush1": { "scale": 1.5, "topScale": 1.4, "scaleJitter": 0.15, "castShadow": false },
-    "Bush2": { "scale": 1.5, "topScale": 1.4, "scaleJitter": 0.15, "castShadow": false },
+    "TreeOak1": { "collider": { "diameter": 1.8 }, "scale": 1.35, "topScale": 1.05, "scaleJitter": 0.08, "castShadow": true },
+    "TreeOak2": { "collider": { "diameter": 1.4 }, "scale": 1.15, "topScale": 0.9, "scaleJitter": 0.08, "castShadow": true },
+    "TreePine": { "collider": { "diameter": 2.2 }, "scale": 1.35, "topScale": 1.05, "scaleJitter": 0.1, "castShadow": true },
+    "Bush1": { "scale": 1.5, "topScale": 1.4, "scaleJitter": 0.15, "castShadow": false, "collider": { "diameter": 2.4, "height": 1.8 } },
+    "Bush2": { "scale": 1.5, "topScale": 1.4, "scaleJitter": 0.15, "castShadow": false, "collider": { "diameter": 2.0, "height": 1.6 } },
     "GrassTuft": { "scale": 1, "topScale": 1, "scaleJitter": 0.25, "castShadow": false },
     "Mushrooms": { "scale": 0.9, "topScale": 0.9, "scaleJitter": 0.3, "castShadow": false },
     "Rock1": { "scale": 1, "topScale": 1, "scaleJitter": 0.2, "castShadow": false },
@@ -76,8 +82,12 @@
     "roots": { "material": "Wood", "color": "#4E3A26" },
     "tent": { "material": "Fabric", "color": "#C2A873" },
     "cap": { "material": "SmoothPlastic", "color": "#C9553D" },
-    "water": { "material": "Glass", "color": "#4C8FA0", "transparency": 0.35 },
-    "mudWater": { "material": "Mud", "color": "#6B5234", "transparency": 0.1 },
+    "water": { "material": "SmoothPlastic", "color": "#2F86B8", "transparency": 0.25, "reflectance": 0.1 },
+    "mudWater": { "material": "SmoothPlastic", "color": "#3F7568", "transparency": 0.2, "reflectance": 0.1 },
+    "foam": { "material": "SmoothPlastic", "color": "#DDF1F2" },
+    "foamMud": { "material": "SmoothPlastic", "color": "#B4C2A4" },
+    "tread": { "material": "Ground", "color": "#C9AE78" },
+    "treadDeck": { "material": "WoodPlanks", "color": "#D2AE74" },
     "sandBed": { "material": "Sand", "color": "#A89468" },
     "mudBed": { "material": "Mud", "color": "#4A3A26" }
   },
@@ -98,12 +108,14 @@
     "wald01_lindenrast": {
       "floor": "grass",
       "block": "earth",
+      "blockTop": "tread",
       "water": "water",
+      "shore": "foam",
       "waterBed": "sandBed",
       "wall": "forest",
       "border": "forest",
       "treeGroupMaxCells": 8,
-      "underbrushShare": 0.55,
+      "underbrushShare": 0.4,
       "trees": [["TreeOak1", 5], ["TreeOak2", 3], ["TreePine", 1]],
       "bushes": [["Bush1", 2], ["Bush2", 1]],
       "scatter": [
@@ -137,13 +149,15 @@
     },
     "wald02_birkenallee": {
       "floor": "grassLight",
-      "block": "earth",
+      "block": "rock",
+      "blockTop": "tread",
       "water": "water",
+      "shore": "foam",
       "waterBed": "sandBed",
       "wall": "forestLight",
       "border": "forestLight",
       "treeGroupMaxCells": 20,
-      "underbrushShare": 0.4,
+      "underbrushShare": 0.2,
       "trees": [["TreeOak2", 6], ["TreeOak1", 1]],
       "bushes": [["Bush1", 3], ["Bush2", 1]],
       "scatter": [
@@ -152,7 +166,7 @@
         { "prop": "FallenLog", "share": 0.02, "place": "big" },
         { "prop": "Rock1", "share": 0.02, "place": "big" }
       ],
-      "zones": [{ "kind": "rock", "c0": 27, "r0": 52, "c1": 34, "r1": 57 }],
+      "zones": [],
       "floorZones": [{ "style": "earth", "c0": 1, "r0": 31, "c1": 64, "r1": 34 }],
       "clear": [{ "c0": 1, "r0": 31, "c1": 64, "r1": 34 }]
     },
@@ -160,12 +174,14 @@
       "floor": "grassShade",
       "block": "earth",
       "smallBlock": { "maxCells": 4, "style": "cap" },
+      "blockTop": "tread",
       "water": "water",
+      "shore": "foam",
       "waterBed": "sandBed",
       "wall": "forest",
       "border": "forest",
       "treeGroupMaxCells": 20,
-      "underbrushShare": 0.35,
+      "underbrushShare": 0.2,
       "trees": [["TreeOak1", 3], ["TreePine", 2]],
       "bushes": [["Bush1", 1], ["Bush2", 1]],
       "scatter": [
@@ -183,20 +199,26 @@
         { "kind": "house", "c0": 31, "r0": 41, "c1": 35, "r1": 43 },
         { "kind": "house", "c0": 38, "r0": 39, "c1": 41, "r1": 41 },
         { "kind": "house", "c0": 29, "r0": 29, "c1": 30, "r1": 30 },
-        { "kind": "house", "c0": 36, "r0": 37, "c1": 37, "r1": 38 }
+        { "kind": "house", "c0": 36, "r0": 37, "c1": 37, "r1": 38 },
+        { "kind": "tent", "c0": 49, "r0": 46, "c1": 50, "r1": 47 },
+        { "kind": "tent", "c0": 55, "r0": 46, "c1": 56, "r1": 47 },
+        { "kind": "tent", "c0": 49, "r0": 54, "c1": 50, "r1": 55 },
+        { "kind": "tent", "c0": 55, "r0": 54, "c1": 56, "r1": 55 }
       ],
       "floorZones": [{ "style": "earth", "column": 33, "row": 33, "radius": 11 }],
       "clear": [{ "column": 33, "row": 33, "radius": 11 }]
     },
     "wald04_raeuberschlucht": {
-      "floor": "gravel",
+      "floor": "grassShade",
       "block": "rock",
+      "blockTop": "tread",
       "water": "water",
+      "shore": "foam",
       "waterBed": "sandBed",
       "wall": "rock",
       "border": "rock",
-      "treeGroupMaxCells": 0,
-      "underbrushShare": 0,
+      "treeGroupMaxCells": 8,
+      "underbrushShare": 0.12,
       "trees": [["TreePine", 4], ["TreeOak2", 1]],
       "bushes": [["Bush1", 1]],
       "scatter": [
@@ -213,17 +235,27 @@
         { "kind": "tent", "c0": 52, "r0": 39, "c1": 54, "r1": 41 },
         { "kind": "tent", "c0": 45, "r0": 25, "c1": 47, "r1": 26 }
       ],
-      "floorZones": [],
+      "floorZones": [
+        { "style": "gravel", "c0": 2, "r0": 6, "c1": 23, "r1": 11 },
+        { "style": "gravel", "c0": 20, "r0": 6, "c1": 25, "r1": 33 },
+        { "style": "gravel", "c0": 20, "r0": 28, "c1": 37, "r1": 33 },
+        { "style": "gravel", "c0": 35, "r0": 25, "c1": 55, "r1": 43 },
+        { "style": "gravel", "c0": 53, "r0": 32, "c1": 63, "r1": 37 },
+        { "style": "gravel", "c0": 58, "r0": 37, "c1": 63, "r1": 54 },
+        { "style": "gravel", "c0": 51, "r0": 49, "c1": 63, "r1": 56 }
+      ],
       "clear": []
     },
     "wald05_dornenhecken": {
       "floor": "grass",
-      "block": "earth",
+      "block": "hedge",
+      "blockTop": "leavesLight",
       "water": "water",
+      "shore": "foam",
       "waterBed": "sandBed",
       "wall": "hedge",
       "border": "hedge",
-      "treeGroupMaxCells": 0,
+      "treeGroupMaxCells": 8,
       "underbrushShare": 0,
       "trees": [["TreeOak1", 1]],
       "bushes": [["Bush2", 3], ["Bush1", 1]],
@@ -240,12 +272,14 @@
     "wald06_nachtforst": {
       "floor": "grassDark",
       "block": "earthDark",
+      "blockTop": "tread",
       "water": "water",
+      "shore": "foam",
       "waterBed": "mudBed",
       "wall": "forestDark",
       "border": "forestDark",
       "treeGroupMaxCells": 20,
-      "underbrushShare": 0.45,
+      "underbrushShare": 0.2,
       "trees": [["TreePine", 5], ["TreeOak2", 2], ["TreeOak1", 1]],
       "bushes": [["Bush1", 1], ["Bush2", 1]],
       "scatter": [
@@ -261,12 +295,14 @@
     "wald07_keilersuhle": {
       "floor": "grassShade",
       "block": "earthDark",
+      "blockTop": "tread",
       "water": "mudWater",
+      "shore": "foamMud",
       "waterBed": "mudBed",
       "wall": "forest",
       "border": "forest",
       "treeGroupMaxCells": 20,
-      "underbrushShare": 0.5,
+      "underbrushShare": 0.25,
       "trees": [["TreePine", 2], ["TreeOak1", 2]],
       "bushes": [["Bush1", 1], ["Bush2", 1]],
       "scatter": [
@@ -282,14 +318,16 @@
     },
     "wald08_hexenhain": {
       "floor": "grassHex",
-      "block": "earth",
+      "block": "rock",
       "smallBlock": { "maxCells": 1, "style": "rock" },
+      "blockTop": "tread",
       "water": "water",
+      "shore": "foam",
       "waterBed": "sandBed",
       "wall": "forest",
       "border": "forest",
       "treeGroupMaxCells": 20,
-      "underbrushShare": 0.45,
+      "underbrushShare": 0.22,
       "trees": [["TreeOak2", 3], ["TreePine", 2], ["TreeOak1", 1]],
       "bushes": [["Bush1", 1], ["Bush2", 2]],
       "scatter": [
@@ -305,21 +343,22 @@
         { "kind": "house", "c0": 21, "r0": 25, "c1": 23, "r1": 27 },
         { "kind": "house", "c0": 21, "r0": 39, "c1": 23, "r1": 41 },
         { "kind": "house", "c0": 7, "r0": 29, "c1": 9, "r1": 31 },
-        { "kind": "house", "c0": 7, "r0": 36, "c1": 9, "r1": 38 },
-        { "kind": "rock", "column": 45, "row": 33, "radius": 18.8 }
+        { "kind": "house", "c0": 7, "r0": 36, "c1": 9, "r1": 38 }
       ],
       "floorZones": [{ "style": "earthDark", "column": 45, "row": 33, "radius": 18.8 }],
       "clear": []
     },
     "wald09_wipfelweg": {
-      "floor": "deck",
-      "block": "deck",
+      "floor": "grassShade",
+      "block": "leaves",
+      "blockTop": "leavesLight",
       "water": "water",
+      "shore": "foam",
       "waterBed": "sandBed",
       "wall": "canopy",
       "border": "canopy",
-      "treeGroupMaxCells": 0,
-      "underbrushShare": 0.2,
+      "treeGroupMaxCells": 8,
+      "underbrushShare": 0.12,
       "trees": [["TreeOak1", 3], ["TreeOak2", 2], ["TreePine", 1]],
       "bushes": [["Bush1", 1], ["Bush2", 1]],
       "scatter": [
@@ -328,20 +367,42 @@
         { "prop": "Mushrooms", "share": 0.01, "place": "free" },
         { "prop": "Stump", "share": 0.03, "place": "big" }
       ],
-      "zones": [{ "kind": "tree", "c0": 53, "r0": 11, "c1": 55, "r1": 14 }],
-      "floorZones": [],
+      "zones": [
+        { "kind": "tree", "c0": 53, "r0": 11, "c1": 55, "r1": 14 },
+        { "kind": "tent", "c0": 29, "r0": 45, "c1": 30, "r1": 46 },
+        { "kind": "tent", "c0": 37, "r0": 55, "c1": 38, "r1": 56 },
+        { "kind": "tent", "c0": 58, "r0": 45, "c1": 59, "r1": 46 },
+        { "kind": "tent", "c0": 49, "r0": 56, "c1": 50, "r1": 57 }
+      ],
+      "floorZones": [
+        { "style": "deck", "c0": 2, "r0": 29, "c1": 9, "r1": 37 },
+        { "style": "deck", "c0": 10, "r0": 29, "c1": 19, "r1": 36 },
+        { "style": "deck", "c0": 20, "r0": 31, "c1": 28, "r1": 33 },
+        { "style": "deck", "c0": 29, "r0": 29, "c1": 37, "r1": 36 },
+        { "style": "deck", "c0": 32, "r0": 19, "c1": 34, "r1": 28 },
+        { "style": "deck", "c0": 29, "r0": 9, "c1": 38, "r1": 18 },
+        { "style": "deck", "c0": 39, "r0": 12, "c1": 48, "r1": 14 },
+        { "style": "deck", "c0": 49, "r0": 7, "c1": 59, "r1": 18 },
+        { "style": "deck", "c0": 32, "r0": 37, "c1": 34, "r1": 44 },
+        { "style": "deck", "c0": 29, "r0": 45, "c1": 38, "r1": 56 },
+        { "style": "deck", "c0": 39, "r0": 49, "c1": 48, "r1": 51 },
+        { "style": "deck", "c0": 49, "r0": 45, "c1": 59, "r1": 57 },
+        { "style": "deck", "c0": 60, "r0": 48, "c1": 63, "r1": 51 }
+      ],
       "clear": []
     },
     "wald10_eichenthron": {
       "floor": "grassShade",
       "arenaFloor": "arenaEarth",
       "block": "earthDark",
+      "blockTop": "tread",
       "water": "water",
+      "shore": "foam",
       "waterBed": "sandBed",
       "wall": "forest",
       "border": "forest",
       "treeGroupMaxCells": 8,
-      "underbrushShare": 0.5,
+      "underbrushShare": 0.25,
       "trees": [["TreeOak1", 6], ["TreeOak2", 2]],
       "bushes": [["Bush1", 1], ["Bush2", 1]],
       "scatter": [
@@ -353,8 +414,8 @@
       ],
       "zones": [
         { "kind": "roots", "column": 33, "row": 23, "radius": 13 },
-        { "kind": "roots", "c0": 2, "r0": 36, "c1": 63, "r1": 37 },
-        { "kind": "roots", "c0": 2, "r0": 2, "c1": 63, "r1": 4 }
+        { "kind": "roots", "c0": 30, "r0": 2, "c1": 30, "r1": 12 },
+        { "kind": "roots", "c0": 35, "r0": 2, "c1": 35, "r1": 12 }
       ],
       "floorZones": [],
       "clear": [{ "column": 33, "row": 23, "radius": 13 }]

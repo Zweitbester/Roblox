@@ -24,6 +24,7 @@ local TEXT_FILES = {
 	"classSkills",
 	"stats",
 	"consumables",
+	"server", -- Name der Übungspuppe (Lebensleiste, T-0062)
 }
 local localizationFolder = ReplicatedStorage:WaitForChild("Data"):WaitForChild("localization")
 local textTables: { any } = {}

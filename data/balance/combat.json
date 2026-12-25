@@ -45,7 +45,7 @@
   "monster": {
     "aggroRange": 20,
     "attackRange": 6,
-    "leashDistance": 45,
+    "leashDistance": 90,
     "attackIntervalSeconds": 1.5,
     "moveSpeed": 12,
     "bodyRadius": 2,
@@ -62,6 +62,13 @@
     "interruptLockSeconds": 3,
     "bodyHeight": 5,
     "bodyWidth": 3
+  },
+  "healthBar": {
+    "radiusStuds": 40,
+    "engagedRadiusStuds": 90,
+    "engagedSeconds": 6,
+    "bossRadiusStuds": 160,
+    "maxCameraStuds": 250
   },
   "dummies": [
     { "x": -36, "z": -20, "level": 1, "elite": false },

@@ -114,6 +114,79 @@ def _rot(deg):
     return out
 
 
+# ------------------------------------------------------------------ Flächenrichtung
+def _shells(points, indices) -> list[dict]:
+    """Zerlegt ein Mesh in zusammenhängende Teile (gemeinsame Eckpunkte) und misst je Teil die Richtung.
+
+    Roblox zeigt nur Vorderseiten. Ein Teil ist richtig herum, wenn es geschlossen ist, benachbarte Flächen
+    jede gemeinsame Kante gegenläufig durchlaufen und das Volumen mit Vorzeichen positiv ist. Selbstdurch-
+    dringungen innerhalb eines Teils (verdrehte Spitzen) erkennt diese Prüfung nicht.
+    """
+    polygons, current = [], []
+    for i in indices:
+        current.append(i if i >= 0 else ~i)  # der letzte Index eines Vielecks ist bitweise negiert
+        if i < 0:
+            polygons.append(current)
+            current = []
+
+    root = list(range(len(points)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    for p in polygons:
+        for i in p[1:]:
+            root[find(i)] = find(p[0])
+    groups: dict = {}
+    for p in polygons:
+        groups.setdefault(find(p[0]), []).append(p)
+
+    out = []
+    for faces in groups.values():
+        used = sorted({i for p in faces for i in p})
+        center = [sum(points[i][k] for i in used) / len(used) for k in range(3)]
+        edges: dict = {}
+        volume = 0.0
+        for p in faces:
+            for a, b in zip(p, p[1:] + p[:1]):
+                edges.setdefault((min(a, b), max(a, b)), []).append(a < b)
+            a = [points[p[0]][k] - center[k] for k in range(3)]
+            for j in range(1, len(p) - 1):
+                b = [points[p[j]][k] - center[k] for k in range(3)]
+                c = [points[p[j + 1]][k] - center[k] for k in range(3)]
+                volume += (
+                    a[0] * (b[1] * c[2] - b[2] * c[1])
+                    + a[1] * (b[2] * c[0] - b[0] * c[2])
+                    + a[2] * (b[0] * c[1] - b[1] * c[0])
+                ) / 6
+        out.append(
+            {
+                "faces": len(faces),
+                "height": (min(points[i][1] for i in used), max(points[i][1] for i in used)),
+                "volume": volume,
+                "openEdges": sum(1 for e in edges.values() if len(e) != 2),
+                "flippedEdges": sum(1 for e in edges.values() if len(e) == 2 and e[0] == e[1]),
+            }
+        )
+    return out
+
+
+def facing_errors(shells) -> list[str]:
+    errors = []
+    for name, s in shells:
+        where = f"{name}, Teil mit {s['faces']} Flächen, Höhe {s['height'][0]:.2f} bis {s['height'][1]:.2f}"
+        if s["openEdges"]:
+            errors.append(f"Fläche fehlt oder Teil offen ({where}): {s['openEdges']} offene Kanten")
+        if s["flippedEdges"]:
+            errors.append(f"Einzelne Flächen verdreht ({where}): {s['flippedEdges']} Kanten")
+        if s["volume"] <= 0:
+            errors.append(f"Flächen zeigen nach innen ({where}): Volumen {s['volume']:.3f}")
+    return errors
+
+
 # ------------------------------------------------------------------ Auswertung
 def inspect(path: Path) -> dict:
     top = parse(path)
@@ -142,16 +215,22 @@ def inspect(path: Path) -> dict:
         return m
 
     mn, mx = [1e30] * 3, [-1e30] * 3
+    shells = []
     for c in links:
         if c[0] != b"OO" or c[1] not in by_id or by_id[c[1]][0] != "Geometry":
             continue
         verts = _find(by_id[c[1]][2], "Vertices")[0][1][0]
         m = world(c[2])
+        points = []
         for i in range(0, len(verts), 3):
             v = verts[i : i + 3]
+            point = [sum(m[k][j] * v[j] for j in range(3)) + m[k][3] for k in range(3)]
+            points.append(point)
             for k in range(3):
-                w = sum(m[k][j] * v[j] for j in range(3)) + m[k][3]
-                mn[k], mx[k] = min(mn[k], w), max(mx[k], w)
+                mn[k], mx[k] = min(mn[k], point[k]), max(mx[k], point[k])
+        indices = _find(by_id[c[1]][2], "PolygonVertexIndex")[0][1][0]
+        name = by_id[c[2]][1][1].split(b"\x00")[0].decode()
+        shells += [(name, s) for s in _shells(points, indices)]
 
     models = [n for n in objects if n[0] == "Model"]
     scales = [s for n in models for s in _props70(n).get("Lcl Scaling", (1.0, 1.0, 1.0))]
@@ -198,6 +277,8 @@ def inspect(path: Path) -> dict:
 
     return {
         "unitScale": settings["UnitScaleFactor"][0],
+        # je zusammenhängendem Teil: (Objektname, Messwerte aus _shells)
+        "shells": shells,
         # Effektive Größe in FBX-Einheiten (Knotenkette angewendet), Reihenfolge B x H x T
         "size": [mx[k] - mn[k] for k in range(3)],
         "nodeScale": (min(scales), max(scales)),
@@ -212,7 +293,7 @@ def inspect(path: Path) -> dict:
 def check(path: Path, size_studs, loop: bool = False) -> list[str]:
     """Gibt die Liste der Verstöße zurück (leer = in Ordnung). `loop`: Kurven müssen sich schließen."""
     r = inspect(path)
-    errors = []
+    errors = facing_errors(r["shells"])
     if loop:
         if not r["curves"]:
             errors.append("Schleife ohne Animationskurven")

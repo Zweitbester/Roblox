@@ -11,6 +11,7 @@
 -- bekommen eine unsichtbare, getaggte Markierung (SpawnService braucht den Tag je Feld).
 -- Mit options.surfaces (Wald-Dekoration, T-0051b) bekommen Platzhalter je Feld ein anderes Aussehen; nur
 -- gleiches Aussehen wird zusammengefasst. Größe, Lage, Kollision und Abfragen ändern sich dadurch nicht.
+-- Mit options.omit entfallen einzelne Bauteile (T-0060: die Wand unter einem Baum, dort sperrt der Stamm).
 -- Tests: tests/KitImporter.spec.luau. Details: design/tech/architecture.md, Abschnitt „Modular-Kit“.
 
 local CollectionService = game:GetService("CollectionService")
@@ -38,12 +39,14 @@ export type Surface = {
 	color: Color3,
 	material: Enum.Material,
 	transparency: number,
+	reflectance: number,
 }
 
 export type BuildOptions = {
 	merge: boolean?, -- true: Platzhalter benachbarter Felder zusammenfassen (Standard: aus)
 	origin: Vector3?, -- Versatz der Ebene (nur X/Z, T-0053); Standard: Mitte im Weltursprung
 	surfaces: ((cell: LevelParser.Cell, piece: KitMapping.Piece) -> Surface?)?, -- nil: Testaussehen
+	omit: ((cell: LevelParser.Cell, piece: KitMapping.Piece) -> boolean)?, -- true: Bauteil nicht bauen
 }
 
 type PartStyle = {
@@ -99,9 +102,9 @@ local STYLES: { [string]: PartStyle } = {
 	},
 	-- Platzhalter-Wasser: durchlässig, die Figur watet im Bett (Schwimmen braucht Terrain-Wasser).
 	water = {
-		color = Color3.fromRGB(60, 130, 200),
-		material = Enum.Material.Glass,
-		transparency = 0.4,
+		color = Color3.fromRGB(47, 134, 184),
+		material = Enum.Material.SmoothPlastic,
+		transparency = 0.25,
 		canCollide = false,
 	},
 	returnPoint = {
@@ -242,6 +245,7 @@ local function applySurface(part: BasePart, surface: Surface?)
 		part.Color = surface.color
 		part.Material = surface.material
 		part.Transparency = surface.transparency
+		part.Reflectance = surface.reflectance
 	end
 end
 
@@ -428,6 +432,7 @@ function KitImporter.build(
 	-- Dieselben Felder ohne Aussehen: Vergleichswert für stats.surfaceSplits.
 	local plainItems: { CellMerge.Item } = {}
 	local surfaceFor = if options ~= nil then options.surfaces else nil
+	local omit = if options ~= nil then options.omit else nil
 	-- Gruppen-Bauteile und Horte mit Modell: Felder je Bauteil-Name, gesetzt wird nach der Schleife.
 	local grouped: { [string]: GroupCells } = {}
 
@@ -436,6 +441,9 @@ function KitImporter.build(
 		local z = worldZ(cell.row)
 
 		for _, piece in KitMapping.piecesFor(cell, config) do
+			if omit ~= nil and omit(cell, piece) then
+				continue
+			end
 			local kitModel = modelFor(piece.kitName)
 			local edge = config.cellSize * piece.footprint
 

@@ -16,6 +16,7 @@ local CONFIG: KitMapping.Config = {
 	stepHeight = 3,
 	waterDepth = 3,
 	waterSurfaceDrop = 0.5,
+	waterSheetThickness = 0.3,
 	markerHeight = 0.4,
 	markerFootprint = 0.75,
 	waystoneHeight = 6,
@@ -30,6 +31,8 @@ local CONFIG: KitMapping.Config = {
 		ExitUp = { widthFill = 1, maxScale = 1.25, frontAwayFromSpawn = true },
 	},
 	gateBarrierHeight = 48,
+	crownHeight = 48,
+	treeColliderHeight = 128,
 	hortNestEveryCells = 6,
 }
 
@@ -67,6 +70,9 @@ tests["readConfig lehnt ungültige Werte mit dem Schlüssel in der Meldung ab"] 
 			"gatherNodeHeight",
 			"gatherNodeFootprint",
 			"gateBarrierHeight",
+			"waterSheetThickness",
+			"crownHeight",
+			"treeColliderHeight",
 		}
 	do
 		local missing: any = table.clone(CONFIG)
@@ -117,8 +123,8 @@ tests["Boden, Wand und Block"] = function()
 	Expect.equal(#floor, 1, "Boden: Anzahl")
 	Expect.equal(floor[1].kitName, "Floor", "Boden: Kit-Name")
 	Expect.equal(floor[1].partName, "Floor_3_4", "Boden: Instanzname")
-	Expect.equal(floor[1].bottom, -1, "Boden: Unterkante")
-	Expect.equal(floor[1].height, 1, "Boden: Höhe")
+	Expect.equal(floor[1].bottom, -4, "Boden: Unterkante wie das Wasserbett")
+	Expect.equal(floor[1].height, 4, "Boden: Oberkante bei 0")
 
 	local wall = KitMapping.piecesFor(cellOf("wall"), CONFIG)
 	Expect.equal(#wall, 2, "Wand: Anzahl")
@@ -153,8 +159,28 @@ tests["Wasser: Bett unter der Oberfläche"] = function()
 	Expect.equal(pieces[1].bottom, -4, "Bett-Unterkante (Tiefe + Dicke)")
 	Expect.equal(pieces[2].kitName, "Water", "Wasser")
 	Expect.equal(pieces[2].role, "water", "Rolle")
-	Expect.equal(pieces[2].bottom, -3, "Wasser-Unterkante")
-	Expect.equal(pieces[2].height, 2.5, "Wasserhöhe bis zur Oberfläche")
+	Expect.near(pieces[2].bottom, -0.8, 1e-6, "Wasser: dünne Fläche")
+	Expect.near(pieces[2].bottom + pieces[2].height, -0.5, 1e-6, "Oberfläche unter dem Boden")
+end
+
+tests["Becken geschlossen: Der Boden reicht bis zur Unterkante des Wasserbetts"] = function()
+	local floor = KitMapping.piecesFor(cellOf("floor"), CONFIG)[1]
+	local bed = KitMapping.piecesFor(cellOf("water"), CONFIG)[1]
+	Expect.equal(floor.bottom, bed.bottom, "Unterkanten")
+	Expect.equal(floor.bottom + floor.height, 0, "Bodenoberkante")
+	for _, kind in { "wall", "block", "exitUp", "gatherNode" } do
+		local below = KitMapping.piecesFor(cellOf(kind :: LevelParser.CellKind, 1), CONFIG)[1]
+		Expect.equal(below.bottom, bed.bottom, kind .. ": Ufer unter dem Aufbau")
+	end
+end
+
+tests["readConfig: Wasserfläche passt ins Becken, Stämme ragen über Wände"] = function()
+	local config, err = KitMapping.readConfig(configWith("waterSheetThickness", 2.6))
+	Expect.isNil(config, "Wasserfläche dicker als das Becken")
+	Expect.contains(err, "waterSheetThickness", "Meldung Wasser")
+	config, err = KitMapping.readConfig(configWith("treeColliderHeight", 12))
+	Expect.isNil(config, "Stamm so hoch wie die Wand")
+	Expect.contains(err, "treeColliderHeight", "Meldung Stamm")
 end
 
 tests["Markierungen: Boden plus Bauteil mit Tag"] = function()

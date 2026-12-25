@@ -33,12 +33,17 @@ local DerivedStats = require(ReplicatedStorage.Shared.DerivedStats)
 local EquipmentStats = require(ReplicatedStorage.Shared.EquipmentStats)
 local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
 local MonsterAI = require(ReplicatedStorage.Shared.MonsterAI)
+local MonsterBarRules = require(ReplicatedStorage.Shared.MonsterBarRules)
+local PathRules = require(ReplicatedStorage.Shared.PathRules)
 local RegenRules = require(ReplicatedStorage.Shared.RegenRules)
+local RoamRules = require(ReplicatedStorage.Shared.RoamRules)
+local SanctuaryRules = require(ReplicatedStorage.Shared.SanctuaryRules)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local ThreatTable = require(ReplicatedStorage.Shared.ThreatTable)
 local CharacterService = require(script.Parent.CharacterService)
 local LayerWorld = require(script.Parent.LayerWorld)
 local MonsterAbilities = require(script.Parent.MonsterAbilities)
+local MonsterMovement = require(script.Parent.MonsterMovement)
 local MonsterTypes = require(script.Parent.MonsterTypes)
 local MonsterView = require(script.Parent.MonsterView)
 local RemoteGateway = require(script.Parent.RemoteGateway)
@@ -64,6 +69,7 @@ local BAR_SIZE = Vector2.new(4, 0.5)
 local LABEL_COLOR = Color3.fromRGB(255, 255, 255)
 local LABEL_HEIGHT = 16
 local BAR_WIDTH = 60
+local LABEL_WIDTH = 180 -- Name und Stufe
 local BAR_HEIGHT = 8
 local HIDDEN_TRANSPARENCY = 1
 
@@ -137,6 +143,8 @@ local forest: ForestRules.Config? = nil
 local threatConfig: ThreatTable.Config? = nil
 local regenConfig: RegenRules.Config? = nil
 local encounters: any = nil
+local barConfig: MonsterBarRules.Config? = nil
+local sanctuaries: { [number]: { Vector3 } } = {} -- Ankunftspunkte je Ebene
 local started = false
 local random = Random.new()
 local nextId = 1
@@ -413,23 +421,28 @@ local function buildModel(
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "HealthBar"
-	gui.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT + LABEL_HEIGHT)
+	gui.Size = UDim2.fromOffset(LABEL_WIDTH, BAR_HEIGHT + LABEL_HEIGHT)
+	-- Sichtbarkeit nach Abstand zur Figur regelt der Client (MonsterBars); hier nur die Obergrenze.
+	local bars = assert(barConfig, "CombatService.start wurde nicht aufgerufen")
+	gui.MaxDistance = bars.maxCameraStuds
 	gui.StudsOffsetWorldSpace = Vector3.new(0, headOffset + BAR_SIZE.Y + 1, 0)
 	gui.AlwaysOnTop = true
 	gui.Adornee = root
-	-- Entwickler-Beschriftung (Platzhalter bis zur UI mit Lokalisierung über NameKey): Gegner-Id und Stufe.
+	-- Name und Stufe setzt jeder Client in seiner Sprache (MonsterBars, NameKey und Level).
 	local label = Instance.new("TextLabel")
+	label.Name = "NameLabel"
 	label.Size = UDim2.new(1, 0, 0, LABEL_HEIGHT)
 	label.BackgroundTransparency = 1
 	label.TextColor3 = LABEL_COLOR
 	label.TextStrokeTransparency = 0.5
 	label.Font = Enum.Font.GothamBold
 	label.TextScaled = true
-	label.Text = string.format("%s  %d", def.id, spec.level)
+	label.Text = ""
 	label.Parent = gui
 	local back = Instance.new("Frame")
-	back.Position = UDim2.new(0, 0, 0, LABEL_HEIGHT)
-	back.Size = UDim2.new(1, 0, 0, BAR_HEIGHT)
+	back.AnchorPoint = Vector2.new(0.5, 0)
+	back.Position = UDim2.new(0.5, 0, 0, LABEL_HEIGHT)
+	back.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT)
 	back.BackgroundColor3 = BAR_BACK_COLOR
 	back.BorderSizePixel = 0
 	back.Parent = gui
@@ -970,6 +983,9 @@ local function dealHit(
 end
 
 local function canHit(monster: Monster, player: Player): boolean
+	if monster.evading then
+		return false
+	end
 	local bossHooks = monster.spec.boss
 	return bossHooks == nil or bossHooks.canBeHitBy(player)
 end
@@ -1091,7 +1107,7 @@ end
 
 -- Tempo des Gegners nach Festhalten und Verlangsamung.
 local function updateSpeed(monster: Monster, now: number)
-	local speed = monster.def.moveSpeed
+	local speed = monster.def.moveSpeed * MonsterMovement.speedFactor(monster)
 	if monster.rootUntil > now then
 		speed = 0
 	elseif monster.slowUntil > now then
@@ -1410,6 +1426,7 @@ function CombatService.spawnMonster(spec: Spawn): number?
 	local id = nextId
 	nextId += 1
 	local model, root, humanoid, fill, view = buildModel(spec, id)
+	MonsterMovement.setup(humanoid, spec.boss ~= nil)
 	local home = Vector3.new(
 		spec.position.X,
 		groundHeight(spec.position.X, spec.position.Z) + root.Size.Y / 2,
@@ -1467,8 +1484,15 @@ function CombatService.spawnMonster(spec: Spawn): number?
 		fleeUntil = 0,
 		shieldHp = 0,
 		shieldUntil = 0,
+		nav = PathRules.newState(),
+		roam = RoamRules.newState(),
+		roamTarget = nil,
+		evading = false,
+		gaveUpUserId = nil,
+		gaveUpUntil = 0,
 	}
 	monstersById[id] = monster
+	MonsterMovement.watch(monster)
 	model.Parent = folder
 	-- Der Server rechnet die Physik des Gegners selbst (kein Client-Besitzer).
 	root:SetNetworkOwner(nil)
@@ -1613,6 +1637,35 @@ end
 
 -- Gegner-KI -----------------------------------------------------------------------------------------
 
+-- Ankunftspunkte der Ebene (Start, Rückkehrpunkt, Eingänge): dort greift kein Gegner an (T-0062).
+local function sanctuariesOf(layer: number): { Vector3 }
+	local cached = sanctuaries[layer]
+	if cached then
+		return cached
+	end
+	local points: { Vector3 } = {}
+	if not LayerWorld.isDevelopment() then
+		local destinations: { LayerWorld.Destination } =
+			{ "start", "returnPoint", "exitDown", "exitUp" }
+		for _, destination in destinations do
+			local spot = LayerWorld.arrival(layer, destination)
+			if spot then
+				table.insert(points, spot.Position)
+			end
+		end
+	end
+	sanctuaries[layer] = points
+	return points
+end
+
+local function inSanctuary(layer: number, position: Vector3): boolean
+	return SanctuaryRules.contains(
+		sanctuariesOf(layer),
+		position,
+		encounters.movement.sanctuaryRadiusStuds
+	)
+end
+
 -- Nächster lebender Spieler mit Charakter im Umkreis; nil wenn keiner.
 local function nearestPlayer(monster: Monster, within: number): Player?
 	local best: Player? = nil
@@ -1620,7 +1673,12 @@ local function nearestPlayer(monster: Monster, within: number): Player?
 	local radius = getCombat().monster.bodyRadius
 	for _, player in Players:GetPlayers() do
 		local _, root = avatarOf(player)
-		if root and not isHiddenPlayer(player) and CharacterService.get(player) then
+		if
+			root
+			and not isHiddenPlayer(player)
+			and CharacterService.get(player)
+			and not inSanctuary(monster.layer, root.Position)
+		then
 			local distance = math.max(0, (root.Position - monster.root.Position).Magnitude - radius)
 			if distance <= bestDistance then
 				best = player
@@ -1635,6 +1693,31 @@ local function resetMonster(monster: Monster)
 	ThreatTable.reset(monster.threat)
 	MonsterAbilities.cancel(monster)
 	monster.busyUntil = 0
+	MonsterMovement.hold(monster)
+end
+
+-- Verfolgung abbrechen (Schutzzone, unerreichbar): heimlaufen, bis dahin nicht treffbar.
+local function giveUp(monster: Monster)
+	resetMonster(monster)
+	monster.state = "return"
+	monster.evading = true
+end
+
+-- Zu Hause: wieder voll heilen.
+local function restore(monster: Monster)
+	monster.hp = monster.maxHp
+	monster.shieldHp = 0
+	monster.evading = false
+	updateBar(monster)
+end
+
+local function sendHome(monster: Monster)
+	resetMonster(monster)
+	monster.fleeUntil = 0
+	monster.model:PivotTo(CFrame.new(monster.home))
+	monster.root.AssemblyLinearVelocity = Vector3.zero
+	monster.state = "idle"
+	restore(monster)
 end
 
 -- Spott hält die Bedrohung des Spotters hoch, solange er wirkt (auch bei Bossen: Dauer schon gekürzt).
@@ -1662,17 +1745,39 @@ local function stepMonster(monster: Monster, now: number)
 		return
 	end
 
-	-- Kampfpartner prüfen: Spieler fort oder tot -> aus der Tabelle.
+	-- Kein Gegner verlässt seine Ebene oder bleibt unter der Welt liegen.
+	if
+		LayerWorld.layerAt(monster.root.Position) ~= monster.layer
+		or monster.root.Position.Y < monster.home.Y - encounters.movement.fallLimitStuds
+	then
+		sendHome(monster)
+		return
+	end
+
+	-- Kampfpartner prüfen: Spieler fort oder tot -> aus der Tabelle; in einer Schutzzone ebenso.
+	local shielded = false
 	for userId in monster.threat.entries do
 		local player = playerOf(userId)
-		if player == nil or avatarOf(player) == nil then
-			ThreatTable.remove(monster.threat, userId)
+		local root: BasePart? = nil
+		if player then
+			local _, found = avatarOf(player)
+			root = found
 		end
+		if root == nil then
+			ThreatTable.remove(monster.threat, userId)
+		elseif inSanctuary(monster.layer, root.Position) then
+			ThreatTable.remove(monster.threat, userId)
+			shielded = true
+		end
+	end
+	if shielded and ThreatTable.isEmpty(monster.threat) then
+		giveUp(monster)
 	end
 
 	-- Flucht (Dornenhase): wegrennen, danach teilweise heilen.
 	if monster.fleeUntil > 0 then
 		if now < monster.fleeUntil then
+			MonsterMovement.hold(monster)
 			local fleeFrom = nearestPlayer(monster, monster.def.aggroRange * 2)
 			local fleeRoot: BasePart? = nil
 			if fleeFrom then
@@ -1739,16 +1844,18 @@ local function stepMonster(monster: Monster, now: number)
 		now = now,
 		lastStrikeAt = monster.lastStrikeAt,
 	})
+	if output.state ~= "idle" then
+		MonsterMovement.stopRoaming(monster)
+		updateSpeed(monster, now)
+	end
 	if output.state == "return" and monster.state ~= "return" then
 		if getThreat().resetOnLeash then
 			resetMonster(monster)
 		end
 	end
 	if output.state == "idle" and monster.state == "return" then
-		-- Zu Hause angekommen: wieder voll heilen.
-		monster.hp = monster.maxHp
-		monster.shieldHp = 0
-		updateBar(monster)
+		restore(monster)
+		MonsterMovement.hold(monster)
 	end
 	monster.state = output.state
 
@@ -1763,14 +1870,41 @@ local function stepMonster(monster: Monster, now: number)
 	end
 	MonsterView.setTarget(monster, if ctx then ctx.target.UserId else nil)
 	if ctx and MonsterAbilities.step(getHost(), monster, ctx, now) then
+		MonsterMovement.hold(monster)
 		return
 	end
 
-	if output.action == "moveToTarget" and targetRoot then
+	local pathConfig: PathRules.Config = encounters.movement.pathing
+	if output.action == "moveToTarget" and targetRoot and target then
 		local point = if ctx then MonsterAbilities.desiredPoint(getHost(), monster, ctx) else nil
-		monster.humanoid:MoveTo(point or targetRoot.Position)
+		-- Ein Umstellungspunkt hinter einem Hindernis zählt nicht: dann zum Ziel selbst.
+		if point and MonsterMovement.blocked(monster, point) then
+			point = nil
+		end
+		local retry = monster.gaveUpUserId == target.UserId and now < monster.gaveUpUntil
+		local limit = PathRules.chaseLimit(pathConfig, retry)
+		if not MonsterMovement.moveTo(monster, point or targetRoot.Position, limit, now) then
+			monster.gaveUpUserId = target.UserId
+			monster.gaveUpUntil = now + pathConfig.retryMemorySeconds
+			giveUp(monster)
+		end
+		return
 	elseif output.action == "moveHome" then
-		monster.humanoid:MoveTo(monster.home)
+		if
+			not MonsterMovement.moveTo(monster, monster.home, pathConfig.returnGiveUpSeconds, now)
+		then
+			sendHome(monster)
+		end
+		return
+	end
+
+	MonsterMovement.hold(monster)
+	if output.state == "idle" then
+		-- Hinterhalt und Übungspuppen bleiben stehen.
+		if not monster.ambushArmed and monster.def.family ~= "dummy" then
+			MonsterMovement.roam(monster, groundHeight, now)
+			updateSpeed(monster, now) -- Umherstreifen ist langsam
+		end
 	elseif output.action == "strike" and ctx then
 		monster.humanoid:MoveTo(monster.root.Position)
 		if MonsterAbilities.basicStrike(getHost(), monster, ctx, now) then
@@ -1926,6 +2060,11 @@ function CombatService.start(): ()
 	end
 	forest = loadedForest
 	encounters = balanceModule("encounters")
+	local loadedBars, barError = MonsterBarRules.load(combatRaw.healthBar)
+	if loadedBars == nil then
+		error(string.format("%s %s", LOG_PREFIX, tostring(barError)), 0)
+	end
+	barConfig = loadedBars
 	bossSlowMultiplier = balanceModule("bosses").scaling.control.slowFactor
 	host = makeHost()
 	MonsterView.start()
@@ -1940,6 +2079,7 @@ function CombatService.start(): ()
 	folder.Name = MONSTER_FOLDER_NAME
 	folder.Parent = Workspace
 	monsterFolder = folder
+	MonsterMovement.start(encounters.movement, folder)
 
 	Players.PlayerAdded:Connect(watchPlayer)
 	for _, player in Players:GetPlayers() do

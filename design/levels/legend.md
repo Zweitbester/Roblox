@@ -33,7 +33,7 @@ Jedes Feld trägt genau ein Zeichen: Ein `M` mitten im Hort ersetzt dort ein `H`
 - Höhen, die sich um mehr als eine Stufe unterscheiden, sind für den Spieler eine Wand. Wo er hinauf soll, gehört eine Treppe hin.
 
 ## Wasser (`~`)
-- Platzhalter-Wasser ist ein Part ohne Kollision; die Figur watet auf dem Bett (3 Studs tief, aus dem Wasser springbar). Echtes Schwimmen braucht Terrain-Wasser (Entscheidung offen, `design/art-style.md` Abschnitt 9, Punkt 1).
+- Wasser ist eine Fläche ohne Kollision; die Figur watet auf dem Bett (3 Studs tief, aus dem Wasser springbar). Schwimmen gibt es nicht, auch kein Terrain-Wasser (D-0037).
 - Wasser ersetzt den Boden des Feldes (Bett statt Boden).
 
 ## Regeln für `R` (Rückkehrpunkt)

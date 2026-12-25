@@ -9,6 +9,8 @@ local CombatRules = require(ReplicatedStorage.Shared.CombatRules)
 local DerivedStats = require(ReplicatedStorage.Shared.DerivedStats)
 local ForestRules = require(ReplicatedStorage.Shared.ForestRules)
 local MonsterAI = require(ReplicatedStorage.Shared.MonsterAI)
+local PathRules = require(ReplicatedStorage.Shared.PathRules)
+local RoamRules = require(ReplicatedStorage.Shared.RoamRules)
 local ThreatTable = require(ReplicatedStorage.Shared.ThreatTable)
 
 -- Ein Gegner, der gestorben ist (an onDied des Spawns und an den Hook TargetDied).
@@ -95,6 +97,13 @@ export type Monster = {
 	fleeUntil: number,
 	shieldHp: number,
 	shieldUntil: number,
+	-- Wege (T-0062, MonsterMovement)
+	nav: PathRules.State,
+	roam: RoamRules.State,
+	roamTarget: Vector3?,
+	evading: boolean, -- hat aufgegeben und läuft heim: nicht treffbar
+	gaveUpUserId: number?, -- zuletzt unerreichbares Ziel
+	gaveUpUntil: number,
 }
 
 -- Was die Fähigkeiten vom CombatService brauchen.

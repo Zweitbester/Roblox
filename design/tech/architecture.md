@@ -74,13 +74,16 @@ Geplante Weltarchitektur (noch nicht gebaut): `design/tech/feasibility.md`. Verb
 | Schlüssel | Bedeutung | Startwert |
 |---|---|---|
 | `cellSize` | Kantenlänge eines Feldes in Studs (X und Z) | 8 |
-| `floorThickness` | Dicke der Bodenplatte in Studs | 1 |
+| `floorThickness` | Dicke von Wasserbett und Spielerstart in Studs; Böden sind `waterDepth` + `floorThickness` dick | 1 |
 | `wallHeight` | Höhe einer Wand über dem Boden in Studs | 12 |
 | `stepHeight` | Höhe einer Block-Stufe in Studs | 3 |
 | `mapGridSize` | Kartenraster: Felder je Seite einer Ebene (RegionGrid, durch 4 teilbar) | 64 |
 | `regionCells` | Felder je Regionsseite (RegionGrid, teilt `mapGridSize`) | 16 |
 | `waterDepth` | Tiefe des Wasserbetts unter der Bodenoberkante | 3 |
 | `waterSurfaceDrop` | Wasseroberfläche liegt so tief unter der Bodenoberkante (0 bis unter `waterDepth`) | 0.5 |
+| `waterSheetThickness` | Dicke der Wasserfläche (T-0060) | 0.3 |
+| `crownHeight` | Höhe der Figuren-Sperre über jeder Wandkrone, ab `wallHeight` (T-0060) | 48 |
+| `treeColliderHeight` | Höhe der Stamm-Kollision; über `wallHeight` und über dem Start der Bodenhöhen-Strahlen (100) (T-0060) | 128 |
 | `markerHeight` | Höhe der Markierungsplatten (`R`, `M`, `H`, `<`, `>`) | 0.4 |
 | `markerFootprint` | Anteil der Feldkante, den eine Markierungsplatte belegt (über 0 bis 1) | 0.75 |
 | `waystoneHeight` | Höhe des Wegstein-Platzhalters | 6 |
@@ -167,8 +170,8 @@ Am Themen-Tor (`barrier`) entsteht mit und ohne Kit-Modell eine unsichtbare Sper
 **Hort-Nester (T-0052):** `KitMapping.spreadCells(cells, every)` (rein) wählt je Gruppe `ceil(Felder / every)` Felder: zuerst das nächst der Mitte, dann jeweils das am weitesten von allen gewählten entfernte, bei Gleichstand in Lesereihenfolge. `every` = `hortNestEveryCells` in `data/balance/world.json`. Nur mit Kit-Modell; ohne Modell bleibt je Feld eine Platzhalter-Platte. Felder ohne Nest: unsichtbarer Part (`CanCollide`, `CanQuery`, `CanTouch` aus) mit Name `Hort_<Spalte>_<Reihe>` und Tag `Hort`.
 
 **Regeln für Kit-Modelle (Auftrag an den 3d-artist):**
-- Name = Bauteil-Name aus der Liste, Typ `Model` (Pivot/`PrimaryPart` in der Mitte der Unterkante) oder `MeshPart`/`Part` (Unterkante wird auf `bottom` gesetzt). Der Importer skaliert nur die Gruppen-Bauteile `Portal` und `ThemeGate` (Vorderseite nach -Z, Breite entlang X); alle anderen Maße wie der Platzhalter (Feld 8 × 8 Studs, `Wall` 12 hoch, `BlockN` N × 3 hoch, `Floor` 1 dick, `Water` 2,5 hoch, Markierungen siehe `world.json`).
-- `Floor` und `WaterBed` liegen mit der Oberkante bei Y = 0 bzw. -`waterDepth`; ihre Unterkante (`bottom`) liegt `floorThickness` darunter.
+- Name = Bauteil-Name aus der Liste, Typ `Model` (Pivot/`PrimaryPart` in der Mitte der Unterkante) oder `MeshPart`/`Part` (Unterkante wird auf `bottom` gesetzt). Der Importer skaliert nur die Gruppen-Bauteile `Portal` und `ThemeGate` (Vorderseite nach -Z, Breite entlang X); alle anderen Maße wie der Platzhalter (Feld 8 × 8 Studs, `Wall` 12 hoch, `BlockN` N × 3 hoch, `Floor` 4 dick, `Water` 0,3 hoch, Markierungen siehe `world.json`).
+- `Floor` und `WaterBed` liegen mit der Oberkante bei Y = 0 bzw. -`waterDepth`; beide enden unten auf gleicher Höhe (-`waterDepth` - `floorThickness`). Die Seiten der Böden sind so die Wände der Wasserbecken (T-0060).
 - Der Importer verankert alles. Kollision der Modelle bestimmt der Artist (Dekoration ohne Kollision, `design/art-style.md` Abschnitt 2).
 - `PlayerSpawn` ist nur Dekoration: Die Spiellogik bleibt eine unsichtbare `SpawnLocation` (neutral) mit der Größe des Platzhalters.
 - Markierungen (`ReturnPoint`, `Waystone`, `MonsterSpawn`, `Hort`, `ExitDown`, `ExitUp`) bekommen den gleichnamigen CollectionService-Tag auf die Wurzel-Instanz; Spielcode sucht sie mit `CollectionService:GetTagged`. Hort-Felder tragen den Tag je Feld.
@@ -188,7 +191,7 @@ Zeichen `G` (`gatherNode`, Bauteil `GatherNode`, Tag `GatherNode`, je Feld ein P
 
 ## Wald-Dekoration (T-0051b)
 
-Macht aus den grauen Platzhaltern einen Wald, ohne eine Spielregel zu ändern (D-0035). Drei Teile:
+Macht aus den grauen Platzhaltern einen Wald (D-0035). Kollision an Bäumen und Büschen, Tritte und Ufer: D-0037, Abschnitt „Kollision und Sperren“ unten. Drei Teile:
 
 | Teil | Ort | Aufgabe |
 |---|---|---|
@@ -197,21 +200,38 @@ Macht aus den grauen Platzhaltern einen Wald, ohne eine Spielregel zu ändern (D
 | `layerDecor.json` | `data/world/` | alle Werte: Grenzen, Maßstäbe, Stile, Wandarten, je Level Farben, Baumarten, Dichten, Zonen |
 
 **Schnittstellen**
-- `DecorRules.readConfig(raw): (Config?, string?)`; `DecorRules.plan(level, config, context): Plan?` mit `context = { layer, levelName, cellSize, wallHeight, arrivalDistanceCells, reserved, available }`; `nil`, wenn das Level keinen Eintrag hat (Testwelt) oder kein einziges Modell vorhanden ist. `DecorRules.styleFor(plan, cell, kitName): string?`, `DecorRules.hash(layer, column, row, salt): number`.
+- `DecorRules.readConfig(raw): (Config?, string?)`; `DecorRules.plan(level, config, context): Plan?` mit `context = { layer, levelName, cellSize, wallHeight, stepHeight, waterSurfaceDrop, treeColliderHeight, mergeMaxCells, arrivalDistanceCells, reserved, available }`; `nil`, wenn das Level keinen Eintrag hat (Testwelt) oder kein einziges Modell vorhanden ist. `DecorRules.styleFor(plan, cell, kitName): string?`, `DecorRules.hash(layer, column, row, salt): number`.
 - `ForestDecorator.props(folder?)` (Standard `ReplicatedStorage.Kit.props`), `.available`, `.surfaces(config)`, `.surfaceFunction(plan, surfaces)`, `.build(plan, props, surfaces, origin, pause?): Folder` (Name `Decor`, der LevelBuilder hängt ihn in `Layer_NN`).
 - `KitImporter.BuildOptions.surfaces(cell, piece): Surface?` (`key`, `color`, `material`, `transparency`) gilt nur für Platzhalter. Zusammengefasst wird nur gleiches Aussehen; `Stats.surfaceSplits` zählt die zusätzlichen Parts.
 
 **Deterministisch:** Jede Wahl kommt aus `hash(Ebene, Spalte, Reihe, Zweck)`. Kein Zufall zur Laufzeit.
 
-**Wandfelder `#`:** zuerst die erste passende Zone der Ebene (`house`, `palisade`, `rock`, `roots`, `tent`, `tree`; Rechteck `c0/r0/c1/r1` oder Kreis `column/row/radius`, 1-basiert), sonst am Kartenrand `border`, sonst Gruppen bis `treeGroupMaxCells` Felder als Bäume, größere als Fläche `wall` (`forest`, `forestLight`, `forestDark`, `rock`, `hedge`, `canopy`). Baumfeld: Die Wand bleibt unverändert und wird nur unsichtbar (`Transparency` 1), darauf steht ein Baum, am begehbaren Rand ein Busch (`underbrushShare`). Ohne Baum-Modell oder über dem Budget bleibt das Feld sichtbar. Flächen bekommen Farbe und Material, Bäume oder Büsche obenauf (nur bis `topReachCells` Felder vom begehbaren Feld), Moos- und Randstreifen (je Kantenstück bis `maxRunCells` Felder, nur `Size.X` gestreckt). Haus-Zonen bekommen ein Satteldach aus zwei `WedgePart`. Ändert sich ein Level (`make_waldebenen.py`), sind die Zonen mitzupflegen.
+**Wandfelder `#`:** zuerst die erste passende Zone der Ebene (`house`, `palisade`, `rock`, `roots`, `tent`, `tree`; Rechteck `c0/r0/c1/r1` oder Kreis `column/row/radius`, 1-basiert), sonst am Kartenrand `border`, sonst Gruppen bis `treeGroupMaxCells` Felder als Bäume, größere als Fläche `wall` (`forest`, `forestLight`, `forestDark`, `rock`, `hedge`, `canopy`). Baumfeld: Die Wand entfällt, dort steht ein Baum mit Stamm-Kollision, auf der begehbaren Seite daneben ein Busch (`underbrushShare`). Ohne Baum-Modell, über dem Budget oder in einer trennenden Gruppe bleibt das Feld eine sichtbare Wand. Flächen bekommen Farbe und Material, Bäume oder Büsche obenauf (nur bis `topReachCells` Felder vom begehbaren Feld), Moos- und Randstreifen (je Kantenstück bis `maxRunCells` Felder, nur `Size.X` gestreckt). Haus-Zonen bekommen ein Satteldach aus zwei `WedgePart`. Ändert sich ein Level (`make_waldebenen.py`), sind die Zonen mitzupflegen.
 
 **Boss-Arena:** In dekorierten Ebenen sind die Platzhalter `BossArena_*` unsichtbar (`Transparency` 1); Größe, Lage, Kollision, Abfragen und Tag bleiben, `BossService` findet sie wie vorher. Der Boden darunter bekommt den Stil `arenaFloor` der Ebene (Erdton, weder Rot noch Violett, damit die Angriffswarnungen klar bleiben). Ohne Dekorationsplan (Testwelt, keine Modelle) bleibt die Markierung sichtbar.
 
 **Bodendeko:** nur auf Feldern `.`, höchstens eine Requisite je Feld, nicht in `clear`-Zonen und nicht im Umkreis `keepOutCells` (Quadrat) um `P R W M H G < > O T B`, die Ankunftsfelder (`LayerArrival`) und Händler/Werkbänke. `free` = überall, `edge` = an einer Wand, `big` = an einer Wand und nur, wo in beiden Achsen mindestens drei freie Felder am Stück liegen.
 
-**Keine Spielwirkung:** Alle Requisiten und Dächer haben `CanCollide`, `CanQuery`, `CanTouch` aus (die Modelle selbst bringen bei Bäumen, Steinen, Stumpf und Stamm Kollision mit, sie wird abgeschaltet). Wände, Blöcke, Böden und Wasser behalten Größe, Lage, Kollision und Abfragen; Sichtlinien, `groundHeight`, Gegnerbewegung und Skill-Strahlen sehen dasselbe wie vorher. Einziger Nebeneffekt: Die Roblox-Kamera wird von unsichtbaren Wänden nicht mehr vorgeschoben (nur Darstellung).
+**Requisiten ohne Kollision:** Alle Requisiten, Dächer und Platten haben `CanCollide`, `CanQuery`, `CanTouch` aus (die Modelle selbst bringen bei Bäumen, Steinen, Stumpf und Stamm Kollision mit, sie wird abgeschaltet). Sichtbare Wände, Blöcke, Böden und Wasser behalten Größe, Lage, Kollision und Abfragen.
 
-**Budget** je Ebene (`limits.maxInstancesPerLayer` 1400, Vorgabe 1500 samt Aufteilung), Rangfolge: Baumfelder, Dächer, Bodendeko (höchstens `maxFloorDecor`), Bäume auf Flächen, Unterholz, Streifen; knapp wird gleichmäßig ausgedünnt. Python-Nachbau (2026-12-22), zusätzliche Instanzen Ebene 1 bis 10: 697, 1397, 787, 143, 441, 1393, 604, 905, 153, 777; Welt zusammen rund 11 500. Der LevelBuilder meldet je Ebene `Deko Ebene n: … zusätzliche Instanzen (…)`.
+### Kollision und Sperren (T-0060, D-0037)
+
+| Körper | Wo | Hält auf | Ordner |
+|---|---|---|---|
+| Stamm (Zylinder, `treeColliderHeight` hoch) | Baumfeld, an Versatz und Maßstab des Baums | Figuren, Gegner, Sichtlinien, Skill-Strahlen | `Level.Layer_NN.Trunks` |
+| Buschkern (Zylinder, rund 2,7 Studs hoch) | `Bush1`/`Bush2` am Boden und als Unterholz | nur Figuren | `LayerEdges.Bushes_NN` |
+| Wandkrone (Quader, `crownHeight` hoch, zusammengefasst) | über jeder Wand, ab `wallHeight` | nur Figuren | `LayerEdges.Crowns_NN` |
+
+- **Baumregel (`DecorRules.openTrees`, rein):** Bäume, die sich über Kante oder Ecke berühren, bilden eine Gruppe. Hängen die begehbaren Felder direkt um die Gruppe untereinander zusammen (Blöcke ab zwei Stufen zählen nicht als Weg), sperren nur die Stämme: Man kam ohnehin außen herum. Sonst trennt die Gruppe zwei Seiten und wird zur sichtbaren Wandfläche `wall`. Unsichtbare Wände gibt es dadurch nicht mehr. In den heutigen Ebenen betrifft das ein einziges Feld (Ebene 8, Spalte 63, Reihe 26).
+- **Maße:** `props.<Name>.collider` in `layerDecor.json` (`diameter`, bei Büschen `height`, bei Maßstab 1). Nur wer den Eintrag hat, bekommt einen festen Kern; Pflicht für alle Einträge unter `trees` und `bushes`.
+- **Büsche** am Boden stehen nur an einer Wand mit freiem Feld gegenüber (kein ein Feld breiter Gang wird enger), nie neben einem Block (keine Kletterhilfe) und wie jede Bodendeko nicht im Umkreis `keepOutCells`. Gegner und Strahlen übersehen sie; die Wegsuche kann sie trotzdem als Hindernis werten und geht dann außen herum.
+- **Wandkronen (`Shared.CrownRules.boxes`, `EdgeWalls.buildCrowns`):** auch ohne Dekoration (Testwelt). Sie beginnen auf der Wand, liegen also nie über Boden oder Blöcken und stören keine Bodenwege. Gruppe `LayerEdge` wie die Randwände: Kamera, Mausziel und Raycasts übersehen sie. `EdgeWalls.distance` misst jetzt auch bis zur nächsten Wandkrone, Sprung-Skills aus der Luft enden davor.
+- **`groundHeight`** beginnt 100 Studs über dem Boden, also in einem Stamm; Strahlen übersehen Teile, in denen sie beginnen, und treffen den Boden. Deshalb `treeColliderHeight` nicht unter 100 setzen.
+- **Tritte (`plan.slabs`, `blockTop`):** helle Platte auf jedem Block; hell obenauf heißt begehbar. Stil je Ebene.
+- **Wasser:** dünne Fläche aus `SmoothPlastic` in Blau bis Grün plus heller Uferstreifen (`shore`) an jeder Kante. Kein Terrain-Wasser (Gründe in D-0037).
+- **Prüfung:** `.venv/Scripts/python tools/level/check_colliders.py` (Nachbau im 1-Stud-Raster: gleiche erreichbare Felder wie im Feldraster, Pflichtziele, Tor, Kletterhöhe, Instanzen; `--map <Ebene>` zeigt die Baumfelder). Wer `openTrees`, Busch- oder Baumplätze ändert, zieht das Skript nach. Tests: `DecorRules.spec`, `CrownRules.spec`, `ForestDecorator.spec`, `EdgeWalls.spec`, `KitMapping.spec`.
+
+**Budget** je Ebene (`limits.maxInstancesPerLayer` 1400, Vorgabe 1500 samt Aufteilung), Rangfolge: Platten, Baumfelder, Dächer, Bodendeko (höchstens `maxFloorDecor`), Bäume auf Flächen, Unterholz, Streifen; knapp wird gleichmäßig ausgedünnt. Stämme, Buschkerne und Wandkronen zählen nicht zum Deko-Budget. Obergrenzen aus `check_colliders.py` (2026-12-23), alle Instanzen der Ebenen 1 bis 10: 1737, 3294, 2064, 644, 1255, 3524, 2015, 1961, 587, 1840; Welt zusammen höchstens rund 18 900 (Grenze 20 000). Der LevelBuilder meldet je Ebene `Deko Ebene n: … zusätzliche Instanzen (…)`.
 
 **Fehlerfall:** Ungültige `layerDecor.json` oder unbekanntes Material: Warnung, die Welt wird ohne Dekoration gebaut.
 
@@ -294,7 +314,7 @@ Studio-Test ohne Auslöser: während „Play“ in der Server-Ansicht am Player 
 |---|---|
 | `Shared.LayerExits` (rein) | Auslösebereiche aus dem Level, Ziel-Ebene, Abklingzeiten, Kartenrand, Randwände, Weg bis zur Kante |
 | `Server.ExitService` | alle `travelPollSeconds` je lebender Figur: Bereich ihrer Ebene prüfen, `travel` aufrufen, Hinweis setzen, Gefallene zurücksetzen |
-| `Server.EdgeWalls` | Randwände, Kollisionsgruppen, `distance(position, direction)` |
+| `Server.EdgeWalls` | Randwände, Wandkronen (T-0060), Kollisionsgruppen, `folder()`, `distance(position, direction)` |
 | `Client.LayerNotice` | Einblendung beim Ebenenwechsel (Attribut `Layer`), Hinweis (Attribut `TravelHint`), `Mouse.TargetFilter` |
 
 - **Auslöser ohne Remote:** Der Server liest die Lage der Figur. Ein Ausgangs-Bereich ist so breit wie die Öffnung und reicht von der Kartenkante `exitTriggerDepthCells` (1,5; erlaubt 1 bis 2) Felder hinein. `>` führt nach n+1 (`exitDown`), `<` nach n−1 (`exitUp`); danach `travelCooldownSeconds` Pause. Freischaltung zu Fuß gibt es nicht (D-0034).

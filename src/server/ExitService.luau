@@ -10,7 +10,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local LayerExits = require(ReplicatedStorage.Shared.LayerExits)
 local BossService = require(script.Parent.BossService)
@@ -149,15 +148,13 @@ function ExitService.start(): ()
 	task.spawn(function()
 		LayerWorld.awaitBuilt()
 		local plan = assert(LayerWorld.plan(), "Welt ohne Plan")
-		local edges = Instance.new("Folder")
-		edges.Name = EdgeWalls.FOLDER_NAME
+		local edges = EdgeWalls.folder()
 		for _, number in plan.order do
 			local info = plan.layers[number]
 			zones[number] = LayerExits.zones(info.level, plan.cellSize, info.offset, config)
 			local map = LayerExits.mapBounds(info.level, plan.cellSize, info.offset)
 			EdgeWalls.build(map, config, LayerWorld.folderName(number)).Parent = edges
 		end
-		edges.Parent = Workspace
 
 		while true do
 			task.wait(config.pollSeconds)

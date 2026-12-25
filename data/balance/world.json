@@ -7,6 +7,7 @@
   "regionCells": 16,
   "waterDepth": 3,
   "waterSurfaceDrop": 0.5,
+  "waterSheetThickness": 0.3,
   "markerHeight": 0.4,
   "markerFootprint": 0.75,
   "waystoneHeight": 6,
@@ -34,6 +35,8 @@
   "edgeWallThickness": 4,
   "edgeWallHeight": 256,
   "edgeWallDepth": 64,
+  "crownHeight": 48,
+  "treeColliderHeight": 128,
   "fallRescueY": -40,
   "layerBannerSeconds": 3.5
 }

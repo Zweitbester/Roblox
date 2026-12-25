@@ -38,7 +38,8 @@ tests["load: die 10 Wald-Gegner der echten Daten sind gültig"] = function()
 	Expect.equal(c.monsters.grauwolf.groupMin, 2)
 	Expect.equal(c.monsters.grauwolf.groupMax, 3)
 	Expect.equal(c.monsters.wurzelkriecher.groupMax, 1, "Standard: Einzelgänger")
-	Expect.equal(c.monsters.wurzelkriecher.leashDistance, 45, "Standardwert aus defaults")
+	Expect.equal(c.monsters.wurzelkriecher.leashDistance, 55, "eigener Wert (Hinterhalt)")
+	Expect.equal(c.monsters.grauwolf.leashDistance, 110, "Rudel verfolgt weit")
 	Expect.equal(c.monsters.waldraeuber.attackKind, "ranged")
 end
 
@@ -55,11 +56,11 @@ tests["load: unbekannte Fähigkeitsart, zu kurze Vorwarnung und zu kleine Leine 
 	Expect.truthy(select(2, ForestRules.load(nil)), "nil")
 end
 
-tests["levelFor: Ebenennummer, begrenzt auf levelMin..levelMax"] = function()
+tests["levelFor: Ebenennummer, mindestens levelMin, auf höheren Ebenen mitwachsend"] = function()
 	local hare = def("dornenhase") -- 1..5
 	Expect.equal(ForestRules.levelFor(hare, 1), 1)
 	Expect.equal(ForestRules.levelFor(hare, 3), 3)
-	Expect.equal(ForestRules.levelFor(hare, 8), 5, "über dem Bereich")
+	Expect.equal(ForestRules.levelFor(hare, 8), 8, "niedrige Art auf höherer Ebene")
 	Expect.equal(ForestRules.levelFor(def("waldraeuber"), 1), 2, "unter dem Bereich")
 end
 

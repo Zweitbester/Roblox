@@ -4,7 +4,7 @@
 --  * Gegnerarten je Zone: data/world/layerMonsters.json (T-0025); ohne Zone wählt ForestRules.pickFor
 --    nach Ebene aus data/balance/forestMonsters.json;
 --  * Test-Puppen aus data/balance/combat.json (dummies) im Entwicklungs-Level ohne Marker (testwelt).
--- Stufe = Ebenennummer, begrenzt auf levelMin..levelMax (ForestRules.levelFor). Gruppen erscheinen zusammen
+-- Stufe = Ebenennummer, mindestens levelMin (ForestRules.levelFor). Gruppen erscheinen zusammen
 -- (Größe zufällig), die Gruppe erscheint erst wieder, wenn alle Mitglieder tot sind (respawnSeconds).
 -- Im Entwicklungs-Level zählt encounters.json -> devLayer als Ebene.
 --

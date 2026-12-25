@@ -30,6 +30,7 @@ local CONFIG: KitMapping.Config = {
 	stepHeight = 3,
 	waterDepth = 3,
 	waterSurfaceDrop = 0.5,
+	waterSheetThickness = 0.3,
 	markerHeight = 0.4,
 	markerFootprint = 0.75,
 	waystoneHeight = 6,
@@ -44,6 +45,8 @@ local CONFIG: KitMapping.Config = {
 		ExitUp = { widthFill = 1, maxScale = 1.25, frontAwayFromSpawn = true },
 	},
 	gateBarrierHeight = 48,
+	crownHeight = 48,
+	treeColliderHeight = 128,
 	hortNestEveryCells = 6,
 }
 
@@ -155,7 +158,7 @@ tests["ohne Kit entstehen Platzhalter mit richtiger Größe und Lage"] = functio
 	expectNear(wall.Position, Vector3.new(-16, 6, 0), "Wand Lage")
 
 	local floor = part(folder, "Floor_3_1")
-	expectNear(floor.Position, Vector3.new(0, -0.5, 0), "Boden Lage")
+	expectNear(floor.Position, Vector3.new(0, -2, 0), "Boden Lage")
 	folder:Destroy()
 end
 
@@ -271,8 +274,8 @@ tests["Wasser: Bett unten, durchlässige Fläche bis knapp unter den Boden"] = f
 	local bed = part(folder, "WaterBed_3_1")
 	expectNear(bed.Position, Vector3.new(0, -3.5, 0), "Bett Lage")
 	local water = part(folder, "Water_3_1")
-	expectNear(water.Size, Vector3.new(8, 2.5, 8), "Wasser Größe")
-	expectNear(water.Position, Vector3.new(0, -3 + 1.25, 0), "Wasser Lage")
+	expectNear(water.Size, Vector3.new(8, 0.3, 8), "Wasser Größe")
+	expectNear(water.Position, Vector3.new(0, -0.65, 0), "Wasser Lage")
 	Expect.equal(water.CanCollide, false, "Wasser ohne Kollision")
 	Expect.truthy(water.Transparency > 0, "Wasser durchsichtig")
 	Expect.isNil(folder:FindFirstChild("Floor_3_1"), "kein Boden unter dem Wasser")
@@ -358,8 +361,8 @@ tests["Zusammenfassen: Raum aus 5 x 5 Feldern wird zu 9 Parts"] = function()
 	Expect.equal(stats.mergedAway, 32, "Stats.mergedAway")
 
 	local top = part(folder, "Floor_1_1_5x2")
-	expectNear(top.Size, Vector3.new(40, 1, 16), "Boden oben: Größe")
-	expectNear(top.Position, Vector3.new(0, -0.5, -12), "Boden oben: Lage")
+	expectNear(top.Size, Vector3.new(40, 4, 16), "Boden oben: Größe")
+	expectNear(top.Position, Vector3.new(0, -2, -12), "Boden oben: Lage")
 	part(folder, "Floor_1_3_2x3")
 	part(folder, "Floor_4_3_2x3")
 	part(folder, "Floor_3_4_1x2")
@@ -378,6 +381,21 @@ tests["Zusammenfassen: Raum aus 5 x 5 Feldern wird zu 9 Parts"] = function()
 	folder:Destroy()
 end
 
+tests["omit lässt ein Bauteil weg, Boden und Nachbarn bleiben"] = function()
+	local folder, stats = KitImporter.build(parseOk("#P##"), CONFIG, {}, FOLDER_NAME, {
+		merge = true,
+		omit = function(cell: LevelParser.Cell, piece: KitMapping.Piece): boolean
+			return piece.kitName == "Wall" and cell.column == 3
+		end,
+	})
+	Expect.isNil(folder:FindFirstChild("Wall_3_1"), "Wand entfällt")
+	part(folder, "Wall_1_1")
+	part(folder, "Wall_4_1")
+	part(folder, "Floor_3_1_2x1")
+	Expect.equal(stats.parts, 5, "2 Wände, 2 Böden, Start")
+	folder:Destroy()
+end
+
 tests["Zusammenfassen: ein einzelnes Feld behält seinen Namen"] = function()
 	local folder = buildMerged("P~~\n.~~", {})
 	part(folder, "Floor_1_2")
@@ -386,7 +404,7 @@ tests["Zusammenfassen: ein einzelnes Feld behält seinen Namen"] = function()
 	expectNear(bed.Position, Vector3.new(4, -3.5, 0), "Bett: Lage")
 	expectNear(bed.Size, Vector3.new(16, 1, 16), "Bett: Größe")
 	local water = part(folder, "Water_2_1_2x2")
-	expectNear(water.Size, Vector3.new(16, 2.5, 16), "Wasser: Größe")
+	expectNear(water.Size, Vector3.new(16, 0.3, 16), "Wasser: Größe")
 	Expect.equal(water.CanCollide, false, "Wasser ohne Kollision")
 	folder:Destroy()
 end
